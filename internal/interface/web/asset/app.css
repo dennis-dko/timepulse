@@ -3219,11 +3219,13 @@ a.tab:hover {
    rights made the role screen the longest in the application, and folded away
    the legend is read by nobody ticking the boxes, which is why it opens open.
    In rows rather than flowing columns, so the rights side by side start at one
-   height instead of wherever the sentence above them ended. */
+   height instead of wherever the sentence above them ended. A column never
+   wider than the legend itself, which on a telephone is narrower than 340
+   pixels: there it is one column, not one hanging over the edge of the screen. */
 .perm-legend dl {
   display: grid;
   gap: var(--button-space) 32px;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   margin: 0;
 }
 
