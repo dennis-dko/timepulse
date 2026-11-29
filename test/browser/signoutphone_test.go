@@ -38,7 +38,7 @@ func TestSigningOutOnAPhoneLeavesNothingOfTheApplicationOnScreen(t *testing.T) {
 	p.run("scroll to the end", chromedp.Evaluate(
 		`window.scrollTo(0, document.documentElement.scrollHeight)`, nil))
 
-	p.run("sign out through the fold", p.click("#nav-toggle"), p.click("#logout"))
+	p.run("sign out through the fold", p.click("#nav-toggle"), pressSignOut())
 	p.waitShown("#login-screen")
 	p.waitEvaluates("the sign-in form is showing",
 		`String(!document.querySelector('#login-screen').classList.contains('checking'))`, "true")

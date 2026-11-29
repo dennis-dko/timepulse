@@ -28,7 +28,7 @@ func TestSigningInAgainReturnsToTheScreenThatWasOpen(t *testing.T) {
 		chromedp.Click(`.tab[data-view="calendar"]`, chromedp.ByQuery),
 		chromedp.WaitVisible("#calendar-days", chromedp.ByID))
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(workerEmail, workerPassword)
 	p.waitGone("#login-screen")
@@ -77,7 +77,7 @@ func TestAnotherAccountDoesNotInheritTheLastOnesScreen(t *testing.T) {
 
 	p.waitForText("#table-users tbody", "admin@local")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// The address bar let go of it at sign-out, rather than at the next arrival:
 	// until then it sits on the sign-in screen naming where somebody was.
@@ -239,7 +239,7 @@ func TestTheScreenSomebodyChoseIsTheirs(t *testing.T) {
 		t.Fatalf("the screen is %+v after choosing dark and German", now)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	out := screen()
@@ -276,7 +276,7 @@ func TestTheScreenSomebodyChoseIsTheirs(t *testing.T) {
 
 	// And the first person's choice is still theirs when they come back, which is
 	// the difference between clearing it and keeping it per account.
-	p.run("sign out again", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out again", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(harness.AdminEmail, adminPassword)

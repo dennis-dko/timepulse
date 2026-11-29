@@ -474,7 +474,7 @@ func TestAnAccountWithNoLanguageIsGivenOneAndTheTopbarSaysWhich(t *testing.T) {
 
 	p.createOrdinaryAccount(t, email, password)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(email, password)

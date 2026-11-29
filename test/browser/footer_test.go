@@ -328,7 +328,7 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 		legalNotice: 'Example Ltd, Main Street 1, 12345 Sample Town. Registered at the district court of Sample Town, HRB 12345.',
 	})}).then(() => true)`, nil)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Loaded again, as the next person to arrive finds it: the page read the

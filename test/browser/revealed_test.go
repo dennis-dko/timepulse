@@ -79,7 +79,7 @@ func TestARevealedPasswordIsHiddenAgainWhenTheSessionEnds(t *testing.T) {
 			"whatever the sign-out does", kind)
 	}
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	after, label := read("after signing out")

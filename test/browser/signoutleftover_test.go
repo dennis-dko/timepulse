@@ -68,7 +68,7 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 		p.click(card+` button[data-i18n="wb.preview"]`))
 	p.waitForText(card+" table.import-preview tbody", "A project of somebody else's")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left struct {
 		Rows, Files int
@@ -142,7 +142,7 @@ func TestASignOutTakesTheLastEvaluationWithIt(t *testing.T) {
 	p.run("work out the statement", p.click(`#form-statement button[type="submit"]`))
 	p.waitShown("#statement-result")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 
@@ -215,7 +215,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		t.Fatal("this case starts from both forms correcting a record, and they are not")
 	}
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 
@@ -267,7 +267,7 @@ func TestASignOutTakesTheCalendarAndTheGreetingWithIt(t *testing.T) {
 	p.run("be greeted", p.click("#app-title"))
 	p.waitForFilled("#welcome-title")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 
@@ -309,7 +309,7 @@ func TestASignOutTakesItsNoticesWithIt(t *testing.T) {
 		`toast('Something only this account was told')`, nil))
 	p.waitShown("#toast .toast-note")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if left := p.text("#toast"); left != "" {

@@ -126,32 +126,16 @@
   </svg>
 
   <header class="topbar">
-    <!-- Two rows, and the navigation has the second one to itself.
-
-         With nine points it cannot share a line: the row of them alone is wider
-         than a laptop, so beside an identity on the left and four controls on
-         the right it wrapped - and a wrapped row is not centred, it is a block
-         growing from the left. Its own line costs about forty pixels of a bar
-         that stays at the top of every screen, and buys a navigation that is in
-         the same place whoever is signed in, however long their name is, and
-         whether or not a logo sits beside the title. -->
-    <!-- Three columns: the installation's own logo at the left end, what this
-         application is called in the middle, and the account with its controls
-         at the right.
-
-         The two were the other way round. This puts the picture where a reader's
-         eye starts and the name over the navigation below it, on one line down
-         the middle of the bar.
-
-         The left column is empty on an installation that has uploaded no logo,
-         which costs nothing: an empty column of automatic width takes no room,
-         and the name simply sits in the middle of the bar on its own. -->
+    <!-- The mark and the title, the places to go, and the account, in the order
+         a reader and a keyboard meet them: on one line where they fit and with
+         the places to go on a line of their own where they do not, which
+         fitTheBar decides and the stylesheet describes at .topbar. -->
     <div class="topbar-row">
       <span class="topbar-side">
         <!-- The way to what the bar folds away on a screen too narrow to hold
              it: the navigation, and the appearance, language and sign-out
-             beside it. Hidden above the breakpoint, where all of it is simply
-             there. -->
+             beside it. Hidden above the breakpoint, where the navigation is on
+             the bar and the rest behind the account's name. -->
         <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false"
                 aria-controls="tabs topbar-controls" data-i18n-aria="nav.menu" aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -193,58 +177,54 @@
                     focusable="false"><use href="#icon-mark"/></svg><span id="app-title-text">TimePulse</span></button></h1>
       </span>
 
+      <!-- The places to go, on the bar's own line beside the title where they
+           fit there and on a line of their own under it where they do not: see
+           fitTheBar. Here, between the title and the account, so that the order
+           on screen is the order for the keyboard too. -->
+      <nav id="tabs">
+        <button class="tab" data-view="timesheets" data-perm="timesheets:read:own" data-i18n="nav.timesheets">Time entries<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-timesheets"/></svg></button>
+        <button class="tab" data-view="week" data-perm="timesheets:read:own" data-own-only data-i18n="nav.week">Week<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-week"/></svg></button>
+        <button class="tab" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
+        <button class="tab" data-view="overtime" data-perm="timesheets:read:own" data-i18n="nav.overtime">Overtime<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overtime"/></svg></button>
+        <button class="tab" data-view="projects" data-perm="projects:read" data-i18n="nav.projects">Projects<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-projects"/></svg></button>
+        <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
+        <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
+        <button class="tab" data-view="report" data-perm="reports:read:own" data-i18n="nav.report">Reports<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-report"/></svg></button>
+        <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
+        <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+        <!-- Whose time the screens show, for a manager: their own, or that of an
+             account an administrator assigned to them. Filled from /me/team and
+             shown only where that list has anybody on it, so it offers exactly the
+             accounts the server accepts and nobody else ever sees it. With the
+             navigation rather than on a form, because it decides every screen at
+             once: a form of its own would be a second place asking which person. -->
+        <label id="viewing-for" class="viewing-for" hidden><span data-i18n="team.viewingFor">Whose time</span>
+          <select id="viewing-for-picker"></select>
+        </label>
+      </nav>
+
       <span class="topbar-side topbar-side-end">
-        <div class="who" id="who"></div>
-        <!-- The appearance, the language and the way out, which fold away with
-             the navigation on a screen too narrow to hold them.
-
-             Three controls beside a name, and the longest of them reads
-             "Automatic (by time of day)": wider than a telephone on their own,
-             so they wrapped into further lines of a bar that is at the top of
-             every screen and stays there. Measured on a 390px screen before
-             this: 229px of a 760px window, on a screen whose navigation had
-             already been folded away for the same reason. They go behind the
-             same burger, which is what the burger is for.
-
-             A group rather than three siblings, for two reasons: one rule folds
-             all three, and the burger can name what it opens. Spaced like the
-             bar around it, so a wide screen looks exactly as it did.
-
-             The account's name stays outside it. That is the one thing on this
-             bar that answers a question without being pressed. -->
-        <div id="topbar-controls" class="topbar-controls">
-          <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
-            <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
-            <option value="light" data-i18n="theme.light">Light</option>
-            <option value="dark" data-i18n="theme.dark">Dark</option>
-          </select>
-          <select id="language-picker" class="lang" data-i18n-aria="app.language" aria-label="Language"></select>
-          <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
+        <!-- The account: its name, and behind the name the appearance, the
+             language and the way out, which open from it on a wide screen and go
+             into the drawer on a narrow one. Three controls beside a name made
+             the bar too wide to hold the navigation on the same line, and they
+             are chosen rarely; the name answers a question without being
+             pressed, so it is what stays in view. -->
+        <div class="account" id="account">
+          <button type="button" class="who" id="who" aria-expanded="false"
+                  aria-controls="topbar-controls"></button>
+          <div id="topbar-controls" class="topbar-controls">
+            <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
+              <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
+              <option value="light" data-i18n="theme.light">Light</option>
+              <option value="dark" data-i18n="theme.dark">Dark</option>
+            </select>
+            <select id="language-picker" class="lang" data-i18n-aria="app.language" aria-label="Language"></select>
+            <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
+          </div>
         </div>
       </span>
     </div>
-
-    <nav id="tabs">
-      <button class="tab" data-view="timesheets" data-perm="timesheets:read:own" data-i18n="nav.timesheets">Time entries<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-timesheets"/></svg></button>
-      <button class="tab" data-view="week" data-perm="timesheets:read:own" data-own-only data-i18n="nav.week">Week<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-week"/></svg></button>
-      <button class="tab" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
-      <button class="tab" data-view="overtime" data-perm="timesheets:read:own" data-i18n="nav.overtime">Overtime<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overtime"/></svg></button>
-      <button class="tab" data-view="projects" data-perm="projects:read" data-i18n="nav.projects">Projects<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-projects"/></svg></button>
-      <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
-      <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
-      <button class="tab" data-view="report" data-perm="reports:read:own" data-i18n="nav.report">Reports<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-report"/></svg></button>
-      <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-      <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
-      <!-- Whose time the screens show, for a manager: their own, or that of an
-           account an administrator assigned to them. Filled from /me/team and
-           shown only where that list has anybody on it, so it offers exactly the
-           accounts the server accepts and nobody else ever sees it. With the
-           navigation rather than on a form, because it decides every screen at
-           once: a form of its own would be a second place asking which person. -->
-      <label id="viewing-for" class="viewing-for" hidden><span data-i18n="team.viewingFor">Whose time</span>
-        <select id="viewing-for-picker"></select>
-      </label>
-    </nav>
   </header>
 
   <!-- A stack rather than one slot: two failures in a row used to show only the

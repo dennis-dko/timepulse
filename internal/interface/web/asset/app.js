@@ -12845,11 +12845,17 @@ function showWhatTheStepPointsAt(node) {
 
   if (!bar.contains(node)) {
     showNavigationMenu(false);
+    showAccountMenu(false);
 
     return;
   }
 
-  if (node.getBoundingClientRect().height === 0) showNavigationMenu(true);
+  if (node.getBoundingClientRect().height > 0) return;
+
+  // What is behind the account's name opens from the name on a wide screen and
+  // is in the drawer on a narrow one.
+  if (window.innerWidth > 900 && $('#account')?.contains(node)) showAccountMenu(true);
+  else showNavigationMenu(true);
 }
 
 async function renderTourStep() {
@@ -12982,6 +12988,7 @@ function putTheTourAway() {
   // A fold the walk opened is a fold it puts back. Left open, the bar stays a
   // column of nine points over whatever screen the walk finished on.
   showNavigationMenu(false);
+  showAccountMenu(false);
 
   sealThePage(false);
 }
@@ -20047,7 +20054,7 @@ function showNavigationMenu(open) {
   // re-appending them there each time took them out of the document and put
   // them back, which leaves anything holding on to them holding a removed node.
   const controls = $('#topbar-controls');
-  const where = open ? $('#tabs') : $('.topbar-side-end');
+  const where = open && window.innerWidth <= 900 ? $('#tabs') : $('#account');
 
   if (controls && where && controls.parentElement !== where) where.append(controls);
 
@@ -20058,6 +20065,119 @@ function showNavigationMenu(open) {
 /** navigationMenuIsOpen answers whether the fold is open. */
 function navigationMenuIsOpen() {
   return $('.topbar')?.classList.contains('nav-open') === true;
+}
+
+/**
+ * The account's name opens the appearance, the language and the way out.
+ *
+ * On a wide screen they stand under the name, closed by the same three things
+ * that close the drawer: a press anywhere else, Escape, and leaving for a width
+ * where they live in the drawer. Choosing one of them leaves them open, because
+ * somebody changing the language may change the appearance next. On a narrow
+ * screen they are in the drawer, so the name opens that instead.
+ */
+function wireAccountMenu() {
+  const account = $('#account');
+  const who = $('#who');
+  if (!account || !who) return;
+
+  who.addEventListener('click', (e) => {
+    e.stopPropagation();
+
+    if (window.innerWidth <= 900) {
+      showNavigationMenu(!navigationMenuIsOpen());
+
+      return;
+    }
+
+    showAccountMenu(!accountMenuIsOpen());
+  });
+
+  // Not while the walk through points into it, as the drawer is not: the only
+  // press that reaches here then is on the tour's own bubble.
+  document.addEventListener('click', (e) => {
+    if (accountMenuIsOpen() && !account.contains(e.target) && !tour.active) showAccountMenu(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !accountMenuIsOpen()) return;
+
+    showAccountMenu(false);
+    who.focus();
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth <= 900) showAccountMenu(false);
+  });
+}
+
+/** showAccountMenu opens or closes what is behind the account's name, and says which. */
+function showAccountMenu(open) {
+  $('#account')?.classList.toggle('open', open);
+  $('#who')?.setAttribute('aria-expanded', String(open));
+}
+
+/** accountMenuIsOpen answers whether what is behind the account's name is open. */
+function accountMenuIsOpen() {
+  return $('#account')?.classList.contains('open') === true;
+}
+
+/**
+ * Puts the places to go on the bar's own line where they fit there, and on a
+ * line of their own under the title where they do not.
+ *
+ * Measured rather than given a width: how much room nine points take depends on
+ * the language, the face the words are set in, which points an account has and
+ * how long the installation's title is, none of which a breakpoint knows. So
+ * the bar is laid out on one line and asked whether the points ran over, and
+ * stacked when they did. Asked again whenever any of those can have changed -
+ * the window's width, a point shown or hidden, a word translated, a title or a
+ * name - and always measured on one line, so the answer cannot feed itself.
+ * Below the breakpoint the points are in the drawer and the question is moot.
+ */
+function fitTheBar() {
+  const row = $('.topbar-row');
+  const tabs = $('#tabs');
+  if (!row || !tabs) return;
+
+  row.classList.remove('stacked');
+
+  if (window.innerWidth <= 900) return;
+
+  if (tabs.scrollWidth > tabs.clientWidth + 1) row.classList.add('stacked');
+}
+
+/** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
+function wireBarFitting() {
+  let asked = false;
+
+  const ask = () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      fitTheBar();
+    });
+  };
+
+  window.addEventListener('resize', ask);
+
+  if (typeof MutationObserver === 'function') {
+    const watch = new MutationObserver(ask);
+
+    for (const part of ['#tabs', '#who', '#app-title', '#brand-logo']) {
+      const element = $(part);
+
+      if (element) {
+        watch.observe(element, {
+          attributes: true, attributeFilter: ['hidden', 'src'], characterData: true, childList: true, subtree: true,
+        });
+      }
+    }
+  }
+
+  fitTheBar();
 }
 
 // ------------------------------------------------------------- screen tabs
@@ -21194,6 +21314,8 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wireAccountMenu();
+    wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
     placeFooter();

@@ -61,7 +61,7 @@ func TestTheCalendarOpensOnTheNewAccountsMonth(t *testing.T) {
 			"pass whatever the sign-out does", thisMonth)
 	}
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// A different account at the same desk, which is what the paragraphs in

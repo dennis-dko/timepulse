@@ -101,7 +101,7 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 
 	// And signing out takes the lot: a draft belongs to whoever typed it, and
 	// this application does not leave one person's half-written work for the next.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var after string

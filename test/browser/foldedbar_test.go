@@ -31,14 +31,25 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 
 	folding := []string{"#theme-picker", "#language-picker", "#logout"}
 
-	// Wide: all of them on the bar, where they have always been.
+	// Wide: behind the account's name, which opens them - since 2026-11-27, when
+	// the bar became one line and three controls beside a name no longer fitted.
 	p.run("a wide window", chromedp.EmulateViewport(1280, 900))
 
 	for _, control := range folding {
-		if !p.visible(control) {
-			t.Errorf("%s is not on the bar of a 1280px window", control)
+		if p.visible(control) {
+			t.Errorf("%s stands on the bar of a 1280px window rather than behind the account's name", control)
 		}
 	}
+
+	p.run("open the account", p.click("#who"))
+
+	for _, control := range folding {
+		if !p.visible(control) {
+			t.Errorf("%s is not behind the account's name on a 1280px window", control)
+		}
+	}
+
+	p.run("close it again", chromedp.KeyEvent("\u001b"))
 
 	if p.visible("#nav-toggle") {
 		t.Error("a wide screen offers a burger for a bar that is already open")
@@ -139,7 +150,7 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 
 	// The way out works from in there, which is the whole point of it being in
 	// there.
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#form-login") {

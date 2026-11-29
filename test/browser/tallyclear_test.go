@@ -45,7 +45,7 @@ func TestSigningOutClearsTheEntryTally(t *testing.T) {
 			"sign-out does")
 	}
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var after struct {

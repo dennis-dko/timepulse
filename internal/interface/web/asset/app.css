@@ -192,66 +192,71 @@ body {
   min-height: 100vh;
 }
 
-/* Two rows: who and what on the first, where to go on the second.
+/* One line where it fits: the installation's mark and the title at the left,
+   the places to go beside them and the account at the right, as the maintainer
+   chose on 2026-11-27. Where the places to go do not fit beside them - nine of
+   them and a long name on a laptop - they take a line of their own under the
+   title, centred, which is what the bar always did before: see fitTheBar, which
+   decides by measuring, because how wide the words are depends on the face they
+   are set in and is not a width anybody can write down.
 
-   The navigation used to share the line, which held while an administrator saw
-   four points and stopped holding at nine: the row of them alone is wider than a
-   laptop, so beside an identity and four controls it wrapped - and a wrapped row
-   is not centred, it is a block growing from the left.
-
-   Its own line costs about forty pixels of a bar that stays at the top of every
-   screen. What it buys is a navigation in the same place whoever is signed in,
-   however long their name is, and whether or not a logo sits beside the title. */
+   Translucent over the backdrop, which shows through it softened. */
 .topbar {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
   border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-
-  /* A line of the body text, plus the space that was already there. Enough that
-     the navigation reads as its own thing rather than as something stuck to the
-     underside of the row above. */
-  gap: 32px;
-
-  padding: 14px 20px;
+  padding: 10px 20px;
   position: sticky;
   top: 0;
   z-index: 5;
 }
 
-/* Three columns, so that what this application is called sits in the middle of
-   the bar - on the same vertical line as the navigation below it. The
-   installation's own logo has the left end and the account the right.
+/* The softening, on a layer of its own under the bar's contents. On the bar
+   itself a backdrop filter would make the bar the containing block of
+   everything fixed inside it, and the drawer and its shade would open inside
+   the bar instead of over the screen. */
+.topbar::before {
+  backdrop-filter: blur(12px);
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
+}
 
-   The outer two are equal shares, which is what puts the middle in the middle
-   rather than between two things of unequal weight - for as long as each has
-   room in its share. The right one holds a name and three controls, and on any
-   window narrower than about 1,300 pixels that is more than half of what the
-   title leaves. So a share is a floor rather than a size: neither end is ever
-   narrower than what it holds at its narrowest. The title then moves left of
-   the middle, a logo gives way to it - see .brand-logo - and where both ends
-   are at their floors and there is still not room, the title is what gives:
-   it takes a second line, see .app-title. That is the honest limit of a bar
-   with more on it than fits, and none of it is one thing drawn over another.
-
-   How wide that is depends on the face the words are set in, which is not
-   ours to choose: the same bar that fitted at 901 pixels in one system's
-   interface font had the mark 43 pixels under the title in another's. So
-   nothing here is a width that was measured and written down. Each column is
-   told what it may not go below, and the arithmetic is the browser's.
-
-   It was an equal share and nothing else, and both outer columns may shrink
-   below what they hold (min-width: 0, below). So what the right one held hung
-   out of it to the left, which is where the title is: the name was drawn over
-   the title, letter on letter, from 901 pixels to 1,280. Measured in German,
-   where at 1,100 the whole name lay inside the title's box and at 901 the
-   appearance picker covered 98 pixels of it. A telephone never showed it,
-   because below 900 the controls fold away; nothing had looked in between. */
+/* The row: the mark, the title, the places to go and the account, in that order
+   across the bar. The places to go take what is left between the title and the
+   account, and fitTheBar stacks them on a line of their own when that is less
+   than they need. */
 .topbar-row {
   align-items: center;
   display: grid;
   gap: 16px;
+  grid-template-areas: "side middle nav end";
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.topbar-row > .topbar-side { grid-area: side; }
+.topbar-row > .topbar-middle { grid-area: middle; }
+.topbar-row > #tabs { grid-area: nav; }
+.topbar-row > .topbar-side-end { grid-area: end; }
+
+/* Stacked: the title in the middle of the bar and the places to go centred on a
+   line of their own under it.
+
+   The outer two columns are equal shares, which is what puts the title in the
+   middle - for as long as each has room in its share. So a share is a floor
+   rather than a size: neither end is ever narrower than what it holds at its
+   narrowest. The title then moves left of the middle, a logo gives way to it -
+   see .brand-logo - and where both ends are at their floors and there is still
+   not room, the title takes a second line, see .app-title. Each column is told
+   what it may not go below and the arithmetic is the browser's, because the
+   same bar that fitted at 901 pixels in one system's interface face had the
+   mark 43 pixels under the title in another's. An equal share and nothing else
+   let the name hang out of its column over the title, letter on letter, from
+   901 to 1,280 pixels. */
+.topbar-row.stacked {
+  grid-template-areas: "side middle end" "nav nav nav";
   grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  row-gap: 20px;
 }
 
 .topbar-middle {
@@ -271,25 +276,36 @@ body {
 
 .topbar-side-end { justify-content: flex-end; }
 
-/* The appearance, the language and the way out, in a box of their own so that
-   one rule folds all three away on a narrow screen.
-
-   The same gap as the bar around it, and nothing else, so that a wide screen
-   is exactly what it was. What it must not be given is the min-width: 0 the
-   rule below hands the bar's other boxes - which is worth saying here, because
-   adding this one to that list is the obvious tidying and it breaks the bar.
-   Measured at 1024px, where the right-hand column is 380 pixels and these
-   three come to 370: allowed to shrink, the group shrinks - to 237 - while a
-   select refuses to go below the width of its longest option, so the language
-   and the way out ended up 42 pixels past the edge of the window and the page
-   could be dragged sideways. Left with its automatic minimum it stops at the
-   370 it needs - and that minimum is also what the column's floor is worked
-   out from, see .topbar-row: without it the column would be allowed to be
-   narrower than these three again. */
+/* The appearance, the language and the way out: behind the account's name on a
+   wide screen, opening under it when the name is pressed, and in the drawer on
+   a narrow one - see showNavigationMenu. A column, each as wide as the widest,
+   because a select is as wide as its longest option, which is a translated
+   sentence. */
 .topbar-controls {
-  align-items: center;
+  align-items: stretch;
   display: flex;
-  gap: 16px;
+  flex-direction: column;
+  gap: var(--button-space);
+}
+
+.account { position: relative; }
+
+@media (min-width: 901px) {
+  .account > .topbar-controls {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+    display: none;
+    min-width: 240px;
+    padding: var(--button-space);
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    z-index: 10;
+  }
+
+  .account.open > .topbar-controls { display: flex; }
 }
 
 /* The way out on one line. The automatic minimum above is the widest the
@@ -418,10 +434,35 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   margin: 4px 0 12px;
 }
 
-/* Centred in the bar, which is the whole point of giving it a line. Centred on
-   the bar rather than between its neighbours: it has no neighbours here, so a
-   long name on the right cannot pull it off centre. */
-#tabs { justify-content: center; }
+/* On the bar's own line the places to go start beside the title and keep their
+   words on one line each, so that one too many runs over rather than squeezing
+   the rest - which is what fitTheBar measures. What runs over is cut off at the
+   account rather than drawn past the window's edge: fitTheBar answers a frame
+   after the window changes, and until then the row it is about to stack made
+   the whole page scroll sideways - 29 pixels at 1,024 in German. The padding,
+   taken back by the margin, is room for a focus ring, which is drawn outside a
+   tab and would otherwise be cut off with what runs over. Stacked, they are
+   centred on the bar, which is the point of giving them a line. Below the
+   breakpoint they are a drawer, which lays itself out. */
+@media (min-width: 901px) {
+  #tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin: -4px;
+    overflow: hidden;
+    padding: 4px;
+  }
+
+  #tabs > .tab { flex: none; white-space: nowrap; }
+
+  .topbar-row.stacked > #tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 0;
+    overflow: visible;
+    padding: 0;
+  }
+}
 
 /* A grid child will not shrink below its own contents unless it is told it may.
    Nothing here needs it today - the two things on this bar whose length is not
@@ -784,14 +825,14 @@ button {
    and the small ones inside a field keep their own sizes; :where keeps this as
    weak as the rule above, so each of those wins with a rule of its own. The
    list is written twice more, for the shadow below and for a touch screen. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .nav-toggle, .logo-use-button,
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)) {
   min-height: var(--control);
   padding: 0 22px;
 }
 
 /* The form's own answer, lifted off the card on a shadow of its own colour. */
-button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .nav-toggle,
+button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle,
   .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)) {
   box-shadow: 0 4px 12px var(--ring);
 }
@@ -1576,22 +1617,44 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 
 /* --- added with role administration, overtime and account settings --- */
 
-/* No margin pushing it right any more: it sits in the right-hand column, which
-   is what puts it in the corner now. */
-/* One line, at most 12em, and cut short with the whole in its tooltip. Allowed to
-   wrap, the account took what the controls beside it left - the width of its
-   longest word - and stood as a column of words, six lines for a long name, in
-   the bar that stays on top of every screen. Measured from 901 to 1,440 pixels in
-   both languages with a long name and a one-word title: at 12em the bar is never
-   taller than it was; from 14em the title is squeezed to three lines at 901. */
+/* The account's name, which opens what is behind it: one line, at most 12em,
+   and cut short with the whole in its tooltip. Allowed to wrap, the account took
+   what the controls beside it left - the width of its longest word - and stood
+   as a column of words, six lines for a long name, in the bar that stays on top
+   of every screen. Measured from 901 to 1,440 pixels in both languages with a
+   long name and a one-word title: at 12em the bar is never taller than it was. */
 .who {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   color: var(--muted);
+  cursor: pointer;
+  font: inherit;
   font-size: 13px;
   max-width: 12em;
   overflow: hidden;
+  padding: 6px 24px 6px 10px;
+  position: relative;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The mark that says it opens, drawn outside the text, where a cut-short name
+   cannot take it with it. */
+.who::after {
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  content: '';
+  position: absolute;
+  right: 9px;
+  top: calc(50% - 2px);
+}
+
+.who:hover,
+.who[aria-expanded="true"] {
+  background: var(--bg);
+  border-color: var(--border);
 }
 
 /* Where the bar has room to spare an ordinary account is no longer cut: at 12em
@@ -1600,7 +1663,7 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
    face: in the CI runner's wider one the right-hand column then needed more than
    its half at 1,600, and the title stood 25 pixels left of the middle. */
 @media (min-width: 1800px) {
-  .who { max-width: 20em; }
+  .who { max-width: 22em; }
 }
 .who strong { color: var(--text); font-weight: 600; }
 
@@ -1682,7 +1745,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
    was left for the screen itself was two lines of a form. What kept room for it
    follows it out: the scroll padding, and the notices stuck beneath it. */
 @media (max-height: 500px) {
-  .topbar { position: static; }
+  /* Relative rather than static, which goes with the page just the same and
+     keeps the softening under the bar the size of the bar. */
+  .topbar { position: relative; }
 
   html { scroll-padding-top: 0; }
 
@@ -3361,14 +3426,13 @@ a.tab:hover {
 
   #tabs > .topbar-controls > * { width: 100%; }
 
-  /* The right-hand group wraps, which is what gives the controls a line below
-     the name rather than a place beside it. */
+  /* Each group wraps rather than widening the bar: the burger, the mark and a
+     logo on the left, the account's name on the right. */
   .topbar-side { flex-wrap: wrap; }
 
-  /* Back to one wrapping row. Three columns on a telephone would be an empty
-     third of the width, a squeezed name, and the controls in a column of their
-     own - and the empty left column exists only to hold a middle in place that
-     there is no longer room to centre. */
+  /* Back to one wrapping row. The columns of the wide bar would squeeze the
+     name into a third of a telephone's width to hold a middle in place that
+     there is no room to centre, and the places to go are in the drawer. */
   .topbar-row {
     display: flex;
     flex-wrap: wrap;
@@ -3760,7 +3824,7 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
-  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .nav-toggle, .logo-use-button,
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {

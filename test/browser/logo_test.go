@@ -31,7 +31,7 @@ func TestTheSignInScreenKeepsTimePulsesMarkWhateverTheLogo(t *testing.T) {
 	// a stored logo reaches, and driving a file input would be checking the picker.
 	p.storeBranding(t, wideLogo)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Reloaded, because branding is read once at start-up: without this the page

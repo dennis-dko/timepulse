@@ -103,7 +103,7 @@ func TestAUserIsNotOfferedTheLog(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "gerd@example.com", "gerd-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("gerd@example.com", "gerd-password-1")

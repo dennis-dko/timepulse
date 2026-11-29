@@ -144,7 +144,7 @@ func TestASignOutTakesTheCalendarCardWithIt(t *testing.T) {
 
 	p.waitForText("#feed-state", "timepulsecal_")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 
