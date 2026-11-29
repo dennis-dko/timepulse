@@ -278,7 +278,8 @@ func TestASignOutTakesTheCalendarAndTheGreetingWithIt(t *testing.T) {
 			if (document.querySelector(holder).childElementCount) left.push(holder + ' still holds what it drew');
 		}
 
-		for (const said of ['#calendar-summary', '#welcome-title', '#welcome-today', '#vacation-title', '#vacation-left']) {
+		for (const said of ['#calendar-summary', '#welcome-title', '#welcome-today', '#welcome-week-total',
+			'#welcome-week-today', '#vacation-title', '#vacation-left']) {
 			if (document.querySelector(said).textContent.trim()) left.push(said + ' says ' + document.querySelector(said).textContent);
 		}
 

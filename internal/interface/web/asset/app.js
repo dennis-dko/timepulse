@@ -11701,8 +11701,12 @@ function forgetTheLastAccount() {
   $('#welcome-recent').hidden = true;
 
   // The week beside them, and the week on the grid: this account's hours, which
-  // must not wait behind the sign-in screen for whoever comes next.
+  // must not wait behind the sign-in screen for whoever comes next - the bars,
+  // and the two lines over them that say the same hours in words.
   $('#welcome-week-bars').replaceChildren();
+  $('#welcome-week-total').textContent = '';
+  $('#welcome-week-today').textContent = '';
+  $('#welcome-today-meter').hidden = true;
   $('#welcome-week').hidden = true;
   forgetTheWeek();
 
