@@ -1348,6 +1348,12 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   white-space: nowrap;
 }
 
+/* The sentence on a line of its own, so that the fold under it stands the
+   button space from the sentence's line rather than from its letters. Inline,
+   its box was as tall as its letters, which is the face's to decide: in the CI
+   runner's face the fold stood 15 pixels under it instead of 12. */
+.refusal-sentence { display: block; }
+
 .refusal-detail { font-size: 12px; }
 
 .refusal-detail > summary { list-style: revert; }

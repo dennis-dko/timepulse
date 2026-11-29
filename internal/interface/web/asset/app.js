@@ -638,7 +638,7 @@ function detailDisclosure(detail) {
 function showRefusal(target, err) {
   if (!target) return;
 
-  target.replaceChildren(el('span', { text: describeRefusal(err) }));
+  target.replaceChildren(el('span', { class: 'refusal-sentence', text: describeRefusal(err) }));
 
   const detail = refusalDetail(err);
   if (detail) target.append(detailDisclosure(detail));
