@@ -13091,7 +13091,13 @@ async function renderWelcome() {
   // What today already has on it. Only for somebody who has hours of their own:
   // an account that only administers has no today to report.
   const today = $('#welcome-today');
-  today.textContent = can('timesheets:read:own') ? await todayInOneSentence() : '';
+  const sentence = can('timesheets:read:own') ? await todayInOneSentence() : '';
+
+  // Signed out while the sentence was on its way: it is nobody's now, and so is
+  // everything below it.
+  if (!me.user) return;
+
+  today.textContent = sentence;
   today.hidden = !today.textContent;
 
   // What the application is for, in the order somebody meets it. Only the points
@@ -13177,6 +13183,8 @@ async function renderWeekAtAGlance() {
 
     return;
   }
+
+  if (!me.user) return;
 
   const today = todayISO();
   const days = (answer?.days ?? []).map((daily) => ({ ...daily }));
@@ -13285,6 +13293,8 @@ async function renderRecentEntries() {
 
     return;
   }
+
+  if (!me.user) return;
 
   panel.hidden = false;
 

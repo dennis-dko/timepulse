@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -290,6 +291,101 @@ func TestASignOutTakesTheCalendarAndTheGreetingWithIt(t *testing.T) {
 
 	for _, what := range left {
 		t.Errorf("after the sign-out %s", what)
+	}
+}
+
+// An answer the greeting asked for before the sign-out draws nothing after it.
+//
+// Every part of the greeting is fetched on its own and drawn when its answer
+// arrives, and an answer can arrive after the account it was asked for has
+// signed out. The sign-out empties the greeting, and the answer then drew the
+// last account's entries and week back into it, behind the sign-in screen, for
+// whoever signs in next. The case above found it in a full run of the suite and
+// passed on its own, which is what a race looks like; here the order is forced.
+// The answers are asked for while the session is still one and handed over only
+// once the sign-out has emptied the screen.
+//
+// Twice, because the greeting asks in two rounds: the sentence about today first,
+// and the week and the last entries only once it has it.
+func TestAnAnswerTheGreetingAskedForBeforeTheSignOutDrawsNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, held := range []struct {
+		name    string
+		pattern string
+		answers int
+	}{
+		{"the sentence about today", `/api/v1/timesheets\?.*offset=0`, 1},
+		{"the week and the last entries", `/api/v1/(me/days|timesheets\?from=[^&]+&to=[^&]+$)`, 2},
+	} {
+		t.Run(held.name, func(t *testing.T) {
+			t.Parallel()
+
+			p := open(t)
+			p.readyWorker()
+			p.bookAnHourOn(t, "A project of somebody else's")
+
+			// The pattern goes in as a quoted string: inside a template literal \? is
+			// only a question mark, and the last entries' pattern then matched nothing.
+			p.run("hold the greeting's answers", chromedp.Evaluate(fmt.Sprintf(`(() => {
+				window.held = [];
+				window.read = 0;
+				const real = window.fetch;
+				const greeting = new RegExp(%q);
+				window.fetch = (input, init) => {
+					const url = typeof input === 'string' ? input : input.url;
+					if (!greeting.test(url)) return real(input, init);
+
+					// Asked now, while the session is still one, and answered when let go.
+					const answer = real(input, init);
+
+					return new Promise((resolve, reject) => window.held.push(() => answer.then((res) => {
+						const json = res.json.bind(res);
+						res.json = async () => {
+							try {
+								return await json();
+							} finally {
+								window.read += 1;
+							}
+						};
+						resolve(res);
+					}, reject)));
+				};
+				return 1;
+			})()`, held.pattern), nil))
+
+			p.run("be greeted", p.click("#app-title"))
+			p.waitEvaluates("the greeting has asked", fmt.Sprintf(`String(window.held.length >= %d)`, held.answers), "true")
+
+			// Pressed from the page rather than by the pointer: where the way out
+			// stands on the bar is not what this is about.
+			p.run("sign out", chromedp.Evaluate(`document.querySelector('#logout').click()`, nil),
+				chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+			p.run("let the answers through", chromedp.Evaluate(`window.held.forEach((go) => go())`, nil))
+			p.waitEvaluates("every answer has been read", `String(window.read >= window.held.length)`, "true")
+
+			var left []string
+
+			p.run("read what the next account would find", chromedp.Evaluate(`(() => {
+				const left = [];
+
+				for (const holder of ['#welcome-recent-list', '#welcome-week-bars']) {
+					if (document.querySelector(holder).childElementCount) left.push(holder + ' holds what it drew');
+				}
+
+				for (const said of ['#welcome-today', '#welcome-week-total', '#welcome-week-today']) {
+					const text = document.querySelector(said).textContent.trim();
+					if (text) left.push(said + ' says ' + text);
+				}
+
+				return left;
+			})()`, &left))
+
+			for _, what := range left {
+				t.Errorf("after the sign-out %s", what)
+			}
+		})
 	}
 }
 
