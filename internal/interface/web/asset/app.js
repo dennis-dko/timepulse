@@ -19971,12 +19971,14 @@ function showNavigationMenu(open) {
 
   // The appearance, the language and the way out go into the drawer under the
   // points while it is open, and back beside the account's name when it closes,
-  // so one drawer holds everything the burger folds away.
+  // so one drawer holds everything the burger folds away. Moved only when they
+  // are not where they belong: every widening of the window closes the menu, and
+  // re-appending them there each time took them out of the document and put
+  // them back, which leaves anything holding on to them holding a removed node.
   const controls = $('#topbar-controls');
-  const drawer = $('#tabs');
-  const home = $('.topbar-side-end');
+  const where = open ? $('#tabs') : $('.topbar-side-end');
 
-  if (controls && drawer && home) (open ? drawer : home).append(controls);
+  if (controls && where && controls.parentElement !== where) where.append(controls);
 
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
