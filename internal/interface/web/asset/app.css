@@ -3261,9 +3261,6 @@ a.tab:hover {
    that opens what is already open is a control that has to be explained. */
 .nav-toggle { display: none; }
 
-/* The drawer slides in from the edge it hangs on, as a telephone's do. */
-@keyframes drawer-in { from { transform: translateX(-100%); } }
-
 @media (max-width: 900px) {
   .topbar { gap: 16px; }
 
@@ -3319,7 +3316,6 @@ a.tab:hover {
      rather than the page under it. Above the page's own layers whether the bar
      stays at the top or goes with the page, as it does on a short window. */
   .topbar.nav-open #tabs {
-    animation: drawer-in 160ms ease-out;
     background: var(--surface);
     border-right: 1px solid var(--border);
     bottom: 0;
@@ -3350,10 +3346,6 @@ a.tab:hover {
 
   /* Nothing under the shade scrolls while the drawer is open. */
   body:has(.topbar.nav-open) { overflow: hidden; }
-
-  @media (prefers-reduced-motion: reduce) {
-    .topbar.nav-open #tabs { animation: none; }
-  }
 
   .topbar.nav-open .tab {
     justify-content: flex-start;
