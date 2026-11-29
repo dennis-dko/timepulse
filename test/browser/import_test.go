@@ -122,6 +122,10 @@ func TestTheImportShowsWhatAFileWouldDoBeforeDoingIt(t *testing.T) {
 
 	p.run("import it", p.click("#wb-import"))
 
+	// Said once, and saying what was imported: there were two notices, the
+	// second "1 entries created".
+	p.waitForText("#toast", "Entries imported: 1")
+
 	deadline = time.Now().Add(waitPatience)
 	for time.Now().Before(deadline) {
 		if strings.Contains(p.text("#table-timesheets tbody"), "Imported from a file") {

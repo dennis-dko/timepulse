@@ -3272,11 +3272,15 @@ async function runBulkDelete(table) {
     }
   }
 
+  // Both, when some went and some did not: reporting only the refusals left the
+  // rows that had gone unmentioned.
+  const things = (picked[0].things ?? THINGS.rows)();
+
+  if (done > 0) toast(fillIn(t('bulk.done', '{0} deleted: {1}'), [things, done]), 'ok');
+
   if (refused.length > 0) {
-    toast(`${t('bulk.refused', '{n} could not be deleted').replace('{n}', String(refused.length))}`
-      + ` – ${refused[0]}`, 'error');
-  } else {
-    toast(t('bulk.done', '{n} deleted').replace('{n}', String(done)), 'ok');
+    toast(`${fillIn(t('bulk.refused', '{0} not deleted: {1}'), [things, refused.length])} – ${refused[0]}`,
+      'error');
   }
 
   // One reload for the batch, along the row's own reload path: whatever a single
@@ -3326,15 +3330,42 @@ async function runBulkAssign(table) {
     }
   }
 
+  const entries = THINGS.entries();
+
+  if (done > 0) {
+    toast(fillIn(t('bulk.assigned', '{0} assigned to {2}: {1}'), [entries, done, projectName(projectId)]), 'ok');
+  }
+
   if (refused.length > 0) {
-    toast(`${fillIn(t('bulk.assignRefused', '{0} could not be assigned'), [refused.length])}`
-      + ` – ${refused[0]}`, 'error');
-  } else {
-    toast(fillIn(t('bulk.assigned', '{0} assigned to {1}'), [done, projectName(projectId)]), 'ok');
+    toast(`${fillIn(t('bulk.assignRefused', '{0} not assigned: {1}'), [entries, refused.length])} – ${refused[0]}`,
+      'error');
   }
 
   await reloadTimeViews();
 }
+
+/**
+ * What each table's rows are, in the plural, for a notice that counts them:
+ * "Templates deleted: 3". Counted as a label and a figure, the way the other
+ * notices that count are, so no language needs a rule for one and more than
+ * one. A function each, so the words are looked up in the language of the
+ * moment they are said.
+ */
+const THINGS = {
+  users: () => t('things.users', 'Users'),
+  roles: () => t('things.roles', 'Roles'),
+  projects: () => t('things.projects', 'Projects'),
+  templates: () => t('things.templates', 'Templates'),
+  entries: () => t('things.entries', 'Entries'),
+  absences: () => t('things.absences', 'Absences'),
+  entitlements: () => t('things.entitlements', 'Leave entitlements'),
+  plans: () => t('things.plans', 'Plans'),
+  tokens: () => t('things.tokens', 'Tokens'),
+  workdays: () => t('things.workdays', 'Working days'),
+  backups: () => t('things.backups', 'Backups'),
+  passkeys: () => t('things.passkeys', 'Passkeys'),
+  rows: () => t('things.rows', 'Rows'),
+};
 
 /**
  * The "delete" button of a single row - and with it the row's ticket to being
@@ -3350,19 +3381,20 @@ async function runBulkAssign(table) {
  *
  * `ask` replaces the confirmation for a row whose single deletion asks something
  * extra; the batch still takes the plain path. `text` is for a table that calls
- * it something else, like revoking a token.
+ * it something else, like revoking a token. `things` is what the table's rows
+ * are, one of THINGS, so a batch of them says what it deleted.
  *
  * The details ride on the node as a property rather than an attribute, so
  * `after` can stay a function.
  */
-function deleteButton({ label, path, message, after, ask, text }) {
+function deleteButton({ label, path, message, after, ask, text, things }) {
   const button = el('button', {
     class: 'link danger',
     text: text || t('action.delete', 'delete'),
     onclick: ask || (() => removeAfterConfirm(label, path, message, after)),
   });
 
-  button.deletes = { label, path, message, after };
+  button.deletes = { label, path, message, after, things };
 
   return button;
 }
@@ -5773,6 +5805,7 @@ async function loadUsers() {
         label: `${u.name} <${u.email}>`,
         path: `/users/${u.id}`,
         message: t('msg.userDeleted', 'User deleted'),
+        things: THINGS.users,
         after: refreshAll,
         // Deleting one account asks something extra - whether to keep its
         // entries or purge them - so the row keeps its own dialog. A batch takes
@@ -5817,7 +5850,7 @@ async function loadUsers() {
       // the first letter of the purpose anyway.
       const select = el('select', {
         onchange: (e) => patch(`/users/${u.id}/role`, { role: e.target.value },
-          t('msg.roleChanged', 'Role changed'), refreshAll),
+          fillIn(t('msg.roleChanged', 'Role changed for {0}'), [u.name]), refreshAll),
       });
       fillSelect(select, roleChoices().map((role) => ({ ...role, label: roleTitle(role.name) })),
         { labelKey: 'label', valueKey: 'name' });
@@ -5888,7 +5921,7 @@ async function resetPassword(user) {
   if (!chosen) return;
 
   await patch(`/users/${user.id}/password`, { password: chosen },
-    t('msg.passwordReset', 'Password reset'), refreshAll);
+    fillIn(t('msg.passwordReset', 'Password reset for {0}'), [user.name]), refreshAll);
 }
 
 /**
@@ -5912,7 +5945,7 @@ async function removeSecondFactor(user) {
   if (!sure) return;
 
   await mutate(() => api(`/users/${user.id}/second-factor`, { method: 'DELETE' }),
-    t('msg.secondFactorRemoved', 'Second factor removed'), refreshAll);
+    fillIn(t('msg.secondFactorRemoved', 'Second factor removed for {0}'), [user.name]), refreshAll);
 }
 
 /** Opens an existing account in the form above the table. */
@@ -6022,6 +6055,7 @@ async function loadRoles() {
           label: `${t('field.role', 'Role')} "${roleTitle(role.name)}"`,
           path: `/roles/${role.id}`,
           message: t('msg.roleDeleted', 'Role deleted'),
+          things: THINGS.roles,
           after: refreshAll,
         }));
       }
@@ -6318,6 +6352,7 @@ async function loadProjects() {
         label: `${t('field.project', 'Project')} "${p.name}"`,
         path: `/projects/${p.id}`,
         message: t('msg.projectDeleted', 'Project deleted'),
+        things: THINGS.projects,
         after: refreshAll,
       }));
     }
@@ -6671,6 +6706,7 @@ function drawTemplates() {
       label: `${t('tpl.one', 'Template')} "${templateLabel(template)}"`,
       path: `/me/templates/${template.id}`,
       message: t('tpl.deleted', 'Template deleted'),
+      things: THINGS.templates,
       after: loadTemplates,
     })),
   ));
@@ -6994,6 +7030,7 @@ function timesheetActions(entry) {
       label: `${fmtDate(entry.date)}, ${fmtHours(entry.durationHours)}`,
       path: `/timesheets/${entry.id}`,
       message: t('msg.entryDeleted', 'Entry deleted'),
+      things: THINGS.entries,
       after: reloadTimeViews,
     }));
   }
@@ -8264,6 +8301,7 @@ async function loadAbsences() {
       label: `${fmtDate(absence.day)}, ${absenceName(absence.kind)}`,
       path: `/me/absences/${absence.day}`,
       message: t('absence.removed', 'Absence taken back'),
+      things: THINGS.absences,
       after: reloadAbsences,
     }) : null),
   ));
@@ -8326,6 +8364,7 @@ function drawVacation() {
       label: fillIn(t('vacation.from', 'from {0}'), [entitlement.fromYear]),
       path: `/me/vacation/${entitlement.fromYear}`,
       message: t('vacation.withdrawn', 'Entitlement taken back'),
+      things: THINGS.entitlements,
       after: loadVacation,
     }) : null),
   ));
@@ -8690,6 +8729,7 @@ async function loadSchedules() {
       label: fillIn(t('schedule.label', 'The plan from {0}'), [fmtDate(item.validFrom)]),
       path: `/me/schedules/${item.validFrom}`,
       message: t('schedule.removed', 'Plan removed'),
+      things: THINGS.plans,
       after: loadSchedules,
     })),
   ));
@@ -8719,6 +8759,7 @@ async function loadTokens() {
       label: `${t('token.name', 'Label')} "${token.name}"`,
       path: `/me/tokens/${token.id}`,
       message: t('token.revoked', 'Token revoked'),
+      things: THINGS.tokens,
       after: loadTokens,
     })),
   ));
@@ -9008,7 +9049,7 @@ function wireOpenID() {
     if (!unlink) return;
 
     mutate(() => api('/me/openid', { method: 'DELETE' }),
-      t('openid.unlinked', 'Unlinked'),
+      t('openid.unlinked', 'Unlinked from the sign-in provider'),
       loadOpenIDLink);
   });
 
@@ -9114,6 +9155,7 @@ function workDayActions(day) {
     label: fmtDate(day.date),
     path: `/me/workdays/${day.date}`,
     message: t('work.removed', 'Working time taken back'),
+    things: THINGS.workdays,
     after: loadWorkDays,
   })];
 }
@@ -9321,7 +9363,7 @@ function wireCalendarFeed() {
     if (!remove) return;
 
     mutate(() => api('/me/calendar-feed', { method: 'DELETE' }),
-      t('feed.removed', 'Address removed'),
+      t('feed.removed', 'Calendar subscription address removed'),
       async () => {
         forgetTheFeedAddress();
         await loadCalendarFeed();
@@ -14919,6 +14961,7 @@ function drawBackups() {
         label: kept.name,
         path: `/settings/backups/${encodeURIComponent(kept.name)}`,
         message: t('backup.deleted', 'Backup deleted'),
+        things: THINGS.backups,
         after: loadBackups,
       })),
   ));
@@ -16641,17 +16684,17 @@ function wireWorkbook() {
     () => sendWorkbook(true), null,
     (result) => redrawable('workbookPreview', () => renderWorkbookPreview(result))));
 
+  // One notice, saying what was imported and said before the reload, so a slow
+  // one does not hold it back. There were two, a generic one and then "1
+  // entries created".
   $('#wb-import').addEventListener('click', () => mutate(
     () => sendWorkbook(false),
-    t('wb.imported', 'The file was imported'),
+    null,
     async (result) => {
+      if (result?.imported) toast(fillIn(t('wb.importedCount', 'Entries imported: {0}'), [result.imported]), 'ok');
+
       resetWorkbookCard();
       await reloadTimeViews();
-
-      if (result?.imported) {
-        toast(t('wb.importedCount', '{0} entries created.')
-          .replace('{0}', String(result.imported)), 'ok');
-      }
     }));
 
   $('#wb-clear').addEventListener('click', resetWorkbookCard);
@@ -17362,6 +17405,7 @@ const SHEET_CARDS = [
     path: '/projects',
     table: '#table-projects',
     title: () => t('nav.projects', 'Projects'),
+    done: (n) => fillIn(t('sheet.projects.done', 'Projects imported: {0}'), [n]),
     write: 'projects:write',
     reload: () => refreshAll(),
   },
@@ -17370,6 +17414,7 @@ const SHEET_CARDS = [
     path: '/users',
     table: '#table-users',
     title: () => t('nav.users', 'Users'),
+    done: (n) => fillIn(t('sheet.users.done', 'Users changed: {0}'), [n]),
     write: 'users:write',
     reload: () => refreshAll(),
   },
@@ -17378,6 +17423,7 @@ const SHEET_CARDS = [
     path: '/roles',
     table: '#table-roles',
     title: () => t('nav.roles', 'Roles'),
+    done: (n) => fillIn(t('sheet.roles.done', 'Roles imported: {0}'), [n]),
     write: 'roles:write',
     reload: () => refreshAll(),
   },
@@ -17556,15 +17602,12 @@ function addExportsAndImport(spec) {
     (result) => redrawable(`sheetPreview:${spec.key}`, () => preview(result))));
 
   write.addEventListener('click', () => mutate(() => send(false),
-    t('wb.imported', 'The file was imported'),
+    null,
     async (result) => {
+      if (result?.imported) toast(spec.done(result.imported), 'ok');
+
       reset();
       await spec.reload();
-
-      if (result?.imported) {
-        toast(t(`sheet.${spec.key}.done`, '{0} rows written.')
-          .replace('{0}', String(result.imported)), 'ok');
-      }
     }));
 
   cancel.addEventListener('click', reset);
@@ -19027,6 +19070,7 @@ async function loadPasskeys() {
       label: `${t('field.name', 'Name')} "${passkey.name}"`,
       path: `/me/passkeys/${passkey.id}`,
       message: t('passkey.removed', 'Passkey removed'),
+      things: THINGS.passkeys,
       after: loadPasskeys,
     })),
   ));

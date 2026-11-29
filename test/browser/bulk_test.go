@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -470,4 +471,46 @@ func TestTheSelectionBarIsDrawnInsideItsTablesCard(t *testing.T) {
 	if !where.AboveTable {
 		t.Error("the selection bar of the backup table does not stand directly above the table")
 	}
+}
+
+// A batch deletion says what it deleted, and what it could not. The notice said
+// "2 deleted" whatever the rows were, and when some were refused it reported
+// only those, so the ones that had gone went unmentioned. Asked for by the
+// maintainer on 2026-11-27, with templates as the example: a notice names the
+// kind of thing it is about.
+func TestABatchDeletionSaysWhatItDeletedAndWhatNot(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var ids []int
+
+	p.awaitJSON(`(async () => {
+		const ids = [];
+		for (const durationHours of [1.11, 2.22, 3.33]) {
+			ids.push((await api('/timesheets', { method: 'POST', body: JSON.stringify({ date: todayISO(), durationHours }) })).id);
+		}
+		await reloadTimeViews();
+		return ids;
+	})()`, &ids)
+
+	p.run("open the time view", p.click(`.tab[data-view="timesheets"]`))
+	p.showTabOf("#entries-card")
+	p.waitForText("#table-timesheets tbody", "3.33")
+
+	p.run("tick all three", p.click(`#table-timesheets thead .pick-all`),
+		chromedp.WaitVisible(".bulk-bar.shown", chromedp.ByQuery))
+
+	// One of them goes behind the page's back, so its deletion is refused.
+	var gone bool
+
+	p.awaitJSON(`api('/timesheets/`+strconv.Itoa(ids[0])+`', { method: 'DELETE' }).then(() => true)`, &gone)
+
+	p.run("delete them", p.click(`.bulk-bar.shown button.danger`),
+		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
+		p.click(`.confirm-actions button.danger`))
+
+	p.waitForText("#toast", "Entries deleted: 2")
+	p.waitForText("#toast", "Entries not deleted: 1")
 }
