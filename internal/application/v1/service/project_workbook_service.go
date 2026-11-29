@@ -347,9 +347,17 @@ func (s *ProjectWorkbookService) write(
 			status = &asked
 		}
 
+		// An empty cell leaves the start alone, as it does every other value.
+		// Handed on as it was, it asked for a start of nothing, which the update
+		// refuses - after a preview that had shown the row as fine.
+		var start *time.Time
+		if !row.StartDate.IsZero() {
+			start = &row.StartDate
+		}
+
 		_, err := s.projects.UpdateProject(ctx, command.UpdateProjectCommand{
 			ID: planned.existingID, Name: &name, Description: description,
-			StartDate: &row.StartDate, EndDate: end, Status: status,
+			StartDate: start, EndDate: end, Status: status,
 			ActorID: actor.ID, MayArchive: mayArchive,
 		})
 
