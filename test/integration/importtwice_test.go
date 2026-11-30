@@ -19,7 +19,18 @@ import (
 // new projects and written as two of the same name, the second hidden behind
 // the first from every later import; two for a new role were previewed as fine
 // and stopped the import half-way, at the second, on the name being taken. The
-// later row is refused now and says which row named it first.
+// later row is refused now and says which row named it first. A time entry has
+// no name, and two identical ones can be two meetings, so a repeated entry is
+// written as before and says which row it repeats.
+
+// sameAsRow is a preview's row with the row it repeats.
+type sameAsRow struct {
+	Row         int    `json:"row"`
+	Problem     string `json:"problem"`
+	ProblemCode string `json:"problemCode"`
+	State       string `json:"state"`
+	SameAs      int    `json:"sameAs"`
+}
 
 func TestARowNamingWhatAnEarlierRowNamesIsRefused(t *testing.T) {
 	t.Parallel()
@@ -105,5 +116,57 @@ func TestARowNamingWhatAnEarlierRowNamesIsRefused(t *testing.T) {
 
 	if attics != 1 {
 		t.Errorf("the worker has %d projects called Attic, want one", attics)
+	}
+}
+
+func TestAnEntryTheFileHasTwiceSaysWhichRowItRepeats(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	worker.must(worker.api(http.MethodPost, "/timesheets", map[string]any{
+		"date": "2026-08-03", "durationHours": 2, "description": "Planning",
+	}), http.StatusCreated, http.StatusOK)
+
+	book := workbookOf(t,
+		spreadsheet.Row{Date: mustDay(t, "2026-08-03"), Hours: 2, Description: "Planning"},
+		spreadsheet.Row{Date: mustDay(t, "2026-08-04"), Hours: 1.5, Description: "Review"},
+		spreadsheet.Row{Date: mustDay(t, "2026-08-03"), Hours: 2, Description: "Planning"},
+		spreadsheet.Row{Date: mustDay(t, "2026-08-04"), Hours: 1.5, Description: "Review"},
+		spreadsheet.Row{Date: mustDay(t, "2026-08-04"), Hours: 1, Description: "Review"},
+	)
+
+	r := worker.upload("/timesheets/import", "file", "import.xlsx", book, map[string]string{"dryRun": "true"})
+	if !accepted(r.Status) {
+		t.Fatalf("previewing: status %d, body %.300q", r.Status, r.Body)
+	}
+
+	var preview struct {
+		Rows []sameAsRow `json:"rows"`
+	}
+
+	r.Data(t, &preview)
+
+	// One Planning is recorded, so the first row is it and the second is a
+	// second entry; the second Review repeats the first one in the file, and the
+	// hour of Review on the same day is a different entry.
+	want := map[int]struct {
+		state  string
+		sameAs int
+	}{
+		2: {"exists", 0},
+		3: {"new", 0},
+		4: {"new", 2},
+		5: {"new", 3},
+		6: {"new", 0},
+	}
+
+	for _, row := range preview.Rows {
+		expected := want[row.Row]
+
+		if row.Problem != "" || row.State != expected.state || row.SameAs != expected.sameAs {
+			t.Errorf("row %d is %q repeating row %d (problem %q), want %q repeating row %d",
+				row.Row, row.State, row.SameAs, row.Problem, expected.state, expected.sameAs)
+		}
 	}
 }

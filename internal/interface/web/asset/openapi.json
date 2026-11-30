@@ -2700,10 +2700,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice"
+            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice; and with `sameAs`, the earlier row of the same file that says exactly what it says, where one does - written all the same, since two identical entries can be two meetings"
           },
           "201": {
-            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice"
+            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice; and with `sameAs`, the earlier row of the same file that says exactly what it says, where one does - written all the same, since two identical entries can be two meetings"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
