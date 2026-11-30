@@ -77,12 +77,13 @@ type InstanceResponse struct {
 	// version number is not what keeps an installation safe.
 	Version string `json:"version"`
 
-	// OS is what this build runs on, shown beside the version as "v1.0 (windows)".
-	//
-	// The same version is published for four platforms and they do not all behave
-	// alike - restarting from the interface works on Linux and cannot on Windows -
-	// so "which version" is only half of what a support conversation needs. Public
-	// for the same reason the version is: it is on a page anyone can reach, and an
+	// OS is what this build runs on. The same version is published for four
+	// platforms and they do not all behave alike - restarting from the interface
+	// works on Linux and cannot on Windows - so "which version" is only half of
+	// what a support conversation needs. The footer showed it beside the version,
+	// as "v1.0 (windows)", until the maintainer asked on 2026-11-30 for the footer
+	// to leave it out; the field stayed, because a published field is part of the
+	// API's contract. Public for the same reason the version is, and an
 	// installation that depends on nobody knowing its platform was not safe anyway.
 	OS string `json:"os"`
 }
