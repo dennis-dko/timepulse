@@ -92,6 +92,21 @@ type SheetRow struct {
 	State string
 }
 
+// repeatedRow is the complaint about a row naming what an earlier row of the
+// same file names.
+//
+// A project, a role and an account are matched by their name or address, so
+// the two cannot both be written. They used to be: two rows for a new project
+// were written as two projects of the same name, the second hidden behind the
+// first from every later import; a second row for an existing one overwrote
+// what the first had just written; and a second for a new role stopped the
+// import half-way, on the name being taken by the first. Each was previewed as
+// fine. The first row to name a thing is the one written, so the file says
+// what it means without depending on the order things are written in.
+func repeatedRow(name string, first int) error {
+	return spreadsheet.Problemf("duplicateInFile", "%q is already in row %d of this file", name, first)
+}
+
 // problemRow builds a rejected row from a complaint that names itself.
 func problemRow(number int, cells []string, err error) SheetRow {
 	code, values := spreadsheet.ProblemOf(err)

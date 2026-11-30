@@ -98,6 +98,10 @@ func (s *UserWorkbookService) PlanUsers(
 	plan := &UserPlan{}
 	plan.Columns = spreadsheet.UserColumns(language)
 
+	// The first row to name each account, by the address it is matched on; see
+	// repeatedRow.
+	inFile := map[string]int{}
+
 	for _, problem := range problems {
 		plan.add(SheetRow{Number: problem.Number, Problem: problem.Reason,
 			Code: problem.Code, Values: problem.Values})
@@ -121,6 +125,14 @@ func (s *UserWorkbookService) PlanUsers(
 
 			continue
 		}
+
+		if first, twice := inFile[strings.ToLower(row.Email)]; twice {
+			plan.add(problemRow(row.Number, cells, repeatedRow(row.Email, first)))
+
+			continue
+		}
+
+		inFile[strings.ToLower(row.Email)] = row.Number
 
 		plan.writable = append(plan.writable, plannedUser{row: row, id: person.ID})
 		plan.add(SheetRow{Number: row.Number, Cells: cells, State: userState(row, person)})

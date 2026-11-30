@@ -2797,10 +2797,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "201": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
@@ -2894,10 +2894,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "201": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
@@ -2991,10 +2991,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "201": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "400": {
             "description": "Not a readable workbook of this kind, or a permission column naming a right this application does not enforce - that one answers `unknownPermissionColumn` with the offending heading, since the file itself reads perfectly well"

@@ -1113,6 +1113,7 @@
   "row.archiveNeedsTheRight": "„{0}“ käme ins Archiv oder aus ihm heraus, und dafür fehlt die Berechtigung „{1}“.",
   "row.dateMissing": "Das Datum fehlt.",
   "row.dateNotUnderstood": "„{0}“ ist kein Datum, das der Import versteht (JJJJ-MM-TT).",
+  "row.duplicateInFile": "„{0}“ steht schon in Zeile {1} dieser Datei.",
   "row.emailInvalid": "„{0}“ ist keine E-Mail-Adresse, und an dieser Spalte wird die Zeile erkannt.",
   "row.emailMissing": "Die E-Mail-Adresse fehlt, und daran wird die Zeile erkannt.",
   "row.endDate": "„{0}“ ist kein Ende, das der Import versteht (JJJJ-MM-TT).",
