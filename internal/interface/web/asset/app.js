@@ -11076,89 +11076,160 @@ async function deleteUser(user) {
     refreshAll);
 }
 
-// -------------------------------------------------------------- the sign-in sky
+// -------------------------------------------------------------- the backdrop
 
 /**
- * The sign-in sky's colour through the day: an hour and the colour at it, the
- * colours between two of them mixed. The installer and the Android app's connect
- * screen carry the same table and the same drawing, and test/sky_test.go holds
- * the three together.
+ * The backdrop behind the sign-in screen and, quieter, behind every page: a
+ * clock and a pulse, the two halves of the name, chosen by the maintainer on
+ * 2026-11-27 from a gallery of designs. On a dark ground they are lines of
+ * light. On a light one, where light has nothing to shine against, they are
+ * tubes of coloured glass with a bright core. The installer carries the same
+ * drawing and test/backdrop_test.go holds the two together; the Android app's
+ * connect screen draws it in Kotlin.
+ *
+ * Drawn for the window's own shape rather than stretched: the clock and the
+ * pulse stand beside the card on a wide screen and above and below it on an
+ * upright one, so a telephone shows both whole. Both themes are drawn and the
+ * stylesheet shows the one in force, so a change of theme needs no drawing.
+ * Behind the pages it is drawn without its glow and shadows, which are blur
+ * filters a screen would otherwise keep painting under everything on it.
  */
-const SKY = [
-  [0, '#1b2a4e'], [5, '#3b3f8f'], [6.5, '#f08a5d'], [9, '#7fb8e6'], [13, '#4ea8de'],
-  [17, '#f2a65a'], [19.5, '#e2678b'], [21, '#4b3f8f'], [24, '#1b2a4e'],
-];
+const BACKDROP = {
+  dark: {
+    top: '#0c2350', bottom: '#040a18', glow: '#2a66dc', glowA: 0.5, dot: '#cfe0ff',
+    calmTop: '#0b1630', calmBottom: '#070e1f', calmGlowA: 0.2,
+    pulse: '#9a6cff', beat: '#df5cf0', clock: '#4f8bff', hands: '#3ad8f4', core: '#c4f5ff',
+    light: 0.55, calmLight: 0.28,
+  },
+  light: {
+    top: '#eef3fd', bottom: '#dce6f8', glow: '#ffffff', glowA: 0.9, dot: '#2a3a58',
+    calmTop: '#f7f9fc', calmBottom: '#edf1f8', calmGlowA: 0.55,
+    pulse: '#8b46ec', beat: '#c026d3', clock: '#2c63e4', hands: '#0b98c2',
+    pulseCore: '#f3e8ff', beatCore: '#fdf0ff', clockCore: '#e3edff', handsCore: '#e2f8ff',
+    light: 0.57, calmLight: 0.27,
+  },
+};
 
-/** When the sun rises on the sky's arc and sets, in hours: a day drawn, not a place's. */
-const SUNRISE = 6;
-const SUNSET = 20;
+/** backdropBeat is one beat of a pulse at v, from 0 to 1 across it, as a share of the ring: up is negative. */
+function backdropBeat(v) {
+  if (v < 0.14) return -0.012 * Math.sin(Math.PI * v / 0.14);
+  if (v < 0.3) return 0;
+  if (v < 0.35) return 0.02 * (v - 0.3) / 0.05;
+  if (v < 0.41) return 0.02 - 0.2 * (v - 0.35) / 0.06;
+  if (v < 0.47) return -0.18 + 0.25 * (v - 0.41) / 0.06;
+  if (v < 0.53) return 0.07 - 0.07 * (v - 0.47) / 0.06;
+  if (v < 0.68) return 0;
+  if (v < 0.88) return -0.028 * Math.sin(Math.PI * (v - 0.68) / 0.2);
 
-/** The sky's colour at an hour, mixed from the two colours of the table it falls between. */
-function skyColourAt(hour) {
-  for (let i = 1; i < SKY.length; i++) {
-    const [fromHour, from] = SKY[i - 1];
-    const [toHour, to] = SKY[i];
+  return 0;
+}
 
-    if (hour <= toHour) {
-      const share = (hour - fromHour) / (toHour - fromHour);
-      const a = parseInt(from.slice(1), 16);
-      const b = parseInt(to.slice(1), 16);
-      const mix = (shift) => Math.round(((a >> shift) & 255) * (1 - share) + ((b >> shift) & 255) * share);
+/**
+ * backdropPlaces are where the pulse and the clock stand on a screen w by h, as
+ * centre and radius: beside the card on a wide screen, the pulse lower left and
+ * the clock upper right; on an upright one the clock above the card and the
+ * pulse below it, where a telephone shows both.
+ */
+function backdropPlaces(w, h) {
+  const s = Math.min(w, h);
 
-      return `rgb(${mix(16)} ${mix(8)} ${mix(0)})`;
+  if (w < h) return { pulse: [w * 0.32, h - s * 0.34, s * 0.21], clock: [w * 0.68, s * 0.25, s * 0.19] };
+
+  const x = Math.max(s * 0.3, w * 0.14);
+
+  return { pulse: [x, h * 0.64, s * 0.22], clock: [w - x, h * 0.36, s * 0.22] };
+}
+
+/** backdropScene is the drawing for one theme on a screen w by h, its ids starting with p. */
+function backdropScene(p, w, h, dark, calm) {
+  const c = dark ? BACKDROP.dark : BACKDROP.light;
+  const s = Math.min(w, h);
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const at = (cx, cy, r, turns) => `${r1(cx + r * Math.sin(turns * 2 * Math.PI))} ${r1(cy - r * Math.cos(turns * 2 * Math.PI))}`;
+  const ring = (cx, cy, r) => `M${r1(cx - r)} ${r1(cy)}a${r1(r)} ${r1(r)} 0 1 0 ${r1(2 * r)} 0a${r1(r)} ${r1(r)} 0 1 0 ${r1(-2 * r)} 0`;
+  const { pulse: [ax, ay, aR], clock: [bx, by, bR] } = backdropPlaces(w, h);
+  const strength = calm ? c.calmLight : c.light;
+  const gap = Math.max(16, s / 36);
+
+  let trace = '';
+  for (let j = 0; j <= 160; j++) {
+    trace += `${j ? 'L' : 'M'}${r1(ax - aR * 0.8 + (j / 160) * aR * 1.6)} ${r1(ay + backdropBeat(j / 160) * aR * 3.4)}`;
+  }
+
+  let ticks = '';
+  for (let i = 0; i < 12; i++) ticks += `M${at(bx, by, bR * (i % 3 ? 0.76 : 0.66), i / 12)}L${at(bx, by, bR * 0.86, i / 12)}`;
+
+  const hands = `M${at(bx, by, bR * 0.46, 10 / 12)}L${r1(bx)} ${r1(by)}L${at(bx, by, bR * 0.68, 2 / 12)}`;
+  const round = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
+
+  // A line of light on a dark ground: wide and blurred beneath, sharp on top.
+  // A tube of coloured glass on a light one: a shadow, the glass and its core.
+  const stroke = (d, colour, core, width) => {
+    if (dark) {
+      return (calm ? '' : `<path d="${d}" ${round} stroke="${colour}" stroke-width="${r1(width * 3.2)}" stroke-opacity="0.45" filter="url(#${p}f)"/>`)
+        + `<path d="${d}" ${round} stroke="${c.core}" stroke-width="${r1(width)}" stroke-opacity="${calm ? 0.32 : 0.95}"/>`;
     }
-  }
 
-  return SKY[0][1];
+    return (calm ? '' : `<path d="${d}" ${round} stroke="#1b2550" stroke-width="${r1(width * 2.6)}" stroke-opacity="0.2" transform="translate(0 ${r1(width * 1.6)})" filter="url(#${p}f)"/>`)
+      + `<path d="${d}" ${round} stroke="${colour}" stroke-width="${r1(width * 2.4)}" stroke-opacity="${calm ? 0.35 : 1}"/>`
+      + `<path d="${d}" ${round} stroke="${core}" stroke-width="${r1(width * 0.8)}" stroke-opacity="${calm ? 0.45 : 0.95}"/>`;
+  };
+
+  const lwA = Math.max(1.8, aR / 60);
+  const lwB = Math.max(1.8, bR / 60);
+  const light = (id, x, y, r, colour) => `<radialGradient id="${p}${id}" gradientUnits="userSpaceOnUse" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}">`
+    + `<stop offset="0" stop-color="${colour}" stop-opacity="${strength}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient>`;
+
+  return `<defs><linearGradient id="${p}b" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="${calm ? c.calmTop : c.top}"/><stop offset="1" stop-color="${calm ? c.calmBottom : c.bottom}"/></linearGradient>`
+    + `<radialGradient id="${p}g" cx="0.5" cy="0" r="0.7"><stop offset="0" stop-color="${c.glow}" stop-opacity="${calm ? c.calmGlowA : c.glowA}"/>`
+    + `<stop offset="1" stop-color="${c.glow}" stop-opacity="0"/></radialGradient>`
+    + light('la', ax, ay, aR * 2.4, c.pulse) + light('lb', bx, by, bR * 2.4, c.clock)
+    + `<pattern id="${p}d" width="${r1(gap)}" height="${r1(gap)}" patternUnits="userSpaceOnUse">`
+    + `<circle cx="${r1(gap / 2)}" cy="${r1(gap / 2)}" r="${r1(Math.max(0.7, gap * 0.05))}" fill="${c.dot}" fill-opacity="${calm ? 0.08 : 0.16}"/></pattern>`
+    + `<filter id="${p}f" filterUnits="userSpaceOnUse" x="0" y="0" width="${r1(w)}" height="${r1(h)}"><feGaussianBlur stdDeviation="${r1(s / 140)}"/></filter></defs>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}b)"/><rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}g)"/>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}la)"/><rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}lb)"/>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}d)"/>`
+    + `<g class="backdrop-pulse">${stroke(ring(ax, ay, aR), c.pulse, c.pulseCore, lwA)}${stroke(trace, c.beat, c.beatCore, lwA * 1.1)}</g>`
+    + `<g class="backdrop-clock">${stroke(ring(bx, by, bR), c.clock, c.clockCore, lwB)}${stroke(ticks, c.clock, c.clockCore, lwB * 0.7)}`
+    + `${stroke(hands, c.hands, c.handsCore, lwB * 1.15)}`
+    + `<circle cx="${r1(bx)}" cy="${r1(by)}" r="${r1(lwB * (dark ? 1.8 : 2.6))}" fill="${dark ? c.core : c.hands}" fill-opacity="${calm ? 0.4 : 1}"/></g>`;
 }
 
-/**
- * Draws a sky at a moment in the reader's own day: the sun on its arc from
- * sunrise to sunset, the moon on the same arc through the night, the sky's
- * colour, and the stars, which come out over the last hour and a half of the day
- * and are all out at night. The arc runs from 40,870 over 800,90 to 1560,870 in
- * the drawing's own units.
- */
-function drawTheSky(sky, now = new Date()) {
-  if (!sky) return;
+/** drawBackdrop draws the backdrop into an svg for the window as it is now, in both themes. */
+function drawBackdrop(svg) {
+  if (!svg) return;
 
-  const hour = now.getHours() + now.getMinutes() / 60;
-  const day = hour >= SUNRISE && hour <= SUNSET;
-  const along = day
-    ? (hour - SUNRISE) / (SUNSET - SUNRISE)
-    : ((hour < SUNRISE ? hour + 24 : hour) - SUNSET) / (24 - SUNSET + SUNRISE);
-  const angle = Math.PI * (1 - along);
-  // Tenths of a unit are enough for a drawing 1600 units wide, and a number
-  // written for an attribute is the browser's to read, not the reader's.
-  const tenth = (value) => String(Math.round(value * 10) / 10);
-  const x = 800 + 760 * Math.cos(angle);
-  const y = 870 - 780 * Math.sin(angle);
-  const night = day ? Math.max(0, 1 - Math.min(hour - SUNRISE, SUNSET - hour) / 1.5) * 0.5 : 1;
+  const w = Math.max(1, Math.round(window.innerWidth));
+  const h = Math.max(1, Math.round(window.innerHeight));
+  const calm = svg.classList.contains('calm');
 
-  sky.style.setProperty('--sky', skyColourAt(hour));
-  sky.style.setProperty('--night', String(Math.round(night * 100) / 100));
-  sky.classList.toggle('is-night', !day);
-
-  for (const body of sky.querySelectorAll('.sky-sun, .sky-moon, .sky-halo-disc, .sky-glow-around')) {
-    body.setAttribute('cx', tenth(x));
-    body.setAttribute('cy', tenth(y));
-  }
-
-  const cut = sky.querySelector('.sky-crescent-cut');
-  cut?.setAttribute('cx', tenth(x + 18));
-  cut?.setAttribute('cy', tenth(y - 12));
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `<g class="backdrop-dark">${backdropScene(`${svg.id}-d-`, w, h, true, calm)}</g>`
+    + `<g class="backdrop-light">${backdropScene(`${svg.id}-l-`, w, h, false, calm)}</g>`;
 }
 
-/**
- * Draws the sign-in sky now, and again every five minutes while the sign-in
- * screen is up: somebody who leaves it open over an evening sees the sun go.
- */
-function wireSky() {
-  drawTheSky($('#login-sky'));
+/** wireBackdrops draws both backdrops now, and again once a frame whenever the window changes shape. */
+function wireBackdrops() {
+  const draw = () => {
+    drawBackdrop($('#login-backdrop'));
+    drawBackdrop($('#page-backdrop'));
+  };
 
-  setInterval(() => {
-    if (!$('#login-screen').hidden) drawTheSky($('#login-sky'));
-  }, 5 * 60 * 1000);
+  let asked = false;
+
+  window.addEventListener('resize', () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      draw();
+    });
+  });
+
+  draw();
 }
 
 // ------------------------------------------------------------------ sign-in
@@ -12774,11 +12845,17 @@ function showWhatTheStepPointsAt(node) {
 
   if (!bar.contains(node)) {
     showNavigationMenu(false);
+    showAccountMenu(false);
 
     return;
   }
 
-  if (node.getBoundingClientRect().height === 0) showNavigationMenu(true);
+  if (node.getBoundingClientRect().height > 0) return;
+
+  // What is behind the account's name opens from the name on a wide screen and
+  // is in the drawer on a narrow one.
+  if (window.innerWidth > 900 && $('#account')?.contains(node)) showAccountMenu(true);
+  else showNavigationMenu(true);
 }
 
 async function renderTourStep() {
@@ -12911,6 +12988,7 @@ function putTheTourAway() {
   // A fold the walk opened is a fold it puts back. Left open, the bar stays a
   // column of nine points over whatever screen the walk finished on.
   showNavigationMenu(false);
+  showAccountMenu(false);
 
   sealThePage(false);
 }
@@ -19976,7 +20054,7 @@ function showNavigationMenu(open) {
   // re-appending them there each time took them out of the document and put
   // them back, which leaves anything holding on to them holding a removed node.
   const controls = $('#topbar-controls');
-  const where = open ? $('#tabs') : $('.topbar-side-end');
+  const where = open && window.innerWidth <= 900 ? $('#tabs') : $('#account');
 
   if (controls && where && controls.parentElement !== where) where.append(controls);
 
@@ -19987,6 +20065,119 @@ function showNavigationMenu(open) {
 /** navigationMenuIsOpen answers whether the fold is open. */
 function navigationMenuIsOpen() {
   return $('.topbar')?.classList.contains('nav-open') === true;
+}
+
+/**
+ * The account's name opens the appearance, the language and the way out.
+ *
+ * On a wide screen they stand under the name, closed by the same three things
+ * that close the drawer: a press anywhere else, Escape, and leaving for a width
+ * where they live in the drawer. Choosing one of them leaves them open, because
+ * somebody changing the language may change the appearance next. On a narrow
+ * screen they are in the drawer, so the name opens that instead.
+ */
+function wireAccountMenu() {
+  const account = $('#account');
+  const who = $('#who');
+  if (!account || !who) return;
+
+  who.addEventListener('click', (e) => {
+    e.stopPropagation();
+
+    if (window.innerWidth <= 900) {
+      showNavigationMenu(!navigationMenuIsOpen());
+
+      return;
+    }
+
+    showAccountMenu(!accountMenuIsOpen());
+  });
+
+  // Not while the walk through points into it, as the drawer is not: the only
+  // press that reaches here then is on the tour's own bubble.
+  document.addEventListener('click', (e) => {
+    if (accountMenuIsOpen() && !account.contains(e.target) && !tour.active) showAccountMenu(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !accountMenuIsOpen()) return;
+
+    showAccountMenu(false);
+    who.focus();
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth <= 900) showAccountMenu(false);
+  });
+}
+
+/** showAccountMenu opens or closes what is behind the account's name, and says which. */
+function showAccountMenu(open) {
+  $('#account')?.classList.toggle('open', open);
+  $('#who')?.setAttribute('aria-expanded', String(open));
+}
+
+/** accountMenuIsOpen answers whether what is behind the account's name is open. */
+function accountMenuIsOpen() {
+  return $('#account')?.classList.contains('open') === true;
+}
+
+/**
+ * Puts the places to go on the bar's own line where they fit there, and on a
+ * line of their own under the title where they do not.
+ *
+ * Measured rather than given a width: how much room nine points take depends on
+ * the language, the face the words are set in, which points an account has and
+ * how long the installation's title is, none of which a breakpoint knows. So
+ * the bar is laid out on one line and asked whether the points ran over, and
+ * stacked when they did. Asked again whenever any of those can have changed -
+ * the window's width, a point shown or hidden, a word translated, a title or a
+ * name - and always measured on one line, so the answer cannot feed itself.
+ * Below the breakpoint the points are in the drawer and the question is moot.
+ */
+function fitTheBar() {
+  const row = $('.topbar-row');
+  const tabs = $('#tabs');
+  if (!row || !tabs) return;
+
+  row.classList.remove('stacked');
+
+  if (window.innerWidth <= 900) return;
+
+  if (tabs.scrollWidth > tabs.clientWidth + 1) row.classList.add('stacked');
+}
+
+/** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
+function wireBarFitting() {
+  let asked = false;
+
+  const ask = () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      fitTheBar();
+    });
+  };
+
+  window.addEventListener('resize', ask);
+
+  if (typeof MutationObserver === 'function') {
+    const watch = new MutationObserver(ask);
+
+    for (const part of ['#tabs', '#who', '#app-title', '#brand-logo']) {
+      const element = $(part);
+
+      if (element) {
+        watch.observe(element, {
+          attributes: true, attributeFilter: ['hidden', 'src'], characterData: true, childList: true, subtree: true,
+        });
+      }
+    }
+  }
+
+  fitTheBar();
 }
 
 // ------------------------------------------------------------- screen tabs
@@ -21011,9 +21202,9 @@ async function init() {
   $('#form-login').addEventListener('submit', submitLogin);
   wireTicketSignIn();
 
-  // The screen's ground, before anything is asked of the server, so the sky is
-  // there while the session is being checked rather than arriving after it.
-  wireSky();
+  // The screen's ground, before anything is asked of the server, so the backdrop
+  // is there while the session is being checked rather than arriving after it.
+  wireBackdrops();
 
   // Before anything can fail for want of a connection, so a page that cannot
   // reach the installation says so rather than only failing.
@@ -21123,6 +21314,8 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wireAccountMenu();
+    wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
     placeFooter();

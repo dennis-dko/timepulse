@@ -159,7 +159,7 @@ func TestASignOutTakesTheTemplatesWithIt(t *testing.T) {
 	p.showTabOf("#templates-card")
 	p.waitShown("#templates-card")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 

@@ -9,13 +9,13 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// barReading is where the four things on the bar's first row are, and how wide
-// the page has become.
+// barReading is whether any of the four things on the bar's row - the mark, the
+// title, the places to go and the account's name - lies over another, and how
+// wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
 	PageWidth float64  `json:"pageWidth"`
 	Screen    float64  `json:"screen"`
-	Folded    bool     `json:"folded"`
 }
 
 // readBar measures the bar once the page has drawn at its new width.
@@ -35,8 +35,8 @@ func (p *page) readBar() barReading {
 		const parts = {
 			'the mark': mark,
 			'the title': document.querySelector('#app-title'),
+			'the places to go': document.querySelector('#tabs'),
 			'the name': document.querySelector('#who'),
-			'the controls': document.querySelector('#topbar-controls'),
 		};
 
 		const boxes = Object.entries(parts)
@@ -61,7 +61,6 @@ func (p *page) readBar() barReading {
 			overlaps,
 			pageWidth: document.documentElement.scrollWidth,
 			screen: document.documentElement.clientWidth,
-			folded: !visible(document.querySelector('#topbar-controls')),
 		};
 	})())`, &reading)
 
@@ -70,17 +69,14 @@ func (p *page) readBar() barReading {
 
 // Nothing on the bar is drawn over anything else, at any width a desktop has.
 //
-// The bar's first row is three columns, the outer two equal so that the title
-// sits in the middle. The right one holds the account's name and three
-// controls, and it needs more than its share on any window narrower than about
-// 1,300 pixels - which is most laptops. It was allowed to shrink below what it
-// holds, so what it holds hung out of it to the left, where the title is: the
-// name was drawn over the title, letter on letter. Measured at 1,100 pixels in
-// German, the whole of the name lay inside the title's box.
-//
-// A telephone was never affected, because below 900 pixels the controls fold
-// away behind the burger. Between that and a wide screen is where nothing had
-// looked.
+// The bar is one line where the places to go fit beside the title and the
+// account's name, and two where they do not, which fitTheBar decides. In
+// between is where an overlap would show: the places to go running under the
+// name before they are given a line of their own, or, on two lines, the name
+// hanging out of its column over the title - which the bar before this one did
+// from 901 to 1,280 pixels, the whole name inside the title's box at 1,100 in
+// German. A telephone is not asked, because below 900 pixels the places to go
+// are in the drawer.
 func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	t.Parallel()
 
@@ -88,7 +84,7 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	p.readyAdmin()
 	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "user-admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("bothe@example.com", "both-jobs-password-1")
@@ -214,7 +210,7 @@ func TestTheAccountStaysOneLineOnTheBar(t *testing.T) {
 		t.Fatalf("could not create the account: HTTP %s", status)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("long@example.com", "a-long-enough-password")
@@ -236,11 +232,14 @@ func TestTheAccountStaysOneLineOnTheBar(t *testing.T) {
 			}
 
 			p.evalJSON(`JSON.stringify((() => {
+				// The name is a button now, so its box is its lines and its padding.
 				const who = document.querySelector('#who');
-				const line = parseFloat(getComputedStyle(who).lineHeight) || 16;
+				const style = getComputedStyle(who);
+				const line = parseFloat(style.lineHeight) || 16;
+				const text = who.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
 
 				return {
-					lines: who.getBoundingClientRect().height / line,
+					lines: text / line,
 					cut: who.scrollWidth > who.clientWidth + 1,
 					said: who.textContent,
 					title: who.title,
@@ -314,7 +313,7 @@ func TestWhereTheBarHasRoomTheAccountIsShownWhole(t *testing.T) {
 	p.readyAdmin()
 	p.createAccount(t, "erika@example.com", "a-long-enough-password", "user-admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("erika@example.com", "a-long-enough-password")
 	p.waitGone("#login-screen")

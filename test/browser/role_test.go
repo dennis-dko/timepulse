@@ -487,7 +487,7 @@ func TestTheMarkupLegendSurvivesSigningOut(t *testing.T) {
 			"about to prove nothing")
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(harness.AdminEmail, "a-much-better-password")

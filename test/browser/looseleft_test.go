@@ -56,7 +56,7 @@ func TestSigningOutClearsTypedWorkThatIsNotInAForm(t *testing.T) {
 			"pass whatever the sign-out does", before)
 	}
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#login-screen", chromedp.ByID))
 
 	var after string

@@ -45,7 +45,7 @@ func TestTurningMaintenanceModeOnAndOffFromTheInterface(t *testing.T) {
 	// page, which the sign-in screen has always covered: checkVisibility does not
 	// see one element under another, so the case passed on a notice nobody could
 	// read, and failed only once the page under the screen stopped being drawn.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#login-maintenance") ||
@@ -102,7 +102,7 @@ func TestTheSignInScreenSaysWhoMaySignInDuringMaintenance(t *testing.T) {
 	p.run("confirm", p.click(".confirm-overlay button:not(.secondary)"))
 	p.waitForText("#toast", "out of service")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#login-maintenance-who") {

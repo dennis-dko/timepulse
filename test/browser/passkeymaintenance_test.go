@@ -29,7 +29,7 @@ func TestAPasskeySignInDuringMaintenanceIsTurnedAway(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "greta@example.com", "greta-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("greta@example.com", "greta-password-1")
@@ -46,7 +46,7 @@ func TestAPasskeySignInDuringMaintenanceIsTurnedAway(t *testing.T) {
 
 	p.waitForText("#table-passkeys tbody", "Greta phone")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(harness.AdminEmail, adminPassword)
@@ -64,7 +64,7 @@ func TestAPasskeySignInDuringMaintenanceIsTurnedAway(t *testing.T) {
 	p.run("confirm", p.click(".confirm-overlay button:not(.secondary)"))
 	p.waitForText("#toast", "out of service")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// What the server answered the passkey's last step, rather than what the page

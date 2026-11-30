@@ -355,7 +355,7 @@ func TestADraftBelongsToTheAccountThatWroteIt(t *testing.T) {
 	}
 
 	// And somebody else finds their own screen.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(workerEmail, workerPassword)

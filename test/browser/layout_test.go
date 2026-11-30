@@ -12,160 +12,122 @@ import (
 	"github.com/dennis-dko/timepulse/test/harness"
 )
 
-// The navigation has its own line, centred, and nothing lies on top of anything.
+// The bar is one line where it fits and two where it does not, and nothing on
+// it lies on top of anything else.
 //
-// Three things that only a browser can answer, and the first preview of this
-// layout got two of them wrong: the points overlapped the account beside them,
-// and a wrapped row read as centred when it was a block growing from the left.
-func TestTheNavigationSitsCentredOnItsOwnLine(t *testing.T) {
+// One line, as the design the maintainer chose on 2026-11-27 has it: the title
+// at the left, the places to go beside it and the account at the right. Where
+// the places to go do not fit there - nine of them on a laptop - they take a line
+// of their own, centred under a centred title, which is what the bar always did.
+// fitTheBar decides by measuring, so this asks the browser rather than a width.
+func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
-	p.readyAdmin()
+	p.readyWorker()
 
 	type box struct {
 		Left   float64 `json:"left"`
 		Right  float64 `json:"right"`
 		Top    float64 `json:"top"`
 		Bottom float64 `json:"bottom"`
-		Width  float64 `json:"width"`
 	}
 
-	read := func() struct {
-		Bar  box     `json:"bar"`
-		Tabs box     `json:"tabs"`
-		Row  box     `json:"row"`
-		Gap  float64 `json:"gap"`
-		Rows int     `json:"rows"`
-	} {
-		var out struct {
-			Bar  box     `json:"bar"`
-			Tabs box     `json:"tabs"`
-			Row  box     `json:"row"`
-			Gap  float64 `json:"gap"`
-			Rows int     `json:"rows"`
-		}
+	var bar struct {
+		Bar      box    `json:"bar"`
+		Title    box    `json:"title"`
+		Tabs     box    `json:"tabs"`
+		Who      box    `json:"who"`
+		Rows     int    `json:"rows"`
+		Overlaps string `json:"overlaps"`
+	}
 
-		p.evalJSON(`JSON.stringify((() => {
+	read := func(where string) {
+		t.Helper()
+
+		p.awaitJSON(`(async () => {
+			// Laid out again once the window has its new width.
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
 			const rect = (selector) => {
 				const r = document.querySelector(selector).getBoundingClientRect();
 
-				return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+				return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
 			};
 
-			const bar = rect('.topbar');
-			const row = rect('.topbar-row');
-			const tabs = rect('#tabs');
+			const parts = [...document.querySelectorAll('.topbar-row > *')]
+				.filter((part) => !part.hidden && part.getBoundingClientRect().width > 0)
+				.map((part) => ({ name: part.id || part.className || part.tagName, box: part.getBoundingClientRect() }));
+			const clashes = [];
 
-			// How many lines the points are spread over, from their own tops.
-			const tops = new Set([...document.querySelectorAll('#tabs .tab')]
-				.filter((tab) => !tab.hidden)
-				.map((tab) => Math.round(tab.getBoundingClientRect().top)));
+			for (let i = 0; i < parts.length; i++) {
+				for (let j = i + 1; j < parts.length; j++) {
+					const a = parts[i].box;
+					const b = parts[j].box;
 
-			return { bar, row, tabs, gap: tabs.top - row.bottom, rows: tops.size };
-		})())`, &out)
-
-		return out
-	}
-
-	// Wide enough for the whole row, which is where "centred" has to be exact.
-	p.run("a wide window", chromedp.EmulateViewport(1600, 900))
-
-	wide := read()
-
-	if wide.Rows != 1 {
-		t.Errorf("the points are spread over %d lines at 1600px", wide.Rows)
-	}
-
-	// Centred on the bar, not between neighbours: there are none on this line.
-	barMiddle := wide.Bar.Left + wide.Bar.Width/2
-	tabsMiddle := wide.Tabs.Left + wide.Tabs.Width/2
-
-	if math.Abs(barMiddle-tabsMiddle) > 2 {
-		t.Errorf("the points are centred at %.0f and the bar at %.0f", tabsMiddle, barMiddle)
-	}
-
-	// What this application is called sits in the middle, over the navigation: one
-	// vertical line down the bar rather than two things anchored to corners. The
-	// logo has the left end, and an installation with none leaves that column
-	// empty, which takes no room at all.
-	var title struct {
-		Centre float64 `json:"centre"`
-	}
-
-	p.evalJSON(`JSON.stringify((() => {
-		const box = document.querySelector('#app-title').getBoundingClientRect();
-
-		return { centre: box.left + box.width / 2 };
-	})())`, &title)
-
-	if math.Abs(title.Centre-barMiddle) > 2 {
-		t.Errorf("the name is centred at %.0f and the bar at %.0f",
-			title.Centre, barMiddle)
-	}
-
-	// Its own line: below everything on the row above rather than beside it. This
-	// is what the overlap in the first preview looked like from here.
-	if wide.Tabs.Top < wide.Row.Bottom {
-		t.Errorf("the points start at %.0f, above where the row above ends (%.0f)",
-			wide.Tabs.Top, wide.Row.Bottom)
-	}
-
-	// The line of space that was asked for.
-	if wide.Gap < 28 || wide.Gap > 36 {
-		t.Errorf("the space between the two rows is %.0fpx, want about 32", wide.Gap)
-	}
-
-	// A long name on the right cannot pull the points off centre, which is the
-	// reason this layout was chosen over centring between the neighbours.
-	p.run("a very long name", chromedp.Evaluate(`
-		(() => {
-			document.querySelector('#who').textContent =
-				'Maximiliane Freifrau von und zu Beispielhausen · Benutzer & Administrator';
-
-			return 1;
-		})()`, nil))
-
-	stretched := read()
-	stretchedMiddle := stretched.Tabs.Left + stretched.Tabs.Width/2
-
-	if math.Abs(stretchedMiddle-(stretched.Bar.Left+stretched.Bar.Width/2)) > 2 {
-		t.Errorf("a long name moved the points to %.0f", stretchedMiddle)
-	}
-
-	// And narrow, where the points are not on this line at all: they fold away
-	// behind one control, which TestTheNavigationFoldsAwayOnASmallScreen is about.
-	// What is left to check here is the row they used to share.
-	p.run("a telephone", chromedp.EmulateViewport(390, 760))
-
-	// Nothing on the narrow screen lies on top of anything else.
-	var overlaps string
-
-	p.evalJSON(`JSON.stringify((() => {
-		const parts = [...document.querySelectorAll('.topbar-row > *')]
-			.filter((part) => !part.hidden)
-			.map((part) => ({ name: part.id || part.tagName, box: part.getBoundingClientRect() }));
-
-		const clashes = [];
-
-		for (let i = 0; i < parts.length; i++) {
-			for (let j = i + 1; j < parts.length; j++) {
-				const a = parts[i].box;
-				const b = parts[j].box;
-
-				const over = a.left < b.right - 1 && b.left < a.right - 1
-					&& a.top < b.bottom - 1 && b.top < a.bottom - 1;
-
-				if (over) clashes.push(parts[i].name + '/' + parts[j].name);
+					if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) {
+						clashes.push(parts[i].name + '/' + parts[j].name);
+					}
+				}
 			}
+
+			return {
+				bar: rect('.topbar'),
+				title: rect('#app-title'),
+				tabs: rect('#tabs'),
+				who: rect('#who'),
+				rows: new Set([...document.querySelectorAll('#tabs .tab')].filter((tab) => !tab.hidden)
+					.map((tab) => Math.round(tab.getBoundingClientRect().top))).size,
+				overlaps: clashes.join(', '),
+			};
+		})()`, &bar)
+
+		if bar.Overlaps != "" {
+			t.Errorf("%s: these lie on top of each other on the bar: %s", where, bar.Overlaps)
 		}
-
-		return clashes.join(', ');
-	})())`, &overlaps)
-
-	if overlaps != "" {
-		t.Errorf("these lie on top of each other in the header: %s", overlaps)
 	}
+
+	middle := func(b box) float64 { return (b.Left + b.Right) / 2 }
+	height := func(b box) float64 { return (b.Top + b.Bottom) / 2 }
+
+	// Wide: one line, the places to go between the title and the account.
+	p.run("a wide window", chromedp.EmulateViewport(1600, 900))
+	read("1600px")
+
+	if bar.Rows != 1 {
+		t.Errorf("1600px: the places to go are spread over %d lines", bar.Rows)
+	}
+
+	if bar.Tabs.Left < bar.Title.Right || bar.Tabs.Right > bar.Who.Left {
+		t.Errorf("1600px: the places to go run from %.0f to %.0f, want them between the title (ending %.0f) and the account (starting %.0f)",
+			bar.Tabs.Left, bar.Tabs.Right, bar.Title.Right, bar.Who.Left)
+	}
+
+	if math.Abs(height(bar.Tabs)-height(bar.Title)) > 4 || math.Abs(height(bar.Who)-height(bar.Title)) > 4 {
+		t.Errorf("1600px: the title, the places to go and the account stand at %.0f, %.0f and %.0f, want one line",
+			height(bar.Title), height(bar.Tabs), height(bar.Who))
+	}
+
+	// A laptop: seven places beside the title and the account do not fit, so they
+	// take a line of their own, centred, under a title in the middle.
+	p.run("a laptop", chromedp.EmulateViewport(1000, 800))
+	read("1000px")
+
+	if bar.Tabs.Top < bar.Title.Bottom {
+		t.Errorf("1000px: the places to go start at %.0f, beside the title rather than under it (ending %.0f)",
+			bar.Tabs.Top, bar.Title.Bottom)
+	}
+
+	barMiddle := middle(bar.Bar)
+
+	if math.Abs(middle(bar.Tabs)-barMiddle) > 2 || math.Abs(middle(bar.Title)-barMiddle) > 2 {
+		t.Errorf("1000px: the places to go are centred at %.0f and the title at %.0f, and the bar at %.0f",
+			middle(bar.Tabs), middle(bar.Title), barMiddle)
+	}
+
+	// A telephone, where the places to go are in the drawer: only the row is left.
+	p.run("a telephone", chromedp.EmulateViewport(390, 760))
+	read("390px")
 }
 
 // Nothing on any screen is wider than the screen.

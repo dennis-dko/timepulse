@@ -66,7 +66,7 @@ func TestAnAccountLinkedToAProviderSignsInThroughIt(t *testing.T) {
 
 	// Configured after the page opened, so it is the sign-out that has to learn of
 	// it - the page's own start asked before there was anything to offer.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.waitForText("#login-openid", "Sign in with Test provider")
@@ -100,7 +100,7 @@ func TestAnAccountLinkedToAProviderSignsInThroughIt(t *testing.T) {
 		t.Errorf("the address still reads %q after the way back, want the code and the state gone", address)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.waitForText("#login-openid", "Sign in with Test provider")

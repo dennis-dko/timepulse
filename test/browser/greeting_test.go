@@ -35,7 +35,7 @@ func TestTheGreetingIsAScreenReachableFromTheTitle(t *testing.T) {
 
 	time.Sleep(500 * time.Millisecond)
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("sven@example.com", "sven-password-1")
 	p.waitGone("#login-screen")

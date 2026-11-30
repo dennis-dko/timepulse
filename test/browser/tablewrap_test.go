@@ -113,7 +113,7 @@ func TestATableWithOrdinaryDataFitsItsCard(t *testing.T) {
 
 	// And somebody's own entries, with a description as long as the ones people
 	// write.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("bo@example.com", "a-long-enough-password")
 	p.waitGone("#login-screen")

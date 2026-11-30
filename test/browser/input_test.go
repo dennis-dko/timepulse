@@ -65,6 +65,36 @@ func (p *page) click(selector string) chromedp.Action {
 	})
 }
 
+// pressSignOut presses the way out wherever the bar keeps it: behind the
+// account's name on a wide screen and in the drawer on a narrow one, each
+// opened first when it is closed. Where authentication is off there is no way
+// out to press, and this waits for one as a click on it would.
+func pressSignOut() chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		var where string
+
+		if err := chromedp.Evaluate(`(() => {
+			const out = document.querySelector('#logout');
+			if (out && out.offsetParent !== null) return '';
+			return window.innerWidth <= 900 ? '#nav-toggle' : '#who';
+		})()`, &where).Do(ctx); err != nil {
+			return err
+		}
+
+		if where != "" {
+			if err := chromedp.Run(ctx,
+				chromedp.WaitVisible(where, chromedp.ByQuery),
+				chromedp.Click(where, chromedp.ByQuery)); err != nil {
+				return err
+			}
+		}
+
+		return chromedp.Run(ctx,
+			chromedp.WaitVisible("#logout", chromedp.ByQuery),
+			chromedp.Click("#logout", chromedp.ByQuery))
+	})
+}
+
 // drag takes hold of the middle of an element, moves the pointer and lets go.
 //
 // Real input rather than a call to the page's own functions: what is being asked

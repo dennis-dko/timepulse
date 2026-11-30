@@ -71,7 +71,7 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 			}
 		}
 
-		p.run("sign out "+round, p.click("#logout"),
+		p.run("sign out "+round, pressSignOut(),
 			chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 		for id, value := range filled("after signing out " + round) {
