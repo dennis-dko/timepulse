@@ -5866,7 +5866,7 @@ async function loadUsers() {
       roleCell.textContent = roleTitle(u.role) || '–';
     }
 
-    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '' },
+    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
       el('td', { class: 'text', text: u.name }),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
@@ -6076,7 +6076,7 @@ async function loadRoles() {
       }));
     }
 
-    return el('tr', {},
+    return el('tr', { 'data-record': String(role.id) },
       // The title, and the identifier under it for the three that have both: the
       // identifier is what the API takes and what the directory configuration stores,
       // so the screen that administers roles is the one place it has to stay visible.
@@ -6370,7 +6370,7 @@ async function loadProjects() {
     if (p.billable) name.append(rateLine(p));
     // No "this one is yours" shade: they all are, and a table shaded from top to
     // bottom says nothing that an unshaded one does not.
-    return el('tr', {},
+    return el('tr', { 'data-record': String(p.id) },
       name,
       // A project needs no period, so the column stays quiet when there is none:
       // it is one person's way of organising their hours, not a plan.
@@ -16480,8 +16480,27 @@ function timesheetFilterQuery() {
  * set Content-Disposition - GoFr owns the response headers. Naming it here is
  * better anyway, because this is where the period being looked at is known.
  */
-async function exportWorkbook() {
-  await downloadSheet(`/timesheets/export${timesheetFilterQuery()}`,
+async function exportWorkbook(scope = 'all') {
+  const params = timesheetFilterParams();
+
+  // The page on screen: the listing's own window, in the listing's own order.
+  if (scope === 'page') {
+    const table = $('#table-timesheets');
+    const sort = serverSort(table);
+    const { offset, limit } = pageWindow(table);
+
+    if (sort) {
+      params.set('sort', sort.sort);
+      params.set('order', sort.order);
+    }
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+  }
+
+  const query = params.toString();
+
+  await downloadSheet(`/timesheets/export${query ? `?${query}` : ''}`,
     t('wb.filename', 'time-entries'));
 }
 
@@ -17014,8 +17033,8 @@ function wireFileButtons() {
 function wireWorkbook() {
   if (!$('#wb-file')) return;
 
-  $('#wb-export').addEventListener('click', () => mutate(
-    exportWorkbook, t('wb.exported', 'Export saved'), null));
+  wireExportScope($('#wb-export'), (scope) => mutate(
+    () => exportWorkbook(scope), t('wb.exported', 'Export saved'), null));
 
   $('#wb-file').addEventListener('change', () => {
     const chosen = Boolean($('#wb-file').files?.length);
@@ -17315,7 +17334,7 @@ function toneOf(figure) {
  * Columns of buttons and of tick boxes are dropped. They are the two things on a
  * table that are not figures, and neither means anything on paper.
  */
-function tableAsFigures(table) {
+function tableAsFigures(table, scope = 'all') {
   if (!table) return null;
 
   const headings = [...table.querySelectorAll('thead th')];
@@ -17330,11 +17349,12 @@ function tableAsFigures(table) {
   // Every row the reader narrowed the table to, not the page of it on screen:
   // a long table shows a page at a time, and a document cut off at the page
   // somebody happened to be on would be missing the rest without saying so.
+  // Unless the page is what was asked for, by name, from an export's menu.
   // They are put into the table while they are read, and the page put back
   // after, within this one task, so nothing is drawn in between: whether a
   // cell's parts stand one under another is the stylesheet's answer, and it
   // gives none for a row outside the document.
-  const every = pagedRows(table);
+  const every = scope === 'page' ? null : pagedRows(table);
   const tbody = table.tBodies[0];
   const page = every ? [...tbody.children] : null;
 
@@ -17616,7 +17636,7 @@ const ENTRIES_IN_A_DOCUMENT = 2000;
  * shows a page at a time and the server holds the rest, so they are asked for
  * here, in the order the list is sorted in.
  */
-async function entriesDocument() {
+async function entriesDocument(scope = 'all') {
   const params = timesheetFilterParams();
   const sort = serverSort($('#table-timesheets'));
 
@@ -17628,7 +17648,20 @@ async function entriesDocument() {
   const entries = [];
   let total = 0;
 
-  while (entries.length < ENTRIES_IN_A_DOCUMENT) {
+  // The page on screen is one request for exactly its window.
+  if (scope === 'page') {
+    const { offset, limit } = pageWindow($('#table-timesheets'));
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+
+    const page = await api(`/timesheets?${params}`);
+
+    entries.push(...(page?.items ?? []));
+    total = entries.length;
+  }
+
+  while (scope !== 'page' && entries.length < ENTRIES_IN_A_DOCUMENT) {
     params.set('offset', String(entries.length));
     params.set('limit', String(Math.min(500, ENTRIES_IN_A_DOCUMENT - entries.length)));
 
@@ -17734,7 +17767,12 @@ function wireDocumentExports() {
   wireDocumentExport('#vacation-pdf', () => t('vacation.filename', 'leave'), vacationDocument);
   wireDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
   wireDocumentExport('#year-pdf', () => t('year.filename', 'year'), yearDocument);
-  wireDocumentExport('#wb-pdf', () => t('wb.filename', 'time-entries'), entriesDocument);
+  const entriesPdf = $('#wb-pdf');
+
+  if (entriesPdf) {
+    wireExportScope(entriesPdf, (scope) => exportEvaluation(
+      entriesPdf, t('wb.filename', 'time-entries'), () => entriesDocument(scope)));
+  }
 
   // The same screens as workbooks, from the same builders but one: the
   // statistics are charts, which have no cells, so their workbook is built from
@@ -17940,15 +17978,9 @@ function addExportsAndImport(spec) {
     'data-i18n': 'action.exportPdf', text: 'Export as PDF',
   });
 
-  pdfButton.addEventListener('click', () => exportEvaluation(
-    pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec)));
-
   const exportButton = el('button', {
     type: 'button', class: 'secondary',
     'data-i18n': 'wb.export', text: 'Export as .xlsx',
-    onclick: () => mutate(
-      () => downloadSheet(`${spec.path}/export`, t(`sheet.${spec.key}.file`, spec.key)),
-      t('wb.exported', 'Export saved'), null),
   });
 
   const picker = el('button', {
@@ -18005,6 +18037,15 @@ function addExportsAndImport(spec) {
     legend,
     wrap,
     el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, write, cancel));
+
+  wireExportScope(pdfButton, (scope) => exportEvaluation(
+    pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec, scope)));
+
+  wireExportScope(exportButton, (scope) => mutate(() => {
+    const only = scope === 'page' ? `?ids=${recordsOnPage($(spec.table))}` : '';
+
+    return downloadSheet(`${spec.path}/export${only}`, t(`sheet.${spec.key}.file`, spec.key));
+  }, t('wb.exported', 'Export saved'), null));
 }
 
 /**
@@ -18015,7 +18056,7 @@ function addExportsAndImport(spec) {
  * documents are, so the words and the order are the reader's. The workbook beside
  * it is the server's, because it is the file an import reads back.
  */
-async function sheetDocument(spec) {
+async function sheetDocument(spec, scope = 'all') {
   const table = $(spec.table);
   const pager = pagers.get(table);
 
@@ -18023,8 +18064,78 @@ async function sheetDocument(spec) {
     title: spec.title(),
     colours: screenColours(),
     subtitle: [pager?.choice, pager?.query].filter(Boolean).join(' · '),
-    sections: [{ table: tableAsFigures(table) }],
+    sections: [{ table: tableAsFigures(table, scope) }],
   };
+}
+
+/**
+ * The ids of the records on the page of a table somebody has on screen, as an
+ * export's ids parameter: the rows the table is showing, each carrying its
+ * record in data-record.
+ */
+function recordsOnPage(table) {
+  return [...(table?.tBodies[0]?.rows ?? [])]
+    .map((row) => row.dataset.record)
+    .filter(Boolean)
+    .join(',');
+}
+
+/**
+ * Gives an export the choice of everything or the page on screen.
+ *
+ * Asked for by the maintainer on 2026-11-30, for every card that imports and
+ * exports: a list can run to many pages, and the page somebody has narrowed and
+ * is looking at is as often what they want to hand on as the whole of it.
+ * Pressing the export opens a small menu under it; choosing closes it and
+ * exports, and so do a press anywhere else and Escape, without exporting.
+ * run is given 'all' or 'page'.
+ */
+function wireExportScope(button, run) {
+  const menu = el('div', { class: 'export-menu', role: 'menu' },
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'all',
+      'data-i18n': 'export.all', text: t('export.all', 'Everything'),
+    }),
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'page',
+      'data-i18n': 'export.page', text: t('export.page', 'Current page'),
+    }));
+  const holder = el('span', { class: 'export-scope' });
+
+  menu.hidden = true;
+  button.replaceWith(holder);
+  holder.append(button, menu);
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+
+  const show = (open) => {
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    show(menu.hidden);
+  });
+
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-scope]');
+    if (!item) return;
+
+    show(false);
+    run(item.dataset.scope);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !holder.contains(e.target)) show(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+
+    show(false);
+    button.focus();
+  });
 }
 
 /**
