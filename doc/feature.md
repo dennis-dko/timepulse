@@ -337,20 +337,30 @@ saved over the file.
 The export follows the filters on screen and the same scoping the entry list uses,
 so it can never show more than the screen did.
 
-The import is **two steps, and all or nothing**:
+The import is **two steps, and writes what is ticked**:
 
-1. *Check the file* reads it and shows every row — which would be written, which
-   would not, and why, named by its line in the sheet so you know where to look. It
-   writes nothing.
-2. *Import* is only offered when every row can be written, and runs in one
-   transaction.
+1. *Check the file* reads it and shows every row — what writing it would do, or why
+   it cannot be written, named by its line in the sheet so you know where to look.
+   It writes nothing.
+2. *Import* writes the rows that are ticked; time entries in one transaction.
+
+Every row says what writing it would do. A project, a role or an account is *new*,
+*changes* something, or is *unchanged*; a time entry is *new* or *already recorded* —
+recorded with the same person, day, project, hours and words. The rows that would do
+something start ticked, and an unchanged row or an entry recorded already starts
+unticked, so importing the same file a second time writes nothing twice. A refused
+row cannot be ticked. The daily ceiling counts the ticked rows only, so new hours the
+ceiling refused while the recorded ones were counted a second time come back ticked
+once those are left out — decided by the maintainer on 2026-11-27.
 
 A file half-imported leaves nobody able to say which half, or which entries came
-from it, which is why a single refused row refuses the file. Every row goes through
-the rules the API enforces — by calling them, not by restating them: the same
-validation, the same daily ceiling (counting the file against itself, so forty rows
-on one day are checked together), the same project visibility. A row naming somebody
-else needs the right to book for others.
+from it. That is why what is written is what was on screen with a tick, and why an
+import through the API that names no rows to leave out — the `skip` field — still
+refuses the whole file for a single refused row. Every row goes through the rules
+the API enforces — by calling them, not by restating them: the same validation, the
+same daily ceiling (counting the file against itself, so forty rows on one day are
+checked together), the same project visibility. A row naming somebody else needs the
+right to book for others.
 
 An import of time entries **creates**; it never updates or replaces, because there is
 no way for it to know which existing entry a row was meant to be. Projects are

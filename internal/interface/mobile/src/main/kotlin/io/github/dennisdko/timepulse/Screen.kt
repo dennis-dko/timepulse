@@ -306,13 +306,14 @@ private fun WaitScreen(state: State, onRetry: () -> Unit, onDisconnect: () -> Un
 /**
  * Page is a screen's column, clear of the system's bars and the keyboard, with
  * the card in its middle as the web interface's sign-in has it - and scrolled
- * once the card is taller than the screen. The sign-in's sky is behind it, under
- * the bars as well, because it is the screen's ground rather than anything on it.
+ * once the card is taller than the screen. The sign-in's backdrop is behind it,
+ * under the bars as well, because it is the screen's ground rather than anything
+ * on it.
  */
 @Composable
 private fun Page(content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        DaySky(Modifier.fillMaxSize())
+        BackdropScreen(Modifier.fillMaxSize())
 
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(

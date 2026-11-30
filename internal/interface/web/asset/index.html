@@ -26,6 +26,10 @@
   <script src="/theme.js"></script>
 </head>
 <body>
+  <!-- The same backdrop, quieter, behind every page: it shows round the cards
+       and through the bar. Drawn by drawBackdrop like the sign-in screen's. -->
+  <svg class="backdrop calm" id="page-backdrop" preserveAspectRatio="none"
+       aria-hidden="true" focusable="false"></svg>
   <!-- The loading strip, above everything and outside the layout: it must not
        move anything when it appears, or every request would nudge the page. -->
   <div id="progress" class="progress" hidden aria-hidden="true"><span></span></div>
@@ -122,32 +126,16 @@
   </svg>
 
   <header class="topbar">
-    <!-- Two rows, and the navigation has the second one to itself.
-
-         With nine points it cannot share a line: the row of them alone is wider
-         than a laptop, so beside an identity on the left and four controls on
-         the right it wrapped - and a wrapped row is not centred, it is a block
-         growing from the left. Its own line costs about forty pixels of a bar
-         that stays at the top of every screen, and buys a navigation that is in
-         the same place whoever is signed in, however long their name is, and
-         whether or not a logo sits beside the title. -->
-    <!-- Three columns: the installation's own logo at the left end, what this
-         application is called in the middle, and the account with its controls
-         at the right.
-
-         The two were the other way round. This puts the picture where a reader's
-         eye starts and the name over the navigation below it, on one line down
-         the middle of the bar.
-
-         The left column is empty on an installation that has uploaded no logo,
-         which costs nothing: an empty column of automatic width takes no room,
-         and the name simply sits in the middle of the bar on its own. -->
+    <!-- The mark and the title, the places to go, and the account, in the order
+         a reader and a keyboard meet them: on one line where they fit and with
+         the places to go on a line of their own where they do not, which
+         fitTheBar decides and the stylesheet describes at .topbar. -->
     <div class="topbar-row">
       <span class="topbar-side">
         <!-- The way to what the bar folds away on a screen too narrow to hold
              it: the navigation, and the appearance, language and sign-out
-             beside it. Hidden above the breakpoint, where all of it is simply
-             there. -->
+             beside it. Hidden above the breakpoint, where the navigation is on
+             the bar and the rest behind the account's name. -->
         <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false"
                 aria-controls="tabs topbar-controls" data-i18n-aria="nav.menu" aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -189,58 +177,54 @@
                     focusable="false"><use href="#icon-mark"/></svg><span id="app-title-text">TimePulse</span></button></h1>
       </span>
 
+      <!-- The places to go, on the bar's own line beside the title where they
+           fit there and on a line of their own under it where they do not: see
+           fitTheBar. Here, between the title and the account, so that the order
+           on screen is the order for the keyboard too. -->
+      <nav id="tabs">
+        <button class="tab" data-view="timesheets" data-perm="timesheets:read:own" data-i18n="nav.timesheets">Time entries<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-timesheets"/></svg></button>
+        <button class="tab" data-view="week" data-perm="timesheets:read:own" data-own-only data-i18n="nav.week">Week<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-week"/></svg></button>
+        <button class="tab" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
+        <button class="tab" data-view="overtime" data-perm="timesheets:read:own" data-i18n="nav.overtime">Overtime<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overtime"/></svg></button>
+        <button class="tab" data-view="projects" data-perm="projects:read" data-i18n="nav.projects">Projects<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-projects"/></svg></button>
+        <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
+        <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
+        <button class="tab" data-view="report" data-perm="reports:read:own" data-i18n="nav.report">Reports<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-report"/></svg></button>
+        <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
+        <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+        <!-- Whose time the screens show, for a manager: their own, or that of an
+             account an administrator assigned to them. Filled from /me/team and
+             shown only where that list has anybody on it, so it offers exactly the
+             accounts the server accepts and nobody else ever sees it. With the
+             navigation rather than on a form, because it decides every screen at
+             once: a form of its own would be a second place asking which person. -->
+        <label id="viewing-for" class="viewing-for" hidden><span data-i18n="team.viewingFor">Whose time</span>
+          <select id="viewing-for-picker"></select>
+        </label>
+      </nav>
+
       <span class="topbar-side topbar-side-end">
-        <div class="who" id="who"></div>
-        <!-- The appearance, the language and the way out, which fold away with
-             the navigation on a screen too narrow to hold them.
-
-             Three controls beside a name, and the longest of them reads
-             "Automatic (by time of day)": wider than a telephone on their own,
-             so they wrapped into further lines of a bar that is at the top of
-             every screen and stays there. Measured on a 390px screen before
-             this: 229px of a 760px window, on a screen whose navigation had
-             already been folded away for the same reason. They go behind the
-             same burger, which is what the burger is for.
-
-             A group rather than three siblings, for two reasons: one rule folds
-             all three, and the burger can name what it opens. Spaced like the
-             bar around it, so a wide screen looks exactly as it did.
-
-             The account's name stays outside it. That is the one thing on this
-             bar that answers a question without being pressed. -->
-        <div id="topbar-controls" class="topbar-controls">
-          <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
-            <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
-            <option value="light" data-i18n="theme.light">Light</option>
-            <option value="dark" data-i18n="theme.dark">Dark</option>
-          </select>
-          <select id="language-picker" class="lang" data-i18n-aria="app.language" aria-label="Language"></select>
-          <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
+        <!-- The account: its name, and behind the name the appearance, the
+             language and the way out, which open from it on a wide screen and go
+             into the drawer on a narrow one. Three controls beside a name made
+             the bar too wide to hold the navigation on the same line, and they
+             are chosen rarely; the name answers a question without being
+             pressed, so it is what stays in view. -->
+        <div class="account" id="account">
+          <button type="button" class="who" id="who" aria-expanded="false"
+                  aria-controls="topbar-controls"></button>
+          <div id="topbar-controls" class="topbar-controls">
+            <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
+              <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
+              <option value="light" data-i18n="theme.light">Light</option>
+              <option value="dark" data-i18n="theme.dark">Dark</option>
+            </select>
+            <select id="language-picker" class="lang" data-i18n-aria="app.language" aria-label="Language"></select>
+            <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
+          </div>
         </div>
       </span>
     </div>
-
-    <nav id="tabs">
-      <button class="tab" data-view="timesheets" data-perm="timesheets:read:own" data-i18n="nav.timesheets">Time entries<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-timesheets"/></svg></button>
-      <button class="tab" data-view="week" data-perm="timesheets:read:own" data-own-only data-i18n="nav.week">Week<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-week"/></svg></button>
-      <button class="tab" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
-      <button class="tab" data-view="overtime" data-perm="timesheets:read:own" data-i18n="nav.overtime">Overtime<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overtime"/></svg></button>
-      <button class="tab" data-view="projects" data-perm="projects:read" data-i18n="nav.projects">Projects<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-projects"/></svg></button>
-      <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
-      <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
-      <button class="tab" data-view="report" data-perm="reports:read:own" data-i18n="nav.report">Reports<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-report"/></svg></button>
-      <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-      <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
-      <!-- Whose time the screens show, for a manager: their own, or that of an
-           account an administrator assigned to them. Filled from /me/team and
-           shown only where that list has anybody on it, so it offers exactly the
-           accounts the server accepts and nobody else ever sees it. With the
-           navigation rather than on a form, because it decides every screen at
-           once: a form of its own would be a second place asking which person. -->
-      <label id="viewing-for" class="viewing-for" hidden><span data-i18n="team.viewingFor">Whose time</span>
-        <select id="viewing-for-picker"></select>
-      </label>
-    </nav>
   </header>
 
   <!-- A stack rather than one slot: two failures in a row used to show only the
@@ -491,56 +475,13 @@
        returning user with a valid session sees a quiet screen for a moment
        rather than a sign-in form that is snatched away again. -->
   <div id="login-screen" class="login-screen checking">
-    <!-- The sky behind the card, at the hour the reader is in: the sun on its arc
-         from six in the morning to eight in the evening, the moon on the same arc
-         through the night, the stars coming out as the sun goes, and the sky
-         tinted as the day goes. drawTheSky places them. Chosen by the maintainer
-         on 2026-11-25 from seven drawn side by side, for every screen somebody
-         signs in, sets up or connects on: the installer and the Android app's
-         connect screen draw the same sky, and test/sky_test.go holds the three
-         to one table. -->
-    <svg class="sky" id="login-sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice"
-         aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="login-sky-wash" x1="0" y1="0" x2="0" y2="1000" gradientUnits="userSpaceOnUse">
-          <stop offset="0" class="sky-tint sky-wash"/>
-          <stop offset="1" class="sky-tint sky-fade"/>
-        </linearGradient>
-        <radialGradient id="login-sky-glow" class="sky-glow-around" cx="800" cy="90" r="900" gradientUnits="userSpaceOnUse">
-          <stop offset="0" class="sky-tint sky-glow"/>
-          <stop offset="1" class="sky-tint sky-fade"/>
-        </radialGradient>
-        <radialGradient id="login-sky-halo">
-          <stop offset="0" class="sky-halo"/>
-          <stop offset="1" class="sky-halo sky-fade"/>
-        </radialGradient>
-        <mask id="login-sky-crescent" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="1000">
-          <rect width="1600" height="1000" fill="#ffffff"/>
-          <circle class="sky-crescent-cut" cx="818" cy="78" r="36" fill="#000000"/>
-        </mask>
-      </defs>
-      <rect width="1600" height="1000" fill="url(#login-sky-wash)"/>
-      <rect width="1600" height="1000" fill="url(#login-sky-glow)"/>
-      <g class="sky-stars">
-        <circle cx="150" cy="120" r="3.5"/><circle cx="330" cy="220" r="2.5"/><circle cx="520" cy="90" r="2.5"/>
-        <circle cx="700" cy="170" r="3.5"/><circle cx="960" cy="70" r="2.5"/><circle cx="1120" cy="190" r="2.5"/>
-        <circle cx="1290" cy="110" r="3.5"/><circle cx="1470" cy="230" r="2.5"/><circle cx="240" cy="340" r="2.5"/>
-        <circle cx="1390" cy="360" r="3.5"/><circle cx="610" cy="300" r="2.5"/><circle cx="1010" cy="280" r="2.5"/>
-        <circle cx="80" cy="470" r="3.5"/><circle cx="1530" cy="480" r="2.5"/>
-      </g>
-      <line class="sky-horizon" x1="0" y1="870" x2="1600" y2="870"/>
-      <path class="sky-path" d="M40 870 A760 780 0 0 1 1560 870"/>
-      <!-- Six, nine, noon, three and six o'clock on the arc, unlabelled: a number
-           there would be written in one clock or the other, and the screen writes
-           times as the reader's language does. -->
-      <g class="sky-ticks">
-        <circle cx="40" cy="870" r="6"/><circle cx="205.8" cy="383.7" r="6"/><circle cx="630.9" cy="109.6" r="6"/>
-        <circle cx="1129.8" cy="167.2" r="6"/><circle cx="1484.8" cy="531.6" r="6"/>
-      </g>
-      <circle class="sky-halo-disc" cx="800" cy="90" r="150" fill="url(#login-sky-halo)"/>
-      <circle class="sky-sun" cx="800" cy="90" r="44"/>
-      <circle class="sky-moon" cx="800" cy="90" r="40" mask="url(#login-sky-crescent)"/>
-    </svg>
+    <!-- The backdrop behind the card: a clock and a pulse, drawn by drawBackdrop
+         for the window's own shape, so that a telephone shows both whole. Chosen
+         by the maintainer on 2026-11-27, for every screen somebody signs in,
+         sets up or connects on: the installer and the Android app's connect
+         screen draw the same, and test/backdrop_test.go holds them together. -->
+    <svg class="backdrop" id="login-backdrop" preserveAspectRatio="none"
+         aria-hidden="true" focusable="false"></svg>
     <!-- The notice again, inside the sign-in screen.
          The banner at the top of the page cannot be seen from here: this screen
          is position:fixed over the whole viewport with an opaque background, so
@@ -897,10 +838,12 @@
            would book a second time at the next Enter. -->
       <form method="post" id="form-quick" class="card form" data-perm="timesheets:write:own" data-tab="record" data-no-draft>
         <h2 data-i18n="quick.title">Booking in one line</h2>
-        <div class="quick-row">
+        <div class="grid">
           <label class="wide" data-i18n="quick.line">What you did<input type="text" name="line" maxlength="2000"
                  autocomplete="off" data-i18n-placeholder="quick.example"
                  placeholder="2.5h yesterday Website relaunch #meeting Client call"></label>
+        </div>
+        <div class="form-actions">
           <button type="submit" data-i18n="action.book">Book</button>
         </div>
         <p class="quick-preview muted" id="quick-preview" role="status"></p>
@@ -984,19 +927,20 @@
             <tbody></tbody>
           </table>
         </div>
-        <p class="muted" data-i18n="wb.text">The exports hold what the filters above show, every page of it. An import creates entries; it never changes or replaces the ones that are already there.</p>
+        <p class="muted" data-i18n="wb.text">The exports hold what the filters above show, every page of it. An import creates entries; it never changes or replaces the ones that are already there, and a row recorded already starts unticked.</p>
         <p class="muted" id="wb-summary"></p>
         <div class="table-wrap" id="wb-preview-wrap" hidden>
           <table id="table-workbook" class="import-preview">
             <thead>
               <tr>
+                <th class="pick"></th>
                 <th data-i18n="wb.row">Row</th>
                 <th data-i18n="field.date">Date</th>
                 <th data-i18n="field.user">User</th>
                 <th data-i18n="field.project">Project</th>
                 <th class="num" data-i18n="field.hours">Hours</th>
                 <th data-i18n="field.description">Description</th>
-                <th data-i18n="wb.problem">Problem</th>
+                <th data-i18n="wb.outcome">Outcome</th>
               </tr>
             </thead>
             <tbody></tbody>

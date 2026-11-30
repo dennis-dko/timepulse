@@ -68,7 +68,7 @@ func TestSigningOutClearsTheProjectListsOnScreen(t *testing.T) {
 			"whatever the sign-out does. It holds: %q", named, before)
 	}
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#login-screen", chromedp.ByID))
 
 	var after string

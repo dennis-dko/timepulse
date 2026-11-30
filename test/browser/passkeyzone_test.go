@@ -45,7 +45,7 @@ func TestAPasskeySignInDescribesTheAccountInTheInstallationsZone(t *testing.T) {
 
 	p.createOrdinaryAccount(t, "zora@example.com", "zora-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("zora@example.com", "zora-password-1")
@@ -69,7 +69,7 @@ func TestAPasskeySignInDescribesTheAccountInTheInstallationsZone(t *testing.T) {
 
 	p.waitForText("#table-passkeys tbody", "Zora phone")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// What the server answered the passkey's last step, before the page reads the

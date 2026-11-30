@@ -91,7 +91,7 @@ func TestEveryTourStepOfSomebodyWhoWorksHereIsWhollyOnScreen(t *testing.T) {
 	p.readyAdmin()
 	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "user-admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("bothe@example.com", "both-jobs-password-1")

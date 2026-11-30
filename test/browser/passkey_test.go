@@ -76,7 +76,7 @@ func TestRegisteringAPasskeyAndSigningInWithIt(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "erika@example.com", "erika-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("erika@example.com", "erika-password-1")
@@ -97,7 +97,7 @@ func TestRegisteringAPasskeyAndSigningInWithIt(t *testing.T) {
 	p.waitForText("#table-passkeys tbody", "Test device")
 
 	// Now the part that matters: signing out and back in with no password.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#login-passkey") {
@@ -129,7 +129,7 @@ func TestRemovingAPasskey(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "frank@example.com", "frank-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("frank@example.com", "frank-password-1")
@@ -320,7 +320,7 @@ func TestAPasskeySignsInWithoutTheSecondFactor(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "greta@example.com", "greta-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("greta@example.com", "greta-password-1")
@@ -342,7 +342,7 @@ func TestAPasskeySignsInWithoutTheSecondFactor(t *testing.T) {
 
 	p.waitForText("#table-passkeys tbody", "Greta phone")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// The control: the password still has to be joined by a code.
@@ -507,7 +507,7 @@ func TestADirectoryAccountIsNotOfferedPasskeys(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "erika@example.com", "erika-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("erika@example.com", "erika-password-1")
@@ -547,7 +547,7 @@ func TestAPasskeyOpensNoSessionForADirectoryAccount(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "erika@example.com", "erika-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("erika@example.com", "erika-password-1")
@@ -567,7 +567,7 @@ func TestAPasskeyOpensNoSessionForADirectoryAccount(t *testing.T) {
 
 	p.markAsDirectoryAccount(t, "erika@example.com")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Either outcome ends the wait, so the unfixed application fails here at once

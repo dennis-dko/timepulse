@@ -104,7 +104,7 @@ func TestTheGreetingShowsTheFiguresSomebodyComesBackFor(t *testing.T) {
 	p.waitForText("#glance-leave-label", "Resttage")
 
 	// And nothing of it stays for whoever signs in next at the same desk.
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 
@@ -304,7 +304,7 @@ func TestTheTilesArePutWhereTheirOwnerWantsThem(t *testing.T) {
 		chromedp.KeyEvent(kb.Home))
 	kept("leave,week")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var after string
 

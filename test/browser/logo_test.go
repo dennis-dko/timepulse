@@ -31,7 +31,7 @@ func TestTheSignInScreenKeepsTimePulsesMarkWhateverTheLogo(t *testing.T) {
 	// a stored logo reaches, and driving a file input would be checking the picker.
 	p.storeBranding(t, wideLogo)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Reloaded, because branding is read once at start-up: without this the page
@@ -183,31 +183,31 @@ func TestTheLogoSlotsStayEmptyUntilALogoIsConfigured(t *testing.T) {
 			"that replaced it")
 	}
 
-	// The logo at the left end and the name in the middle, which is the way round
+	// The logo at the left end and the name after it, which is the way round
 	// they were swapped to. The account keeps the right.
 	//
-	// Measured on a window wide enough for the whole row, because that is where
-	// "in the middle" is exact. On a narrower one the right-hand side needs more
-	// than its half and the name gives way to the left rather than be drawn over
-	// - by 18 pixels at the suite's own 1,280 in the faces the CI runner has,
-	// which is how this case came to say so: it had measured there, and passed
-	// for as long as the name was allowed to lie under the account's.
-	//
-	// 1,600 was wide enough until the name became "TimePulse | Zeiterfassung",
-	// 317 pixels in those faces. The right-hand column needs 609 there, and 713
-	// from 1,800 on, where the account's name is given more room, so the name sat
-	// 3 pixels left of the middle at 1,600 and 7 at 1,800. 1,920 leaves room
-	// on both sides of that step.
+	// Where the bar is one line, the name follows the logo. Where the places to go
+	// take a line of their own, the name stands in the middle of the bar - exactly
+	// only on a window wide enough for the whole row, because on a narrower one the
+	// right-hand side needs more than its half and the name gives way to the left
+	// rather than be drawn over. 1,920 leaves room on both sides of that step in the
+	// faces the CI runner has. Read once fitTheBar has answered for the window, a
+	// frame after it changed: read at once, this asked a bar laid out for the last
+	// window whether it suited this one.
 	p.run("a wide window", chromedp.EmulateViewport(1920, 1080))
 
 	var placed struct {
 		TitleLeft float64 `json:"titleLeft"`
 		LogoLeft  float64 `json:"logoLeft"`
+		LogoRight float64 `json:"logoRight"`
 		Centre    float64 `json:"centre"`
 		BarCentre float64 `json:"barCentre"`
+		Stacked   bool    `json:"stacked"`
 	}
 
-	p.evalJSON(`JSON.stringify((() => {
+	p.awaitJSON(`(async () => {
+		await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
 		const title = document.querySelector('#app-title').getBoundingClientRect();
 		const logo = document.querySelector('#brand-logo').getBoundingClientRect();
 		const bar = document.querySelector('.topbar').getBoundingClientRect();
@@ -215,20 +215,26 @@ func TestTheLogoSlotsStayEmptyUntilALogoIsConfigured(t *testing.T) {
 		return {
 			titleLeft: title.left,
 			logoLeft: logo.left,
+			logoRight: logo.right,
 			// The name itself, not the column holding it.
 			centre: title.left + title.width / 2,
 			barCentre: bar.left + bar.width / 2,
+			stacked: document.querySelector('.topbar-row').classList.contains('stacked'),
 		};
-	})())`, &placed)
+	})()`, &placed)
 
 	if placed.TitleLeft < placed.LogoLeft {
 		t.Errorf("the title is at %.0f and the logo at %.0f, so the words come "+
 			"before the picture", placed.TitleLeft, placed.LogoLeft)
 	}
 
-	if math.Abs(placed.Centre-placed.BarCentre) > 2 {
-		t.Errorf("the name sits at %.0f and the bar's middle is %.0f",
+	switch {
+	case placed.Stacked && math.Abs(placed.Centre-placed.BarCentre) > 2:
+		t.Errorf("on two lines the name sits at %.0f and the bar's middle is %.0f",
 			placed.Centre, placed.BarCentre)
+	case !placed.Stacked && placed.TitleLeft-placed.LogoRight > 40:
+		t.Errorf("on one line the name starts %.0fpx after the logo ends, rather than beside it",
+			placed.TitleLeft-placed.LogoRight)
 	}
 
 	p.run("back to the suite's window", chromedp.EmulateReset())

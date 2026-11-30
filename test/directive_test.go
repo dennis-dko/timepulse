@@ -92,9 +92,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "VisibleTo(",
 		},
 		{
-			reference: "workbook_application_service.go:306",
+			reference: "workbook_application_service.go:334",
 			resolved:  "internal/application/v1/service/workbook_application_service.go",
-			line:      306,
+			line:      334,
 			contains:  "VisibleTo(",
 		},
 		{

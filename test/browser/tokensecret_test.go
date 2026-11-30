@@ -109,7 +109,7 @@ func TestATokenValueDoesNotOutliveTheScreen(t *testing.T) {
 		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.WaitVisible("#form-token", chromedp.ByID))
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	afterValue, afterShown, afterCode := read("after signing out")

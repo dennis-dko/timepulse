@@ -64,7 +64,7 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.showTabOf("#log-card")
 	p.shootCard(into, "log", "#log-card")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// The whole sign-in screen rather than its card, for the sky behind it - in a

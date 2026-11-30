@@ -114,7 +114,7 @@ func TestACalendarAddressIsShownOnceAndTakenBack(t *testing.T) {
 		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
 		p.click(`.confirm-actions button.danger`))
 
-	p.waitForText("#toast", "Address removed")
+	p.waitForText("#toast", "Calendar subscription address removed")
 	p.waitForText("#feed-state", "No address yet.")
 
 	if status, _ := read(second); status != 404 {
@@ -144,7 +144,7 @@ func TestASignOutTakesTheCalendarCardWithIt(t *testing.T) {
 
 	p.waitForText("#feed-state", "timepulsecal_")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 

@@ -37,7 +37,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "hanna@example.com", "hanna-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("hanna@example.com", "hanna-password-1")
@@ -47,7 +47,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 	secret := p.enableTOTP(t)
 
 	// Two-factor really is on: the password alone now stops at the code field.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("hanna@example.com", "hanna-password-1")
@@ -76,7 +76,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 
 	p.waitForText("#table-passkeys tbody", "Hanna's laptop")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// And the passkey gets in with no code asked for.

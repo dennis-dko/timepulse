@@ -76,7 +76,7 @@ func TestAnUnfinishedEnrolmentDoesNotSurviveTheSignOut(t *testing.T) {
 			"so this case would pass whatever the sign-out does", secret, shown)
 	}
 
-	p.run("sign out", p.click("#logout"),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	after, afterURI, afterSrc, stillShown := read("after signing out")

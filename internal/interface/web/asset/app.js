@@ -513,6 +513,7 @@ const FIELD_NAMES = {
   rateLimitWindowSeconds: 'Rate limit window (seconds)',
   role: 'Role',
   schedule: 'Schedule',
+  skip: 'Rows left out',
   sort: 'Sorted by',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
@@ -638,7 +639,7 @@ function detailDisclosure(detail) {
 function showRefusal(target, err) {
   if (!target) return;
 
-  target.replaceChildren(el('span', { text: describeRefusal(err) }));
+  target.replaceChildren(el('span', { class: 'refusal-sentence', text: describeRefusal(err) }));
 
   const detail = refusalDetail(err);
   if (detail) target.append(detailDisclosure(detail));
@@ -3097,8 +3098,12 @@ function prepareBulkDelete(tbody, rows) {
     }
   }
 
+  // This selection's column is the one holding its select-all box. An import's
+  // preview ticks its rows too, for what to write rather than what to delete,
+  // and took its heading for this column's: it was removed, and the headings
+  // stood one column to the left of their cells.
   const head = table.tHead && table.tHead.rows[0];
-  const column = head && head.querySelector('th.pick');
+  const column = head?.querySelector('.pick-all')?.closest('th') ?? null;
 
   if (deletions.size === 0) {
     // Nothing deletable this time round - a filter that matched only other
@@ -3272,11 +3277,15 @@ async function runBulkDelete(table) {
     }
   }
 
+  // Both, when some went and some did not: reporting only the refusals left the
+  // rows that had gone unmentioned.
+  const things = (picked[0].things ?? THINGS.rows)();
+
+  if (done > 0) toast(fillIn(t('bulk.done', '{0} deleted: {1}'), [things, done]), 'ok');
+
   if (refused.length > 0) {
-    toast(`${t('bulk.refused', '{n} could not be deleted').replace('{n}', String(refused.length))}`
-      + ` – ${refused[0]}`, 'error');
-  } else {
-    toast(t('bulk.done', '{n} deleted').replace('{n}', String(done)), 'ok');
+    toast(`${fillIn(t('bulk.refused', '{0} not deleted: {1}'), [things, refused.length])} – ${refused[0]}`,
+      'error');
   }
 
   // One reload for the batch, along the row's own reload path: whatever a single
@@ -3326,15 +3335,42 @@ async function runBulkAssign(table) {
     }
   }
 
+  const entries = THINGS.entries();
+
+  if (done > 0) {
+    toast(fillIn(t('bulk.assigned', '{0} assigned to {2}: {1}'), [entries, done, projectName(projectId)]), 'ok');
+  }
+
   if (refused.length > 0) {
-    toast(`${fillIn(t('bulk.assignRefused', '{0} could not be assigned'), [refused.length])}`
-      + ` – ${refused[0]}`, 'error');
-  } else {
-    toast(fillIn(t('bulk.assigned', '{0} assigned to {1}'), [done, projectName(projectId)]), 'ok');
+    toast(`${fillIn(t('bulk.assignRefused', '{0} not assigned: {1}'), [entries, refused.length])} – ${refused[0]}`,
+      'error');
   }
 
   await reloadTimeViews();
 }
+
+/**
+ * What each table's rows are, in the plural, for a notice that counts them:
+ * "Templates deleted: 3". Counted as a label and a figure, the way the other
+ * notices that count are, so no language needs a rule for one and more than
+ * one. A function each, so the words are looked up in the language of the
+ * moment they are said.
+ */
+const THINGS = {
+  users: () => t('things.users', 'Users'),
+  roles: () => t('things.roles', 'Roles'),
+  projects: () => t('things.projects', 'Projects'),
+  templates: () => t('things.templates', 'Templates'),
+  entries: () => t('things.entries', 'Entries'),
+  absences: () => t('things.absences', 'Absences'),
+  entitlements: () => t('things.entitlements', 'Leave entitlements'),
+  plans: () => t('things.plans', 'Plans'),
+  tokens: () => t('things.tokens', 'Tokens'),
+  workdays: () => t('things.workdays', 'Working days'),
+  backups: () => t('things.backups', 'Backups'),
+  passkeys: () => t('things.passkeys', 'Passkeys'),
+  rows: () => t('things.rows', 'Rows'),
+};
 
 /**
  * The "delete" button of a single row - and with it the row's ticket to being
@@ -3350,19 +3386,20 @@ async function runBulkAssign(table) {
  *
  * `ask` replaces the confirmation for a row whose single deletion asks something
  * extra; the batch still takes the plain path. `text` is for a table that calls
- * it something else, like revoking a token.
+ * it something else, like revoking a token. `things` is what the table's rows
+ * are, one of THINGS, so a batch of them says what it deleted.
  *
  * The details ride on the node as a property rather than an attribute, so
  * `after` can stay a function.
  */
-function deleteButton({ label, path, message, after, ask, text }) {
+function deleteButton({ label, path, message, after, ask, text, things }) {
   const button = el('button', {
     class: 'link danger',
     text: text || t('action.delete', 'delete'),
     onclick: ask || (() => removeAfterConfirm(label, path, message, after)),
   });
 
-  button.deletes = { label, path, message, after };
+  button.deletes = { label, path, message, after, things };
 
   return button;
 }
@@ -5773,6 +5810,7 @@ async function loadUsers() {
         label: `${u.name} <${u.email}>`,
         path: `/users/${u.id}`,
         message: t('msg.userDeleted', 'User deleted'),
+        things: THINGS.users,
         after: refreshAll,
         // Deleting one account asks something extra - whether to keep its
         // entries or purge them - so the row keeps its own dialog. A batch takes
@@ -5817,7 +5855,7 @@ async function loadUsers() {
       // the first letter of the purpose anyway.
       const select = el('select', {
         onchange: (e) => patch(`/users/${u.id}/role`, { role: e.target.value },
-          t('msg.roleChanged', 'Role changed'), refreshAll),
+          fillIn(t('msg.roleChanged', 'Role changed for {0}'), [u.name]), refreshAll),
       });
       fillSelect(select, roleChoices().map((role) => ({ ...role, label: roleTitle(role.name) })),
         { labelKey: 'label', valueKey: 'name' });
@@ -5888,7 +5926,7 @@ async function resetPassword(user) {
   if (!chosen) return;
 
   await patch(`/users/${user.id}/password`, { password: chosen },
-    t('msg.passwordReset', 'Password reset'), refreshAll);
+    fillIn(t('msg.passwordReset', 'Password reset for {0}'), [user.name]), refreshAll);
 }
 
 /**
@@ -5912,7 +5950,7 @@ async function removeSecondFactor(user) {
   if (!sure) return;
 
   await mutate(() => api(`/users/${user.id}/second-factor`, { method: 'DELETE' }),
-    t('msg.secondFactorRemoved', 'Second factor removed'), refreshAll);
+    fillIn(t('msg.secondFactorRemoved', 'Second factor removed for {0}'), [user.name]), refreshAll);
 }
 
 /** Opens an existing account in the form above the table. */
@@ -6022,6 +6060,7 @@ async function loadRoles() {
           label: `${t('field.role', 'Role')} "${roleTitle(role.name)}"`,
           path: `/roles/${role.id}`,
           message: t('msg.roleDeleted', 'Role deleted'),
+          things: THINGS.roles,
           after: refreshAll,
         }));
       }
@@ -6127,8 +6166,8 @@ function renderPermissionLegend() {
     const detail = permissionDetail(permission);
     if (!detail || !offeredRight(permission)) continue;
 
-    // A right and its sentence as one item, which the legend's columns keep
-    // together rather than breaking a name from what it allows.
+    // A right and its sentence as one item, one cell of the legend's rows, so a
+    // name is never parted from what it allows.
     list.append(el('div', {},
       el('dt', {},
         el('span', { text: permissionTitle(permission) }),
@@ -6318,6 +6357,7 @@ async function loadProjects() {
         label: `${t('field.project', 'Project')} "${p.name}"`,
         path: `/projects/${p.id}`,
         message: t('msg.projectDeleted', 'Project deleted'),
+        things: THINGS.projects,
         after: refreshAll,
       }));
     }
@@ -6671,6 +6711,7 @@ function drawTemplates() {
       label: `${t('tpl.one', 'Template')} "${templateLabel(template)}"`,
       path: `/me/templates/${template.id}`,
       message: t('tpl.deleted', 'Template deleted'),
+      things: THINGS.templates,
       after: loadTemplates,
     })),
   ));
@@ -6994,6 +7035,7 @@ function timesheetActions(entry) {
       label: `${fmtDate(entry.date)}, ${fmtHours(entry.durationHours)}`,
       path: `/timesheets/${entry.id}`,
       message: t('msg.entryDeleted', 'Entry deleted'),
+      things: THINGS.entries,
       after: reloadTimeViews,
     }));
   }
@@ -8264,6 +8306,7 @@ async function loadAbsences() {
       label: `${fmtDate(absence.day)}, ${absenceName(absence.kind)}`,
       path: `/me/absences/${absence.day}`,
       message: t('absence.removed', 'Absence taken back'),
+      things: THINGS.absences,
       after: reloadAbsences,
     }) : null),
   ));
@@ -8326,6 +8369,7 @@ function drawVacation() {
       label: fillIn(t('vacation.from', 'from {0}'), [entitlement.fromYear]),
       path: `/me/vacation/${entitlement.fromYear}`,
       message: t('vacation.withdrawn', 'Entitlement taken back'),
+      things: THINGS.entitlements,
       after: loadVacation,
     }) : null),
   ));
@@ -8690,6 +8734,7 @@ async function loadSchedules() {
       label: fillIn(t('schedule.label', 'The plan from {0}'), [fmtDate(item.validFrom)]),
       path: `/me/schedules/${item.validFrom}`,
       message: t('schedule.removed', 'Plan removed'),
+      things: THINGS.plans,
       after: loadSchedules,
     })),
   ));
@@ -8719,6 +8764,7 @@ async function loadTokens() {
       label: `${t('token.name', 'Label')} "${token.name}"`,
       path: `/me/tokens/${token.id}`,
       message: t('token.revoked', 'Token revoked'),
+      things: THINGS.tokens,
       after: loadTokens,
     })),
   ));
@@ -9008,7 +9054,7 @@ function wireOpenID() {
     if (!unlink) return;
 
     mutate(() => api('/me/openid', { method: 'DELETE' }),
-      t('openid.unlinked', 'Unlinked'),
+      t('openid.unlinked', 'Unlinked from the sign-in provider'),
       loadOpenIDLink);
   });
 
@@ -9114,6 +9160,7 @@ function workDayActions(day) {
     label: fmtDate(day.date),
     path: `/me/workdays/${day.date}`,
     message: t('work.removed', 'Working time taken back'),
+    things: THINGS.workdays,
     after: loadWorkDays,
   })];
 }
@@ -9321,7 +9368,7 @@ function wireCalendarFeed() {
     if (!remove) return;
 
     mutate(() => api('/me/calendar-feed', { method: 'DELETE' }),
-      t('feed.removed', 'Address removed'),
+      t('feed.removed', 'Calendar subscription address removed'),
       async () => {
         forgetTheFeedAddress();
         await loadCalendarFeed();
@@ -11076,89 +11123,160 @@ async function deleteUser(user) {
     refreshAll);
 }
 
-// -------------------------------------------------------------- the sign-in sky
+// -------------------------------------------------------------- the backdrop
 
 /**
- * The sign-in sky's colour through the day: an hour and the colour at it, the
- * colours between two of them mixed. The installer and the Android app's connect
- * screen carry the same table and the same drawing, and test/sky_test.go holds
- * the three together.
+ * The backdrop behind the sign-in screen and, quieter, behind every page: a
+ * clock and a pulse, the two halves of the name, chosen by the maintainer on
+ * 2026-11-27 from a gallery of designs. On a dark ground they are lines of
+ * light. On a light one, where light has nothing to shine against, they are
+ * tubes of coloured glass with a bright core. The installer carries the same
+ * drawing and test/backdrop_test.go holds the two together; the Android app's
+ * connect screen draws it in Kotlin.
+ *
+ * Drawn for the window's own shape rather than stretched: the clock and the
+ * pulse stand beside the card on a wide screen and above and below it on an
+ * upright one, so a telephone shows both whole. Both themes are drawn and the
+ * stylesheet shows the one in force, so a change of theme needs no drawing.
+ * Behind the pages it is drawn without its glow and shadows, which are blur
+ * filters a screen would otherwise keep painting under everything on it.
  */
-const SKY = [
-  [0, '#1b2a4e'], [5, '#3b3f8f'], [6.5, '#f08a5d'], [9, '#7fb8e6'], [13, '#4ea8de'],
-  [17, '#f2a65a'], [19.5, '#e2678b'], [21, '#4b3f8f'], [24, '#1b2a4e'],
-];
+const BACKDROP = {
+  dark: {
+    top: '#0c2350', bottom: '#040a18', glow: '#2a66dc', glowA: 0.5, dot: '#cfe0ff',
+    calmTop: '#0b1630', calmBottom: '#070e1f', calmGlowA: 0.2,
+    pulse: '#9a6cff', beat: '#df5cf0', clock: '#4f8bff', hands: '#3ad8f4', core: '#c4f5ff',
+    light: 0.55, calmLight: 0.28,
+  },
+  light: {
+    top: '#eef3fd', bottom: '#dce6f8', glow: '#ffffff', glowA: 0.9, dot: '#2a3a58',
+    calmTop: '#f7f9fc', calmBottom: '#edf1f8', calmGlowA: 0.55,
+    pulse: '#8b46ec', beat: '#c026d3', clock: '#2c63e4', hands: '#0b98c2',
+    pulseCore: '#f3e8ff', beatCore: '#fdf0ff', clockCore: '#e3edff', handsCore: '#e2f8ff',
+    light: 0.57, calmLight: 0.27,
+  },
+};
 
-/** When the sun rises on the sky's arc and sets, in hours: a day drawn, not a place's. */
-const SUNRISE = 6;
-const SUNSET = 20;
+/** backdropBeat is one beat of a pulse at v, from 0 to 1 across it, as a share of the ring: up is negative. */
+function backdropBeat(v) {
+  if (v < 0.14) return -0.012 * Math.sin(Math.PI * v / 0.14);
+  if (v < 0.3) return 0;
+  if (v < 0.35) return 0.02 * (v - 0.3) / 0.05;
+  if (v < 0.41) return 0.02 - 0.2 * (v - 0.35) / 0.06;
+  if (v < 0.47) return -0.18 + 0.25 * (v - 0.41) / 0.06;
+  if (v < 0.53) return 0.07 - 0.07 * (v - 0.47) / 0.06;
+  if (v < 0.68) return 0;
+  if (v < 0.88) return -0.028 * Math.sin(Math.PI * (v - 0.68) / 0.2);
 
-/** The sky's colour at an hour, mixed from the two colours of the table it falls between. */
-function skyColourAt(hour) {
-  for (let i = 1; i < SKY.length; i++) {
-    const [fromHour, from] = SKY[i - 1];
-    const [toHour, to] = SKY[i];
+  return 0;
+}
 
-    if (hour <= toHour) {
-      const share = (hour - fromHour) / (toHour - fromHour);
-      const a = parseInt(from.slice(1), 16);
-      const b = parseInt(to.slice(1), 16);
-      const mix = (shift) => Math.round(((a >> shift) & 255) * (1 - share) + ((b >> shift) & 255) * share);
+/**
+ * backdropPlaces are where the pulse and the clock stand on a screen w by h, as
+ * centre and radius: beside the card on a wide screen, the pulse lower left and
+ * the clock upper right; on an upright one the clock above the card and the
+ * pulse below it, where a telephone shows both.
+ */
+function backdropPlaces(w, h) {
+  const s = Math.min(w, h);
 
-      return `rgb(${mix(16)} ${mix(8)} ${mix(0)})`;
+  if (w < h) return { pulse: [w * 0.32, h - s * 0.34, s * 0.21], clock: [w * 0.68, s * 0.25, s * 0.19] };
+
+  const x = Math.max(s * 0.3, w * 0.14);
+
+  return { pulse: [x, h * 0.64, s * 0.22], clock: [w - x, h * 0.36, s * 0.22] };
+}
+
+/** backdropScene is the drawing for one theme on a screen w by h, its ids starting with p. */
+function backdropScene(p, w, h, dark, calm) {
+  const c = dark ? BACKDROP.dark : BACKDROP.light;
+  const s = Math.min(w, h);
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const at = (cx, cy, r, turns) => `${r1(cx + r * Math.sin(turns * 2 * Math.PI))} ${r1(cy - r * Math.cos(turns * 2 * Math.PI))}`;
+  const ring = (cx, cy, r) => `M${r1(cx - r)} ${r1(cy)}a${r1(r)} ${r1(r)} 0 1 0 ${r1(2 * r)} 0a${r1(r)} ${r1(r)} 0 1 0 ${r1(-2 * r)} 0`;
+  const { pulse: [ax, ay, aR], clock: [bx, by, bR] } = backdropPlaces(w, h);
+  const strength = calm ? c.calmLight : c.light;
+  const gap = Math.max(16, s / 36);
+
+  let trace = '';
+  for (let j = 0; j <= 160; j++) {
+    trace += `${j ? 'L' : 'M'}${r1(ax - aR * 0.8 + (j / 160) * aR * 1.6)} ${r1(ay + backdropBeat(j / 160) * aR * 3.4)}`;
+  }
+
+  let ticks = '';
+  for (let i = 0; i < 12; i++) ticks += `M${at(bx, by, bR * (i % 3 ? 0.76 : 0.66), i / 12)}L${at(bx, by, bR * 0.86, i / 12)}`;
+
+  const hands = `M${at(bx, by, bR * 0.46, 10 / 12)}L${r1(bx)} ${r1(by)}L${at(bx, by, bR * 0.68, 2 / 12)}`;
+  const round = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
+
+  // A line of light on a dark ground: wide and blurred beneath, sharp on top.
+  // A tube of coloured glass on a light one: a shadow, the glass and its core.
+  const stroke = (d, colour, core, width) => {
+    if (dark) {
+      return (calm ? '' : `<path d="${d}" ${round} stroke="${colour}" stroke-width="${r1(width * 3.2)}" stroke-opacity="0.45" filter="url(#${p}f)"/>`)
+        + `<path d="${d}" ${round} stroke="${c.core}" stroke-width="${r1(width)}" stroke-opacity="${calm ? 0.32 : 0.95}"/>`;
     }
-  }
 
-  return SKY[0][1];
+    return (calm ? '' : `<path d="${d}" ${round} stroke="#1b2550" stroke-width="${r1(width * 2.6)}" stroke-opacity="0.2" transform="translate(0 ${r1(width * 1.6)})" filter="url(#${p}f)"/>`)
+      + `<path d="${d}" ${round} stroke="${colour}" stroke-width="${r1(width * 2.4)}" stroke-opacity="${calm ? 0.35 : 1}"/>`
+      + `<path d="${d}" ${round} stroke="${core}" stroke-width="${r1(width * 0.8)}" stroke-opacity="${calm ? 0.45 : 0.95}"/>`;
+  };
+
+  const lwA = Math.max(1.8, aR / 60);
+  const lwB = Math.max(1.8, bR / 60);
+  const light = (id, x, y, r, colour) => `<radialGradient id="${p}${id}" gradientUnits="userSpaceOnUse" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}">`
+    + `<stop offset="0" stop-color="${colour}" stop-opacity="${strength}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient>`;
+
+  return `<defs><linearGradient id="${p}b" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="${calm ? c.calmTop : c.top}"/><stop offset="1" stop-color="${calm ? c.calmBottom : c.bottom}"/></linearGradient>`
+    + `<radialGradient id="${p}g" cx="0.5" cy="0" r="0.7"><stop offset="0" stop-color="${c.glow}" stop-opacity="${calm ? c.calmGlowA : c.glowA}"/>`
+    + `<stop offset="1" stop-color="${c.glow}" stop-opacity="0"/></radialGradient>`
+    + light('la', ax, ay, aR * 2.4, c.pulse) + light('lb', bx, by, bR * 2.4, c.clock)
+    + `<pattern id="${p}d" width="${r1(gap)}" height="${r1(gap)}" patternUnits="userSpaceOnUse">`
+    + `<circle cx="${r1(gap / 2)}" cy="${r1(gap / 2)}" r="${r1(Math.max(0.7, gap * 0.05))}" fill="${c.dot}" fill-opacity="${calm ? 0.08 : 0.16}"/></pattern>`
+    + `<filter id="${p}f" filterUnits="userSpaceOnUse" x="0" y="0" width="${r1(w)}" height="${r1(h)}"><feGaussianBlur stdDeviation="${r1(s / 140)}"/></filter></defs>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}b)"/><rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}g)"/>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}la)"/><rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}lb)"/>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}d)"/>`
+    + `<g class="backdrop-pulse">${stroke(ring(ax, ay, aR), c.pulse, c.pulseCore, lwA)}${stroke(trace, c.beat, c.beatCore, lwA * 1.1)}</g>`
+    + `<g class="backdrop-clock">${stroke(ring(bx, by, bR), c.clock, c.clockCore, lwB)}${stroke(ticks, c.clock, c.clockCore, lwB * 0.7)}`
+    + `${stroke(hands, c.hands, c.handsCore, lwB * 1.15)}`
+    + `<circle cx="${r1(bx)}" cy="${r1(by)}" r="${r1(lwB * (dark ? 1.8 : 2.6))}" fill="${dark ? c.core : c.hands}" fill-opacity="${calm ? 0.4 : 1}"/></g>`;
 }
 
-/**
- * Draws a sky at a moment in the reader's own day: the sun on its arc from
- * sunrise to sunset, the moon on the same arc through the night, the sky's
- * colour, and the stars, which come out over the last hour and a half of the day
- * and are all out at night. The arc runs from 40,870 over 800,90 to 1560,870 in
- * the drawing's own units.
- */
-function drawTheSky(sky, now = new Date()) {
-  if (!sky) return;
+/** drawBackdrop draws the backdrop into an svg for the window as it is now, in both themes. */
+function drawBackdrop(svg) {
+  if (!svg) return;
 
-  const hour = now.getHours() + now.getMinutes() / 60;
-  const day = hour >= SUNRISE && hour <= SUNSET;
-  const along = day
-    ? (hour - SUNRISE) / (SUNSET - SUNRISE)
-    : ((hour < SUNRISE ? hour + 24 : hour) - SUNSET) / (24 - SUNSET + SUNRISE);
-  const angle = Math.PI * (1 - along);
-  // Tenths of a unit are enough for a drawing 1600 units wide, and a number
-  // written for an attribute is the browser's to read, not the reader's.
-  const tenth = (value) => String(Math.round(value * 10) / 10);
-  const x = 800 + 760 * Math.cos(angle);
-  const y = 870 - 780 * Math.sin(angle);
-  const night = day ? Math.max(0, 1 - Math.min(hour - SUNRISE, SUNSET - hour) / 1.5) * 0.5 : 1;
+  const w = Math.max(1, Math.round(window.innerWidth));
+  const h = Math.max(1, Math.round(window.innerHeight));
+  const calm = svg.classList.contains('calm');
 
-  sky.style.setProperty('--sky', skyColourAt(hour));
-  sky.style.setProperty('--night', String(Math.round(night * 100) / 100));
-  sky.classList.toggle('is-night', !day);
-
-  for (const body of sky.querySelectorAll('.sky-sun, .sky-moon, .sky-halo-disc, .sky-glow-around')) {
-    body.setAttribute('cx', tenth(x));
-    body.setAttribute('cy', tenth(y));
-  }
-
-  const cut = sky.querySelector('.sky-crescent-cut');
-  cut?.setAttribute('cx', tenth(x + 18));
-  cut?.setAttribute('cy', tenth(y - 12));
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `<g class="backdrop-dark">${backdropScene(`${svg.id}-d-`, w, h, true, calm)}</g>`
+    + `<g class="backdrop-light">${backdropScene(`${svg.id}-l-`, w, h, false, calm)}</g>`;
 }
 
-/**
- * Draws the sign-in sky now, and again every five minutes while the sign-in
- * screen is up: somebody who leaves it open over an evening sees the sun go.
- */
-function wireSky() {
-  drawTheSky($('#login-sky'));
+/** wireBackdrops draws both backdrops now, and again once a frame whenever the window changes shape. */
+function wireBackdrops() {
+  const draw = () => {
+    drawBackdrop($('#login-backdrop'));
+    drawBackdrop($('#page-backdrop'));
+  };
 
-  setInterval(() => {
-    if (!$('#login-screen').hidden) drawTheSky($('#login-sky'));
-  }, 5 * 60 * 1000);
+  let asked = false;
+
+  window.addEventListener('resize', () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      draw();
+    });
+  });
+
+  draw();
 }
 
 // ------------------------------------------------------------------ sign-in
@@ -11701,8 +11819,12 @@ function forgetTheLastAccount() {
   $('#welcome-recent').hidden = true;
 
   // The week beside them, and the week on the grid: this account's hours, which
-  // must not wait behind the sign-in screen for whoever comes next.
+  // must not wait behind the sign-in screen for whoever comes next - the bars,
+  // and the two lines over them that say the same hours in words.
   $('#welcome-week-bars').replaceChildren();
+  $('#welcome-week-total').textContent = '';
+  $('#welcome-week-today').textContent = '';
+  $('#welcome-today-meter').hidden = true;
   $('#welcome-week').hidden = true;
   forgetTheWeek();
 
@@ -12774,11 +12896,17 @@ function showWhatTheStepPointsAt(node) {
 
   if (!bar.contains(node)) {
     showNavigationMenu(false);
+    showAccountMenu(false);
 
     return;
   }
 
-  if (node.getBoundingClientRect().height === 0) showNavigationMenu(true);
+  if (node.getBoundingClientRect().height > 0) return;
+
+  // What is behind the account's name opens from the name on a wide screen and
+  // is in the drawer on a narrow one.
+  if (window.innerWidth > 900 && $('#account')?.contains(node)) showAccountMenu(true);
+  else showNavigationMenu(true);
 }
 
 async function renderTourStep() {
@@ -12911,6 +13039,7 @@ function putTheTourAway() {
   // A fold the walk opened is a fold it puts back. Left open, the bar stays a
   // column of nine points over whatever screen the walk finished on.
   showNavigationMenu(false);
+  showAccountMenu(false);
 
   sealThePage(false);
 }
@@ -13087,7 +13216,13 @@ async function renderWelcome() {
   // What today already has on it. Only for somebody who has hours of their own:
   // an account that only administers has no today to report.
   const today = $('#welcome-today');
-  today.textContent = can('timesheets:read:own') ? await todayInOneSentence() : '';
+  const sentence = can('timesheets:read:own') ? await todayInOneSentence() : '';
+
+  // Signed out while the sentence was on its way: it is nobody's now, and so is
+  // everything below it.
+  if (!me.user) return;
+
+  today.textContent = sentence;
   today.hidden = !today.textContent;
 
   // What the application is for, in the order somebody meets it. Only the points
@@ -13173,6 +13308,8 @@ async function renderWeekAtAGlance() {
 
     return;
   }
+
+  if (!me.user) return;
 
   const today = todayISO();
   const days = (answer?.days ?? []).map((daily) => ({ ...daily }));
@@ -13281,6 +13418,8 @@ async function renderRecentEntries() {
 
     return;
   }
+
+  if (!me.user) return;
 
   panel.hidden = false;
 
@@ -14919,6 +15058,7 @@ function drawBackups() {
         label: kept.name,
         path: `/settings/backups/${encodeURIComponent(kept.name)}`,
         message: t('backup.deleted', 'Backup deleted'),
+        things: THINGS.backups,
         after: loadBackups,
       })),
   ));
@@ -16472,8 +16612,8 @@ async function downloadWorkbook(doc, name) {
   });
 }
 
-/** Sends the chosen file, either to look or to write. */
-async function sendWorkbook(dryRun) {
+/** Sends the chosen file, either to look or to write, leaving out the rows skip names. */
+async function sendWorkbook(dryRun, skip) {
   const input = $('#wb-file');
   const file = input?.files?.[0];
 
@@ -16484,6 +16624,7 @@ async function sendWorkbook(dryRun) {
   const body = new FormData();
   body.append('file', file);
   body.append('dryRun', dryRun ? 'true' : 'false');
+  if (skip) body.append('skip', skip);
 
   // No Content-Type of our own: the browser has to set it, because only it knows
   // the multipart boundary it generated.
@@ -16542,32 +16683,218 @@ function rowProblem(row) {
   return fillIn(sentence, refusalValues(row.problemCode, row.problemValues));
 }
 
-/** Shows what the file would do, row by row. */
-function renderWorkbookPreview(result) {
-  const rows = (result?.rows ?? []).map((row) => el('tr', { class: row.problem ? 'rejected' : '' },
+/**
+ * What writing a row of an import would do, in the reader's words.
+ *
+ * The server says it of every row it could write: that it would create
+ * something, change something or change nothing - and of a time entry, which
+ * has no name to be matched by, that it is recorded already.
+ */
+const IMPORT_STATES = {
+  new: () => t('import.state.new', 'new'),
+  changes: () => t('import.state.changes', 'changes'),
+  unchanged: () => t('import.state.unchanged', 'unchanged'),
+  exists: () => t('import.state.exists', 'already recorded'),
+};
+
+/** What a row's last cell says: why it is refused, or what writing it would do. */
+function importRowSays(row) {
+  return rowProblem(row) || IMPORT_STATES[row.state]?.() || '✓';
+}
+
+/**
+ * Which rows of a checked file are to be written, and the tick boxes saying so.
+ *
+ * A row starts ticked if writing it would do something. One that would change
+ * nothing, or record an entry a second time, starts unticked, so that importing
+ * a file again writes nothing twice. A refused row cannot be ticked, but keeps
+ * the tick it was given: a time entry refused because a day is full comes back
+ * ticked once unticking another row has made room. The import is sent the other
+ * side - the rows left out - and the old rule, one refused row refusing the
+ * whole file, is what a client that sends none still gets.
+ *
+ * changed is called whenever a tick changes.
+ */
+function importChoice(result, changed) {
+  const chosen = new Set((result?.rows ?? [])
+    .filter((row) => row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem))
+    .map((row) => row.row));
+  const drawn = new Map();
+  let all = null;
+
+  const settle = () => {
+    for (const [number, { box }] of drawn) box.checked = !box.disabled && chosen.has(number);
+
+    if (all) {
+      const open = [...drawn.values()].filter(({ box }) => !box.disabled);
+
+      all.checked = open.length > 0 && open.every(({ box }) => box.checked);
+      all.disabled = open.length === 0;
+    }
+  };
+
+  const picked = () => [...drawn].filter(([number, { box }]) => !box.disabled && chosen.has(number)).length;
+
+  const numbers = (left) => [...drawn].filter(left).map(([number]) => number).join(',');
+
+  return {
+    has: (number) => chosen.has(number),
+    settle,
+    picked,
+
+    /** Draws a row of the preview: its tick box, its cells, and what it says. */
+    row(row, cells) {
+      const box = el('input', {
+        type: 'checkbox',
+        class: 'import-pick',
+        'aria-label': fillIn(t('import.pick', 'Import row {0}'), [row.row]),
+      });
+
+      box.disabled = Boolean(row.problem);
+
+      box.addEventListener('change', () => {
+        if (box.checked) chosen.add(row.row);
+        else chosen.delete(row.row);
+
+        settle();
+        changed();
+      });
+
+      const said = el('td', { class: row.problem ? 'minus' : 'muted', text: importRowSays(row) });
+
+      // In a label, as a table's selection is: the room around the box is what
+      // a finger hits.
+      const line = el('tr', { class: row.problem ? 'rejected' : '' },
+        el('td', { class: 'pick' }, el('label', { class: 'pick-hit' }, box)), ...cells, said);
+
+      drawn.set(row.row, { line, box, said });
+
+      return line;
+    },
+
+    /** The heading over the tick boxes, which ticks or unticks every row that can be. */
+    head() {
+      all = el('input', {
+        type: 'checkbox',
+        class: 'import-pick-all',
+        'aria-label': t('import.pickAll', 'Import every row'),
+      });
+
+      all.addEventListener('change', () => {
+        for (const [number, { box }] of drawn) {
+          if (box.disabled) continue;
+
+          if (all.checked) chosen.add(number);
+          else chosen.delete(number);
+        }
+
+        settle();
+        changed();
+      });
+
+      return el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, all));
+    },
+
+    /** Takes a later check of the same file: what each row says, and whether it can be ticked. */
+    update(later) {
+      for (const row of later?.rows ?? []) {
+        const shown = drawn.get(row.row);
+        if (!shown) continue;
+
+        shown.line.className = row.problem ? 'rejected' : '';
+        shown.said.className = row.problem ? 'minus' : 'muted';
+        shown.said.textContent = importRowSays(row);
+        shown.box.disabled = Boolean(row.problem);
+      }
+
+      settle();
+    },
+
+    /** The rows a check is asked about leaving out: the ones nobody ticked. */
+    unticked: () => numbers(([number]) => !chosen.has(number)),
+
+    /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
+    leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
+
+    /** What is chosen, and how many rows cannot be imported, for the line over the table. */
+    summary() {
+      if (drawn.size === 0) return '';
+
+      const refused = [...drawn.values()].filter(({ box }) => box.disabled).length;
+      const said = [fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size])];
+
+      if (refused > 0) said.push(fillIn(t('import.refused', 'Cannot be imported: {0}'), [refused]));
+
+      return said.join(' · ');
+    },
+  };
+}
+
+/** The time entries' file on the card once it has been checked, with what is ticked in it. */
+let workbookCheck = null;
+
+/** How long the time entries' card waits for further ticks before asking again. */
+const WORKBOOK_RECHECK_MS = 300;
+
+let workbookRecheck = null;
+let workbookChecks = 0;
+
+/**
+ * Asks the server again about the time entries' file, for the rows now ticked.
+ *
+ * Only this import needs it. A day's ceiling counts the rows to be written, so
+ * ticking one can leave no room for another further down the same day, and
+ * what each row says has to come from a check rather than from the page. Waits
+ * a moment for further ticks, and keeps only the answer to the newest question.
+ */
+function recheckWorkbook(check) {
+  clearTimeout(workbookRecheck);
+
+  workbookRecheck = setTimeout(async () => {
+    workbookChecks += 1;
+    const asked = workbookChecks;
+
+    try {
+      const later = await sendWorkbook(true, check.choice.unticked());
+
+      if (asked !== workbookChecks || check !== workbookCheck) return;
+
+      check.result = later;
+      check.choice.update(later);
+      showWorkbookChoice(check);
+    } catch (err) {
+      toastFailure(err);
+    }
+  }, WORKBOOK_RECHECK_MS);
+}
+
+/** Says what is chosen in the time entries' file, and offers the import while anything is. */
+function showWorkbookChoice(check) {
+  $('#wb-summary').textContent = check.choice.summary();
+  $('#wb-import').hidden = check.choice.picked() === 0;
+}
+
+/** Shows what the file would do, row by row, with a tick for every row to be written. */
+function renderWorkbookPreview(check) {
+  const { result, choice } = check;
+  const head = $('#table-workbook thead tr');
+
+  head.querySelector('th.pick')?.remove();
+  head.prepend(choice.head());
+
+  const rows = (result?.rows ?? []).map((row) => choice.row(row, [
     el('td', { class: 'num', text: String(row.row) }),
     el('td', { text: row.date ? fmtDate(row.date) : '–' }),
     el('td', { class: 'text', text: row.user || '–' }),
     el('td', { class: 'text', text: row.project || t('ts.noProject', 'No project') }),
     el('td', { class: 'num', text: row.hours ? fmtNumber(row.hours) : '–' }),
     el('td', { class: 'text', text: row.description || '–' }),
-    el('td', { class: row.problem ? 'minus' : 'muted', text: rowProblem(row) || '✓' }),
-  ));
+  ]));
 
-  fillTable($('#table-workbook tbody'), rows, 7, t('wb.empty', 'The file has no entries in it.'));
+  fillTable($('#table-workbook tbody'), rows, 8, t('wb.empty', 'The file has no entries in it.'));
+  choice.settle();
   $('#wb-preview-wrap').hidden = false;
-
-  const writable = result?.writable ?? 0;
-  const rejected = result?.rejected ?? 0;
-
-  $('#wb-summary').textContent = rejected > 0
-    ? t('wb.someRejected', '{0} of {1} rows can be imported. Nothing is written while any row is refused.')
-      .replace('{0}', String(writable)).replace('{1}', String(writable + rejected))
-    : t('wb.allReady', 'All {0} rows can be imported.').replace('{0}', String(writable));
-
-  // The import button only where it would do something: offering it for a file
-  // that would be refused is offering a failure.
-  $('#wb-import').hidden = rejected > 0 || writable === 0;
+  showWorkbookChoice(check);
 }
 
 /** The resets of the tables' imports, which addExportsAndImport adds to their cards. */
@@ -16584,6 +16911,9 @@ function forgetEveryImport() {
 function resetWorkbookCard() {
   const input = $('#wb-file');
   if (input) input.value = '';
+
+  workbookCheck = null;
+  clearTimeout(workbookRecheck);
 
   // The preview it described is gone, so there is nothing to draw again.
   stopRedrawing('workbookPreview');
@@ -16624,6 +16954,8 @@ function wireWorkbook() {
     // so there is nothing to draw again. Choosing a different file makes that
     // just as true as clearing the card does.
     stopRedrawing('workbookPreview');
+    workbookCheck = null;
+    clearTimeout(workbookRecheck);
 
     $('#wb-preview').hidden = !chosen;
     $('#wb-clear').hidden = !chosen;
@@ -16639,19 +16971,36 @@ function wireWorkbook() {
   // language change.
   $('#wb-preview').addEventListener('click', () => mutate(
     () => sendWorkbook(true), null,
-    (result) => redrawable('workbookPreview', () => renderWorkbookPreview(result))));
+    (result) => {
+      const check = { result, choice: null };
 
+      check.choice = importChoice(result, () => {
+        showWorkbookChoice(check);
+        recheckWorkbook(check);
+      });
+
+      workbookCheck = check;
+      redrawable('workbookPreview', () => renderWorkbookPreview(check));
+
+      // This check counted every row against its day, as an import that chooses
+      // nothing would. The rows that start unticked take no room, so the days are
+      // asked again for what is ticked.
+      if ((result?.rows ?? []).some((row) => !row.problem && !check.choice.has(row.row))) {
+        recheckWorkbook(check);
+      }
+    }));
+
+  // One notice, saying what was imported and said before the reload, so a slow
+  // one does not hold it back. There were two, a generic one and then "1
+  // entries created".
   $('#wb-import').addEventListener('click', () => mutate(
-    () => sendWorkbook(false),
-    t('wb.imported', 'The file was imported'),
+    () => sendWorkbook(false, workbookCheck?.choice.leftOut()),
+    null,
     async (result) => {
+      if (result?.imported) toast(fillIn(t('wb.importedCount', 'Entries imported: {0}'), [result.imported]), 'ok');
+
       resetWorkbookCard();
       await reloadTimeViews();
-
-      if (result?.imported) {
-        toast(t('wb.importedCount', '{0} entries created.')
-          .replace('{0}', String(result.imported)), 'ok');
-      }
     }));
 
   $('#wb-clear').addEventListener('click', resetWorkbookCard);
@@ -17362,6 +17711,7 @@ const SHEET_CARDS = [
     path: '/projects',
     table: '#table-projects',
     title: () => t('nav.projects', 'Projects'),
+    done: (n) => fillIn(t('sheet.projects.done', 'Projects imported: {0}'), [n]),
     write: 'projects:write',
     reload: () => refreshAll(),
   },
@@ -17370,6 +17720,7 @@ const SHEET_CARDS = [
     path: '/users',
     table: '#table-users',
     title: () => t('nav.users', 'Users'),
+    done: (n) => fillIn(t('sheet.users.done', 'Users changed: {0}'), [n]),
     write: 'users:write',
     reload: () => refreshAll(),
   },
@@ -17378,6 +17729,7 @@ const SHEET_CARDS = [
     path: '/roles',
     table: '#table-roles',
     title: () => t('nav.roles', 'Roles'),
+    done: (n) => fillIn(t('sheet.roles.done', 'Roles imported: {0}'), [n]),
     write: 'roles:write',
     reload: () => refreshAll(),
   },
@@ -17441,13 +17793,17 @@ function addExportsAndImport(spec) {
     body.replaceChildren();
   };
 
-  const send = async (dryRun) => {
+  // What is ticked in the file last checked; see importChoice.
+  let choice = null;
+
+  const send = async (dryRun, skip) => {
     const chosen = file.files?.[0];
     if (!chosen) throw new Error(t('wb.noFile', 'Choose a file first.'));
 
     const form = new FormData();
     form.append('file', chosen);
     form.append('dryRun', dryRun ? 'true' : 'false');
+    if (skip) form.append('skip', skip);
 
     // No Content-Type of our own: only the browser knows the multipart boundary
     // it generated.
@@ -17479,35 +17835,30 @@ function addExportsAndImport(spec) {
     const columns = result?.columns ?? [];
 
     headRow.replaceChildren(
+      choice.head(),
       el('th', { text: t('wb.row', 'Row') }),
       ...columns.map((column) => el('th', { text: column })),
-      el('th', { text: t('wb.problem', 'Problem') }),
+      el('th', { text: t('wb.outcome', 'Outcome') }),
     );
 
-    const rows = (result?.rows ?? []).map((row) => el('tr',
-      { class: row.problem ? 'rejected' : '' },
+    const rows = (result?.rows ?? []).map((row) => choice.row(row, [
       el('td', { class: 'num', text: String(row.row) }),
       // Padded to the column count, because a row the file could not be read at
       // all has no cells and would otherwise leave the table ragged.
       ...columns.map((_, i) => el('td', { text: (row.cells ?? [])[i] || '–' })),
-      el('td', { class: row.problem ? 'minus' : 'muted', text: rowProblem(row) || '✓' }),
-    ));
+    ]));
 
-    fillTable(body, rows, columns.length + 2, t('wb.empty', 'The file has no entries in it.'));
+    fillTable(body, rows, columns.length + 3, t('wb.empty', 'The file has no entries in it.'));
+    choice.settle();
     wrap.hidden = false;
+    showChoice();
+  };
 
-    const writable = result?.writable ?? 0;
-    const rejected = result?.rejected ?? 0;
-
-    summary.textContent = rejected > 0
-      ? t('wb.someRejected',
-        '{0} of {1} rows can be imported. Nothing is written while any row is refused.')
-        .replace('{0}', String(writable)).replace('{1}', String(writable + rejected))
-      : t('wb.allReady', 'All {0} rows can be imported.').replace('{0}', String(writable));
-
-    // The import button only where it would do something: offering it for a file
-    // that would be refused is offering a failure.
-    write.hidden = rejected > 0 || writable === 0;
+  // What is ticked, and the import only while something is: offering it for a
+  // file with nothing ticked is offering a refusal.
+  const showChoice = () => {
+    summary.textContent = choice.summary();
+    write.hidden = choice.picked() === 0;
   };
 
   const pdfButton = el('button', {
@@ -17553,18 +17904,18 @@ function addExportsAndImport(spec) {
   // than overwriting each other's. The timesheet card in the markup was never
   // part of that: it has a key of its own.
   check.addEventListener('click', () => mutate(() => send(true), null,
-    (result) => redrawable(`sheetPreview:${spec.key}`, () => preview(result))));
+    (result) => {
+      choice = importChoice(result, () => showChoice());
+      redrawable(`sheetPreview:${spec.key}`, () => preview(result));
+    }));
 
-  write.addEventListener('click', () => mutate(() => send(false),
-    t('wb.imported', 'The file was imported'),
+  write.addEventListener('click', () => mutate(() => send(false, choice?.leftOut()),
+    null,
     async (result) => {
+      if (result?.imported) toast(spec.done(result.imported), 'ok');
+
       reset();
       await spec.reload();
-
-      if (result?.imported) {
-        toast(t(`sheet.${spec.key}.done`, '{0} rows written.')
-          .replace('{0}', String(result.imported)), 'ok');
-      }
     }));
 
   cancel.addEventListener('click', reset);
@@ -19027,6 +19378,7 @@ async function loadPasskeys() {
       label: `${t('field.name', 'Name')} "${passkey.name}"`,
       path: `/me/passkeys/${passkey.id}`,
       message: t('passkey.removed', 'Passkey removed'),
+      things: THINGS.passkeys,
       after: loadPasskeys,
     })),
   ));
@@ -19917,8 +20269,11 @@ function wireNavigationMenu() {
     showNavigationMenu(!navigationMenuIsOpen());
   });
 
-  // Choosing one is the point of opening it.
-  tabs.addEventListener('click', () => showNavigationMenu(false));
+  // Choosing a point is the point of opening it. The account's controls share
+  // the drawer while it is open, and using one of them leaves it open.
+  tabs.addEventListener('click', (e) => {
+    if (e.target.closest('.tab')) showNavigationMenu(false);
+  });
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !navigationMenuIsOpen()) return;
@@ -19930,8 +20285,11 @@ function wireNavigationMenu() {
     toggle.focus();
   });
 
+  // The shade beside the drawer is the bar's own ::after, so a press on it
+  // reaches here as a press on the bar: what keeps the drawer open is a press in
+  // it or on its burger, not one anywhere in the bar.
   document.addEventListener('click', (e) => {
-    if (!navigationMenuIsOpen() || bar.contains(e.target)) return;
+    if (!navigationMenuIsOpen() || tabs.contains(e.target) || toggle.contains(e.target)) return;
 
     // Not while the walk through is running. It seals the page and opens this
     // fold itself, to point at something inside it - so the only press that can
@@ -19963,6 +20321,17 @@ function showNavigationMenu(open) {
   const toggle = $('#nav-toggle');
   if (!bar || !toggle) return;
 
+  // The appearance, the language and the way out go into the drawer under the
+  // points while it is open, and back beside the account's name when it closes,
+  // so one drawer holds everything the burger folds away. Moved only when they
+  // are not where they belong: every widening of the window closes the menu, and
+  // re-appending them there each time took them out of the document and put
+  // them back, which leaves anything holding on to them holding a removed node.
+  const controls = $('#topbar-controls');
+  const where = open && window.innerWidth <= 900 ? $('#tabs') : $('#account');
+
+  if (controls && where && controls.parentElement !== where) where.append(controls);
+
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
 }
@@ -19970,6 +20339,119 @@ function showNavigationMenu(open) {
 /** navigationMenuIsOpen answers whether the fold is open. */
 function navigationMenuIsOpen() {
   return $('.topbar')?.classList.contains('nav-open') === true;
+}
+
+/**
+ * The account's name opens the appearance, the language and the way out.
+ *
+ * On a wide screen they stand under the name, closed by the same three things
+ * that close the drawer: a press anywhere else, Escape, and leaving for a width
+ * where they live in the drawer. Choosing one of them leaves them open, because
+ * somebody changing the language may change the appearance next. On a narrow
+ * screen they are in the drawer, so the name opens that instead.
+ */
+function wireAccountMenu() {
+  const account = $('#account');
+  const who = $('#who');
+  if (!account || !who) return;
+
+  who.addEventListener('click', (e) => {
+    e.stopPropagation();
+
+    if (window.innerWidth <= 900) {
+      showNavigationMenu(!navigationMenuIsOpen());
+
+      return;
+    }
+
+    showAccountMenu(!accountMenuIsOpen());
+  });
+
+  // Not while the walk through points into it, as the drawer is not: the only
+  // press that reaches here then is on the tour's own bubble.
+  document.addEventListener('click', (e) => {
+    if (accountMenuIsOpen() && !account.contains(e.target) && !tour.active) showAccountMenu(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !accountMenuIsOpen()) return;
+
+    showAccountMenu(false);
+    who.focus();
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth <= 900) showAccountMenu(false);
+  });
+}
+
+/** showAccountMenu opens or closes what is behind the account's name, and says which. */
+function showAccountMenu(open) {
+  $('#account')?.classList.toggle('open', open);
+  $('#who')?.setAttribute('aria-expanded', String(open));
+}
+
+/** accountMenuIsOpen answers whether what is behind the account's name is open. */
+function accountMenuIsOpen() {
+  return $('#account')?.classList.contains('open') === true;
+}
+
+/**
+ * Puts the places to go on the bar's own line where they fit there, and on a
+ * line of their own under the title where they do not.
+ *
+ * Measured rather than given a width: how much room nine points take depends on
+ * the language, the face the words are set in, which points an account has and
+ * how long the installation's title is, none of which a breakpoint knows. So
+ * the bar is laid out on one line and asked whether the points ran over, and
+ * stacked when they did. Asked again whenever any of those can have changed -
+ * the window's width, a point shown or hidden, a word translated, a title or a
+ * name - and always measured on one line, so the answer cannot feed itself.
+ * Below the breakpoint the points are in the drawer and the question is moot.
+ */
+function fitTheBar() {
+  const row = $('.topbar-row');
+  const tabs = $('#tabs');
+  if (!row || !tabs) return;
+
+  row.classList.remove('stacked');
+
+  if (window.innerWidth <= 900) return;
+
+  if (tabs.scrollWidth > tabs.clientWidth + 1) row.classList.add('stacked');
+}
+
+/** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
+function wireBarFitting() {
+  let asked = false;
+
+  const ask = () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      fitTheBar();
+    });
+  };
+
+  window.addEventListener('resize', ask);
+
+  if (typeof MutationObserver === 'function') {
+    const watch = new MutationObserver(ask);
+
+    for (const part of ['#tabs', '#who', '#app-title', '#brand-logo']) {
+      const element = $(part);
+
+      if (element) {
+        watch.observe(element, {
+          attributes: true, attributeFilter: ['hidden', 'src'], characterData: true, childList: true, subtree: true,
+        });
+      }
+    }
+  }
+
+  fitTheBar();
 }
 
 // ------------------------------------------------------------- screen tabs
@@ -20994,9 +21476,9 @@ async function init() {
   $('#form-login').addEventListener('submit', submitLogin);
   wireTicketSignIn();
 
-  // The screen's ground, before anything is asked of the server, so the sky is
-  // there while the session is being checked rather than arriving after it.
-  wireSky();
+  // The screen's ground, before anything is asked of the server, so the backdrop
+  // is there while the session is being checked rather than arriving after it.
+  wireBackdrops();
 
   // Before anything can fail for want of a connection, so a page that cannot
   // reach the installation says so rather than only failing.
@@ -21106,6 +21588,8 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wireAccountMenu();
+    wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
     placeFooter();

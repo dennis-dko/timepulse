@@ -48,7 +48,7 @@ func TestAFirstSignInIsWalkedThroughTheApplication(t *testing.T) {
 		t.Error("the built-in administrator was walked through the application")
 	}
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("rieke@example.com", "rieke-password-1")
 	p.waitGone("#login-screen")

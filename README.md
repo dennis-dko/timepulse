@@ -109,7 +109,7 @@ working time first — `task readme:pictures` takes them again.
       <p><b>Every entry, findable.</b> Narrow the list by project, period or words in the description — the export follows the same filter — and every correction keeps the version it replaced.</p>
     </td>
     <td valign="top">
-      <img src="doc/image/signin.png" alt="The sign-in form on the afternoon sky, the sun on its arc behind it, offering a password, a passkey and the organisation's provider">
+      <img src="doc/image/signin.png" alt="The sign-in form in front of a clock and a pulse drawn as tubes of glowing glass, offering a password, a passkey and the organisation's provider">
       <p><b>Sign in your way.</b> A password and an authenticator app, a passkey, your organisation's provider — or, inside a domain, the Kerberos ticket the browser already holds.</p>
     </td>
   </tr>
@@ -119,7 +119,7 @@ working time first — `task readme:pictures` takes them again.
       <p><b>Operated from the browser.</b> The process log, live; the database, the directory, telemetry, maintenance, backups, updates and a restart, all under <i>Settings</i>.</p>
     </td>
     <td valign="top">
-      <img src="doc/image/installer.png" alt="The installer on the same sky, asking for the setup token and a database">
+      <img src="doc/image/installer.png" alt="The installer in front of the same clock and pulse, asking for the setup token and a database">
       <p><b>Set up in the browser.</b> Without a database the binary serves this screen, guarded by a token from its log, and then takes its port over in the same process — starting empty, with demo data, or from a backup.</p>
     </td>
   </tr>
@@ -258,7 +258,7 @@ open. The address and the token can be typed in instead.
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-menu.png" alt="The web interface's menu opened in the app over the page: the appearance, the language, signing out and the tabs">
+      <img src="doc/image/app-menu.png" alt="The web interface's menu opened in the app as a drawer beside the dimmed page: the tabs, and under them the appearance, the language and signing out">
       <p><b>Its menu.</b> The tabs, the appearance, the language and the way out.</p>
     </td>
   </tr>

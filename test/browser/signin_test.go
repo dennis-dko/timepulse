@@ -288,7 +288,7 @@ func (p *page) becomeWorker() {
 
 	p.createOrdinaryAccount(p.t, workerEmail, workerPassword)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(workerEmail, workerPassword)
@@ -438,7 +438,7 @@ func TestTheSignInScreenIsNeverPutOverASession(t *testing.T) {
 	}
 
 	// And signing out still gets there, because that gives the screen back.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID))
+	p.run("sign out", pressSignOut())
 	p.waitShown("#login-screen")
 }
 

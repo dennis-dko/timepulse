@@ -76,7 +76,7 @@ func TestAWorkingDayIsRecordedBesideTheHoursBookedOnIt(t *testing.T) {
 	}
 
 	// And nothing of it stays for whoever signs in next.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left string

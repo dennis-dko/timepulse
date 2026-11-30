@@ -35,7 +35,7 @@ func TestSigningOutForgetsTheAppearance(t *testing.T) {
 		t.Fatalf("choosing dark left the page at %+v, so this proves nothing", chosen)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var after struct {

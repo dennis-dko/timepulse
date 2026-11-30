@@ -123,12 +123,27 @@ func (s *UserWorkbookService) PlanUsers(
 		}
 
 		plan.writable = append(plan.writable, plannedUser{row: row, id: person.ID})
-		plan.add(SheetRow{Number: row.Number, Cells: cells})
+		plan.add(SheetRow{Number: row.Number, Cells: cells, State: userState(row, person)})
 	}
 
 	plan.sorted()
 
 	return plan, nil
+}
+
+// userState is what writing a row would do to the account it names. The name and
+// the role are all the write sets, and each only where its cell is filled, so an
+// account whose filled cells say what it already has is unchanged. A role is
+// matched as roles are everywhere, whatever its case.
+func userState(row spreadsheet.UserRow, person *model.User) string {
+	name := strings.TrimSpace(row.Name)
+	role := strings.TrimSpace(row.Role)
+
+	if (name == "" || name == person.Name) && (role == "" || strings.EqualFold(role, person.RoleName)) {
+		return RowUnchanged
+	}
+
+	return RowChanges
 }
 
 func (s *UserWorkbookService) roleNames(ctx context.Context) (map[string]bool, error) {
@@ -179,6 +194,10 @@ func (s *UserWorkbookService) ApplyUsers(ctx context.Context, plan *UserPlan) (i
 	written := 0
 
 	for _, planned := range plan.writable {
+		if !plan.keeps(planned.row.Number) {
+			continue
+		}
+
 		cmd := command.UpdateUserCommand{ID: planned.id}
 
 		// Only the cells that were filled in. An empty cell means "leave this as

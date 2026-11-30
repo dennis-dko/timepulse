@@ -119,7 +119,7 @@ func TestAManagerBooksForTheAccountAssignedToThemAndItSaysSo(t *testing.T) {
 func (p *page) signInAgainAs(email string) {
 	p.t.Helper()
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(email, teamPassword)

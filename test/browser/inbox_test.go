@@ -121,5 +121,5 @@ func TestEntriesWithoutAProjectAreAssignedTogether(t *testing.T) {
 
 	// Waited for: the server holding the last transfer comes a moment before the
 	// page has its answer and says so.
-	p.waitForText(".toast-note", "3 assigned to Portal")
+	p.waitForText(".toast-note", "Entries assigned to Portal: 3")
 }
