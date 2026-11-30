@@ -10,20 +10,22 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// The appearance, the language and the way out fold away with the navigation.
+// The appearance, the language and the way out are behind the account's name at
+// every width.
 //
-// They are four controls beside an account's name, and the longest of them
+// They are three controls beside an account's name, and the longest of them
 // reads "Automatic (by time of day)" - wider than a telephone on their own, so
 // on a narrow screen they wrapped into two further lines of a bar that is at
 // the top of every screen and stays there. Measured on a 390px screen before
-// this: the bar came to 190px, a quarter of the window, on a screen whose
-// navigation had already been folded away for the same reason.
+// they were folded away: the bar came to 190px, a quarter of the window, on a
+// screen whose navigation had already been folded away for the same reason.
 //
-// So they go where the navigation went: behind the burger, which is what the
-// burger is for. What stays is the account's name, because that is the one
-// thing on the bar that answers a question somebody has without pressing
-// anything.
-func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
+// What stays on the bar is the account's name, because that is the one thing
+// there that answers a question somebody has without pressing anything, and
+// pressing it opens the three controls under it - on a telephone as on a wide
+// screen. They used to share the burger's drawer on a telephone; see
+// TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole for why they no longer do.
+func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -85,8 +87,10 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 	// buys, on whatever machine is asking.
 	folded := p.pixels(".topbar", "offsetHeight")
 
+	// In the flow, as they stood on the bar: under the name they open over the
+	// page, which takes no height from the bar either way.
 	p.run("show them again for a moment", chromedp.Evaluate(
-		`document.querySelector('#topbar-controls').style.display = 'flex'`, nil))
+		`Object.assign(document.querySelector('#topbar-controls').style, {display: 'flex', position: 'static'})`, nil))
 
 	shown := p.pixels(".topbar", "offsetHeight")
 
@@ -99,7 +103,7 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 	picker := p.pixels("#theme-picker", "offsetHeight")
 
 	p.run("and fold them back", chromedp.Evaluate(
-		`document.querySelector('#topbar-controls').style.removeProperty('display')`, nil))
+		`document.querySelector('#topbar-controls').removeAttribute('style')`, nil))
 
 	if shown-folded < picker {
 		t.Errorf("folding them away saves %dpx, less than the %dpx the appearance "+
@@ -107,12 +111,12 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 			shown-folded, picker, folded, shown)
 	}
 
-	// Opening the burger brings them within reach.
-	p.run("open the menu", p.click("#nav-toggle"))
+	// Pressing the name brings them within reach.
+	p.run("open the account", p.click("#who"))
 
 	for _, control := range folding {
 		if !p.visible(control) {
-			t.Errorf("%s cannot be reached from the open menu on a telephone", control)
+			t.Errorf("%s cannot be reached from the account's name on a telephone", control)
 		}
 	}
 
@@ -124,28 +128,26 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 		document.documentElement.scrollWidth - document.documentElement.clientWidth)`, &over)
 
 	if over > 1 {
-		t.Errorf("the open menu is %.0fpx wider than the window", over)
+		t.Errorf("the open account is %.0fpx wider than the window", over)
 	}
 
-	// The burger says what it opens. It is two regions now - the points and the
-	// controls beside them - and a control that names only half of what it opens
-	// tells a screen reader half of it.
-	names := p.attr("#nav-toggle", "aria-controls")
-	for _, region := range []string{"tabs", "topbar-controls"} {
-		if !strings.Contains(names, region) {
-			t.Errorf("the burger's aria-controls is %q, which does not name %q",
-				names, region)
-		}
+	// Each control says what it opens, and only that: a burger that still named
+	// the account's controls would tell a screen reader they are in the drawer.
+	if names := p.attr("#who", "aria-controls"); names != "topbar-controls" {
+		t.Errorf("the name's aria-controls is %q, want topbar-controls", names)
 	}
 
-	// Using one of them leaves the menu open: three controls behind one press,
+	if names := strings.Fields(p.attr("#nav-toggle", "aria-controls")); len(names) != 1 || names[0] != "tabs" {
+		t.Errorf("the burger's aria-controls is %q, want only tabs", names)
+	}
+
+	// Using one of them leaves the account open: three controls behind one press,
 	// and a menu that shuts on the first of them makes the other two two more
-	// presses each. The tabs close it on purpose - choosing a point is the end of
-	// what the menu was opened for - and these are not tabs.
+	// presses each.
 	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
 
-	if p.attr("#nav-toggle", "aria-expanded") != "true" {
-		t.Error("choosing an appearance closed the menu the language is still in")
+	if p.attr("#who", "aria-expanded") != "true" {
+		t.Error("choosing an appearance closed what the language is still in")
 	}
 
 	// The way out works from in there, which is the whole point of it being in
@@ -154,8 +156,131 @@ func TestTheAccountControlsFoldIntoTheBurgerOnAPhone(t *testing.T) {
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#form-login") {
-		t.Error("signing out from the folded menu did not reach the sign-in screen")
+		t.Error("signing out from under the account's name did not reach the sign-in screen")
 	}
+}
+
+// On a telephone the burger opens the places to go and nothing else, and the
+// account's name opens the appearance, the language and the way out - apart, and
+// each whole inside the window. Asked for by the maintainer on 2026-11-30.
+//
+// One drawer held both, the three controls at its foot under the places to go,
+// and pressing the name opened the same drawer. An account that records time and
+// administers has ten places to go, and at 360 by 640 the drawer was too short
+// for them and the three controls together. The drawer is a nav, which wraps, so
+// its column broke and the controls stood in a second column past the drawer's
+// edge, cut off at "Automatisch (nach" and "Abmelde" - measured here, and what
+// the maintainer saw on his telephone. Whatever the drawer holds now scrolls
+// inside it rather than wrapping out of it.
+func TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	// The account with the most places to go: one that records time and
+	// administers, in German, whose words are the longest.
+	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "user-admin")
+	p.run("sign out", pressSignOut(),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("bothe@example.com", "both-jobs-password-1")
+	p.waitGone("#login-screen")
+	p.settleWelcome()
+	p.chooseLanguage("de")
+
+	controls := []string{"#theme-picker", "#language-picker", "#logout"}
+
+	for _, size := range []struct{ w, h int64 }{{360, 640}, {390, 844}, {412, 780}} {
+		at := fmt.Sprintf("%dx%d", size.w, size.h)
+
+		p.run("a telephone of "+at,
+			chromedp.EmulateViewport(size.w, size.h, chromedp.EmulateMobile, chromedp.EmulateTouch),
+			chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
+
+		p.run("open the menu", p.click("#nav-toggle"))
+
+		for _, control := range controls {
+			if p.visible(control) {
+				t.Errorf("%s: %s is in the burger's drawer, which is for the places to go", at, control)
+			}
+		}
+
+		var cut []string
+
+		p.evalJSON(`JSON.stringify((() => {
+			const drawer = document.querySelector('#tabs');
+			const box = drawer.getBoundingClientRect();
+
+			return [...drawer.children]
+				.filter((part) => {
+					const r = part.getBoundingClientRect();
+
+					return r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1);
+				})
+				.map((part) => part.id || part.textContent.trim());
+		})())`, &cut)
+
+		if len(cut) > 0 {
+			t.Errorf("%s: the open drawer cuts off %v at its edge", at, cut)
+		}
+
+		p.run("open the account", p.click("#who"))
+
+		if p.attr("#nav-toggle", "aria-expanded") != "false" {
+			t.Errorf("%s: the drawer stayed open under the account's controls", at)
+		}
+
+		var whole []struct {
+			Selector string `json:"selector"`
+			Top      int    `json:"top"`
+			Bottom   int    `json:"bottom"`
+			Left     int    `json:"left"`
+			Right    int    `json:"right"`
+			Pressed  bool   `json:"pressed"`
+		}
+
+		p.evalJSON(fmt.Sprintf(`JSON.stringify(%s.map((selector) => {
+			const control = document.querySelector(selector);
+			const r = control.getBoundingClientRect();
+			const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+
+			return {
+				selector,
+				top: Math.round(r.top),
+				bottom: Math.round(r.bottom),
+				left: Math.round(r.left),
+				right: Math.round(r.right),
+				pressed: r.width > 0 && (hit === control || control.contains(hit)),
+			};
+		}))`, jsStrings(controls)), &whole)
+
+		for _, c := range whole {
+			if c.Top < 0 || c.Left < 0 || c.Bottom > int(size.h) || c.Right > int(size.w) || !c.Pressed {
+				t.Errorf("%s: %s is not whole and pressable inside the window: %d..%d across, %d..%d down, pressed %v",
+					at, c.Selector, c.Left, c.Right, c.Top, c.Bottom, c.Pressed)
+			}
+		}
+
+		// And the other way round: the burger closes the account it opens over.
+		p.run("open the menu again", p.click("#nav-toggle"))
+
+		if p.attr("#who", "aria-expanded") != "false" || p.visible("#logout") {
+			t.Errorf("%s: opening the drawer left the account's controls open", at)
+		}
+
+		p.run("close the menu", chromedp.KeyEvent("\u001b"))
+	}
+}
+
+// jsStrings writes a list of strings as a script's array literal.
+func jsStrings(list []string) string {
+	quoted := make([]string, len(list))
+
+	for i, s := range list {
+		quoted[i] = fmt.Sprintf("%q", s)
+	}
+
+	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
 // The open menu fits in the window and scrolls inside itself.
@@ -179,7 +304,6 @@ func TestTheOpenMenuFitsTheWindowAndScrollsInIt(t *testing.T) {
 			chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
 
 		p.run("open the menu", p.click("#nav-toggle"))
-		p.drawerAtRest()
 
 		var reading struct {
 			Bottom  float64 `json:"bottom"`
@@ -220,9 +344,8 @@ func TestTheOpenMenuFitsTheWindowAndScrollsInIt(t *testing.T) {
 }
 
 // The open menu is a drawer, the way a telephone's own applications open
-// theirs: a column at the left under the bar, holding the points and the
-// account's controls, with the rest of the screen dimmed beside it, and a press
-// there closes it. Asked for by the maintainer on 2026-11-27. The menu used to
+// theirs: a column at the left under the bar, holding the points, with the rest
+// of the screen dimmed beside it, and a press there closes it. Asked for by the maintainer on 2026-11-27. The menu used to
 // unfold the bar itself to the height of the window, so on a telephone it
 // covered the screen and there was nowhere beside it to press.
 func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
@@ -232,7 +355,6 @@ func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
 	p.readyWorker()
 	p.run("a telephone", chromedp.EmulateViewport(390, 844))
 	p.run("open the menu", p.click("#nav-toggle"))
-	p.drawerAtRest()
 
 	var drawer struct {
 		Right     float64 `json:"right"`
@@ -241,17 +363,10 @@ func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
 		Width     float64 `json:"width"`
 		Height    float64 `json:"height"`
 		BarBottom float64 `json:"barBottom"`
-		Controls  bool    `json:"controls"`
 	}
 
 	p.evalJSON(`JSON.stringify((() => {
 		const box = document.querySelector('#tabs').getBoundingClientRect();
-		const inside = (selector) => {
-			const r = document.querySelector(selector).getBoundingClientRect();
-
-			return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1
-				&& r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
-		};
 
 		return {
 			right: box.right,
@@ -260,7 +375,6 @@ func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
 			width: window.innerWidth,
 			height: window.innerHeight,
 			barBottom: document.querySelector('header.topbar').getBoundingClientRect().bottom,
-			controls: ['#theme-picker', '#language-picker', '#logout'].every(inside),
 		};
 	})())`, &drawer)
 
@@ -275,29 +389,9 @@ func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
 			drawer.Top, drawer.Bottom, drawer.BarBottom, drawer.Height)
 	}
 
-	if !drawer.Controls {
-		t.Error("the appearance, the language and the way out are not in the open menu")
-	}
-
 	p.run("press beside it", chromedp.MouseClickXY(drawer.Width-20, drawer.Height*0.6))
 
 	if p.attr("#nav-toggle", "aria-expanded") != "false" {
 		t.Error("a press beside the open menu left it open")
 	}
-}
-
-// drawerAtRest waits until the drawer has slid in, so what is measured is where
-// it comes to rest rather than where it is on the way.
-func (p *page) drawerAtRest() {
-	p.t.Helper()
-
-	var done bool
-
-	p.awaitJSON(`(async () => {
-		await Promise.all(document.getAnimations()
-			.filter((animation) => animation.animationName === 'drawer-in')
-			.map((animation) => animation.finished.catch(() => {})));
-
-		return true;
-	})()`, &done)
 }

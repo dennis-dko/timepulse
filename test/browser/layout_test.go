@@ -330,6 +330,13 @@ func TestEveryControlIsBigEnoughToPressOnAPhone(t *testing.T) {
 				view, small)
 		}
 	}
+
+	// And what is behind the account's name, which opens apart from the menu.
+	p.run("open the account", p.click("#who"))
+
+	if small := p.tooSmallToPress(); len(small) > 0 {
+		t.Errorf("behind the account's name these are too small to press with a thumb: %v", small)
+	}
 }
 
 // showANotice puts a fresh notice on the screen, so that its cross is among what

@@ -12874,12 +12874,12 @@ function placeTour(node) {
  * Opens the bar's fold when the step points inside it, and puts it back when
  * the step does not.
  *
- * On a screen too narrow to hold it the bar keeps its own things behind the
- * burger: the navigation, and beside it the appearance picker, the language and
- * the way out. An element in there has no box at all, and placeTour rings a
- * box - so the step about the navigation ringed twelve pixels in the top left
- * corner of a 390px screen while the bubble beside it explained what those
- * twelve pixels were for.
+ * The bar keeps some of its own things folded away: the appearance picker, the
+ * language and the way out behind the account's name, and on a screen too
+ * narrow to hold it the navigation behind the burger. An element in there has
+ * no box at all, and placeTour rings a box - so the step about the navigation
+ * ringed twelve pixels in the top left corner of a 390px screen while the
+ * bubble beside it explained what those twelve pixels were for.
  *
  * Only when the target has no box of its own. The rest of the bar - the title,
  * the account - is on screen at every width, and unfolding the whole navigation
@@ -12903,9 +12903,7 @@ function showWhatTheStepPointsAt(node) {
 
   if (node.getBoundingClientRect().height > 0) return;
 
-  // What is behind the account's name opens from the name on a wide screen and
-  // is in the drawer on a narrow one.
-  if (window.innerWidth > 900 && $('#account')?.contains(node)) showAccountMenu(true);
+  if ($('#account')?.contains(node)) showAccountMenu(true);
   else showNavigationMenu(true);
 }
 
@@ -20269,8 +20267,7 @@ function wireNavigationMenu() {
     showNavigationMenu(!navigationMenuIsOpen());
   });
 
-  // Choosing a point is the point of opening it. The account's controls share
-  // the drawer while it is open, and using one of them leaves it open.
+  // Choosing a point is the point of opening it.
   tabs.addEventListener('click', (e) => {
     if (e.target.closest('.tab')) showNavigationMenu(false);
   });
@@ -20321,16 +20318,10 @@ function showNavigationMenu(open) {
   const toggle = $('#nav-toggle');
   if (!bar || !toggle) return;
 
-  // The appearance, the language and the way out go into the drawer under the
-  // points while it is open, and back beside the account's name when it closes,
-  // so one drawer holds everything the burger folds away. Moved only when they
-  // are not where they belong: every widening of the window closes the menu, and
-  // re-appending them there each time took them out of the document and put
-  // them back, which leaves anything holding on to them holding a removed node.
-  const controls = $('#topbar-controls');
-  const where = open && window.innerWidth <= 900 ? $('#tabs') : $('#account');
-
-  if (controls && where && controls.parentElement !== where) where.append(controls);
+  // One of the two at a time: the account's controls open under the name, over
+  // the top of the drawer, and a drawer left open beneath them is a second menu
+  // somebody has to close.
+  if (open) showAccountMenu(false);
 
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
@@ -20344,11 +20335,15 @@ function navigationMenuIsOpen() {
 /**
  * The account's name opens the appearance, the language and the way out.
  *
- * On a wide screen they stand under the name, closed by the same three things
- * that close the drawer: a press anywhere else, Escape, and leaving for a width
- * where they live in the drawer. Choosing one of them leaves them open, because
- * somebody changing the language may change the appearance next. On a narrow
- * screen they are in the drawer, so the name opens that instead.
+ * They stand under the name at every width, closed by the same things that
+ * close the drawer: a press anywhere else and Escape. Choosing one of them
+ * leaves them open, because somebody changing the language may change the
+ * appearance next.
+ *
+ * On a telephone they shared the burger's drawer, under the places to go, and
+ * the name opened that drawer too. The maintainer asked for them apart on
+ * 2026-11-30, after the drawer had cut them off: an account with ten places to
+ * go filled it, and the controls broke into a second column past its edge.
  */
 function wireAccountMenu() {
   const account = $('#account');
@@ -20357,13 +20352,6 @@ function wireAccountMenu() {
 
   who.addEventListener('click', (e) => {
     e.stopPropagation();
-
-    if (window.innerWidth <= 900) {
-      showNavigationMenu(!navigationMenuIsOpen());
-
-      return;
-    }
-
     showAccountMenu(!accountMenuIsOpen());
   });
 
@@ -20379,14 +20367,12 @@ function wireAccountMenu() {
     showAccountMenu(false);
     who.focus();
   });
-
-  window.addEventListener('resize', () => {
-    if (window.innerWidth <= 900) showAccountMenu(false);
-  });
 }
 
 /** showAccountMenu opens or closes what is behind the account's name, and says which. */
 function showAccountMenu(open) {
+  if (open) showNavigationMenu(false);
+
   $('#account')?.classList.toggle('open', open);
   $('#who')?.setAttribute('aria-expanded', String(open));
 }
