@@ -638,7 +638,7 @@ function detailDisclosure(detail) {
 function showRefusal(target, err) {
   if (!target) return;
 
-  target.replaceChildren(el('span', { text: describeRefusal(err) }));
+  target.replaceChildren(el('span', { class: 'refusal-sentence', text: describeRefusal(err) }));
 
   const detail = refusalDetail(err);
   if (detail) target.append(detailDisclosure(detail));
@@ -6127,8 +6127,8 @@ function renderPermissionLegend() {
     const detail = permissionDetail(permission);
     if (!detail || !offeredRight(permission)) continue;
 
-    // A right and its sentence as one item, which the legend's columns keep
-    // together rather than breaking a name from what it allows.
+    // A right and its sentence as one item, one cell of the legend's rows, so a
+    // name is never parted from what it allows.
     list.append(el('div', {},
       el('dt', {},
         el('span', { text: permissionTitle(permission) }),
