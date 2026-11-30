@@ -311,7 +311,7 @@ release added a check. Keep the locally installed version in step with that
 file — `golangci-lint --version` — or local runs and CI will disagree about
 clean.
 
-**Which build is this?** The footer names the version and the platform it is
-running on — `v1.2.0 (windows)`. The same version is published for four platforms
-and they do not all behave alike, so the version alone does not answer the first
-question of a support conversation.
+**Which build is this?** The footer names the version it is running —
+`v1.2.0`. It named the platform beside it until the maintainer asked on 2026-11-30
+for the footer to leave the operating system out; the branding answer of the API
+still reports it, as `os`, for a support conversation that needs it.

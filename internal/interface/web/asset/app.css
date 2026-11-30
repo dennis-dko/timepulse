@@ -2814,11 +2814,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   max-width: 900px;
   width: calc(100% - 36px);
   /* Room at both ends, so long branding text cannot run underneath the version
-     on the right or the source link on the left. The right needed widening when
-     the platform moved in beside the version - "v1.10.3 (windows)" is half again
-     as long as the version alone - and the left matches it rather than being
-     measured to the mark it holds: equal reservations are what leave the
-     branding text centred on the footer rather than on what is left of it. */
+     on the right or the source link on the left. The right was widened while the
+     platform stood beside the version - "v1.10.3 (windows)" - and kept when it
+     left, because the left matches it rather than being measured to the mark it
+     holds: equal reservations are what leave the branding text centred on the
+     footer rather than on what is left of it. */
   padding: 0 168px;
   position: relative;
 

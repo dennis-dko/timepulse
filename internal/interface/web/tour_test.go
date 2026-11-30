@@ -604,20 +604,14 @@ func TestTheRestartNoticeIsABannerAndTheControlIsACard(t *testing.T) {
 	}
 }
 
-// The footer says which platform the build is running on, beside the version.
-//
-// The same version is published for four platforms and they do not all behave
-// alike, so "v1.0" alone does not say what somebody is looking at - which is the
-// first question of a support conversation.
-func TestTheFooterNamesThePlatformBesideTheVersion(t *testing.T) {
+// The footer names the version and not the operating system beside it, as the
+// maintainer asked on 2026-11-30. The server still reports the platform in the
+// branding answer, which is part of its contract; the page does not read it.
+func TestTheFooterLeavesTheOperatingSystemOut(t *testing.T) {
 	js := asset(t, "/app.js")
 
-	if !strings.Contains(js, "branding.os") {
-		t.Error("the footer never reads the platform the server reports")
-	}
-
-	if !strings.Contains(js, "${version} (${platform})") {
-		t.Error(`the footer does not render the platform as "version (platform)"`)
+	if strings.Contains(js, "branding.os") || strings.Contains(js, "${version} (${platform})") {
+		t.Error("the footer reads the platform the server reports and shows it beside the version")
 	}
 }
 

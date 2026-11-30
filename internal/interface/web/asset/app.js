@@ -9529,14 +9529,12 @@ function drawBranding(branding) {
   // conversation, and guessing it from a container tag is not an answer.
   const versionEl = $('#footer-version');
   if (versionEl) {
-    // The platform beside the version, as "v1.0 (windows)". The same version is
-    // published for four of them and they do not all behave alike - restarting
-    // from the interface works on Linux and cannot on Windows - so the version
-    // alone does not say what somebody is looking at.
+    // The version alone. The operating system stood beside it, as "v1.0
+    // (windows)", until the maintainer asked on 2026-11-30 for the footer not to
+    // name it; the branding answer still carries it for anybody who asks.
     const version = branding.version || '';
-    const platform = branding.os || '';
 
-    versionEl.textContent = version && platform ? `${version} (${platform})` : version;
+    versionEl.textContent = version;
     versionEl.title = version
       ? t('footer.versionTitle', 'Running version of this installation')
       : '';
