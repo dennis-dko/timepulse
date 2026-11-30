@@ -1619,7 +1619,7 @@
   "wb.outcome": "Ergebnis",
   "wb.preview": "Daten prüfen",
   "wb.row": "Zeile",
-  "wb.text": "Die Exporte enthalten, was die Filter oben zeigen, alle Seiten davon. Ein Import legt Einträge an; vorhandene werden nie geändert oder ersetzt. Eine schon vorhandene Zeile wird angezeigt und nicht importiert, und eine Zeile, die eine frühere der Datei wiederholt, ist zunächst nicht angehakt.",
+  "wb.text": "Die Exporte enthalten, was die Filter oben zeigen – alle Seiten davon oder die angezeigte Seite, wie in ihrem Menü gewählt. Ein Import legt Einträge an; vorhandene werden nie geändert oder ersetzt. Eine schon vorhandene Zeile wird angezeigt und nicht importiert, und eine Zeile, die eine frühere der Datei wiederholt, ist zunächst nicht angehakt.",
   "week.addRow": "Zeile hinzufügen für",
   "week.balance": "Saldo",
   "week.booked": "Ist",
