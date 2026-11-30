@@ -114,7 +114,7 @@ func TestACalendarAddressIsShownOnceAndTakenBack(t *testing.T) {
 		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
 		p.click(`.confirm-actions button.danger`))
 
-	p.waitForText("#toast", "Address removed")
+	p.waitForText("#toast", "Calendar subscription address removed")
 	p.waitForText("#feed-state", "No address yet.")
 
 	if status, _ := read(second); status != 404 {
