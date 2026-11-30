@@ -1577,6 +1577,16 @@ tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
 
 .import-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-block: var(--button-space); }
 
+/* A file's check, over the screen: as wide as its table needs, up to what the
+   window has, and the page under it kept still while it is open. Both classes,
+   because the overlay card's own width is written later and would win. */
+.overlay-card.import-card { max-width: min(1100px, 100%); }
+.import-card h2 { font-size: 17px; margin: 0; }
+.import-card .import-file { margin: -8px 0 0; overflow-wrap: anywhere; }
+.import-card .import-legend { margin-block: 0; }
+.import-actions { flex-wrap: wrap; }
+body:has(.import-overlay:not([hidden])) { overflow: hidden; }
+
 /* An export that asks first - everything, or the page on screen: a small menu of
    glass under the button, centred on it so it reaches no further past either of
    its edges, over whatever card follows. */

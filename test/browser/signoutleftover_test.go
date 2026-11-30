@@ -63,11 +63,16 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 	p.run("press check", p.click("#wb-preview"))
 	p.waitForText("#table-workbook tbody", "A note of somebody else's")
 
+	// The check opens over the screen; closed, its verdict and the file stay behind
+	// for the sign-out to take away.
+	p.run("close the check", chromedp.KeyEvent(""))
+
 	p.run("check a file of projects", p.click(`.tab[data-view="projects"]`),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{projectsPath}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))
 	p.waitForText(card+" table.import-preview tbody", "A project of somebody else's")
+	p.run("close that check too", chromedp.KeyEvent(""))
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 

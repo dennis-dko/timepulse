@@ -53,7 +53,7 @@ func TestTheButtonsThatKeepTheirOwnSizeAreNamedAlike(t *testing.T) {
 	// And every class a button carries in the markup or the script is either one
 	// of those or one that acts.
 	acting := map[string]bool{".secondary": true, ".danger": true, ".row-apart": true, ".login-submit": true,
-		".bulk-assign": true}
+		".bulk-assign": true, ".import-close": true}
 	markup := asset(t, "/") + asset(t, "/app.js")
 
 	for _, m := range regexp.MustCompile(`(?:<button[^>]*\sclass="|el\('button', \{[^}]*class: ')([^"']+)`).

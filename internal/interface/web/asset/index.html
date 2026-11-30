@@ -928,32 +928,46 @@
           </table>
         </div>
         <p class="muted" data-i18n="wb.text">The exports hold what the filters above show, every page of it. An import creates entries; it never changes or replaces the ones that are already there. A row recorded already is shown and not imported, and a row repeating an earlier one of the file starts unticked.</p>
-        <p class="muted" id="wb-summary"></p>
-        <div class="import-legend" id="wb-legend"></div>
-        <div class="table-wrap" id="wb-preview-wrap" hidden>
-          <table id="table-workbook" class="import-preview">
-            <thead>
-              <tr>
-                <th class="pick"></th>
-                <th data-i18n="wb.row">Row</th>
-                <th data-i18n="field.date">Date</th>
-                <th data-i18n="field.user">User</th>
-                <th data-i18n="field.project">Project</th>
-                <th class="num" data-i18n="field.hours">Hours</th>
-                <th data-i18n="field.description">Description</th>
-                <th data-i18n="wb.outcome">Outcome</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+        <p class="muted import-chosen" id="wb-chosen"></p>
+        <!-- What the file would do, over the screen once its data are checked: the
+             rows with their ticks, and the import itself. Inside the card it
+             belongs to, so what the card holds stays together; see
+             openImportDialog. -->
+        <div class="overlay import-overlay" id="wb-dialog" hidden>
+          <div class="overlay-card import-card" role="dialog" aria-modal="true" aria-labelledby="wb-dialog-title">
+            <h2 id="wb-dialog-title" data-i18n="import.title">What the file would do</h2>
+            <p class="muted import-file" id="wb-dialog-file"></p>
+            <p class="muted import-summary" id="wb-summary"></p>
+            <div class="import-legend" id="wb-legend"></div>
+            <div class="table-wrap" id="wb-preview-wrap" hidden>
+              <table id="table-workbook" class="import-preview">
+                <thead>
+                  <tr>
+                    <th class="pick"></th>
+                    <th data-i18n="wb.row">Row</th>
+                    <th data-i18n="field.date">Date</th>
+                    <th data-i18n="field.user">User</th>
+                    <th data-i18n="field.project">Project</th>
+                    <th class="num" data-i18n="field.hours">Hours</th>
+                    <th data-i18n="field.description">Description</th>
+                    <th data-i18n="wb.outcome">Outcome</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="row import-actions">
+              <button type="button" id="wb-import" hidden data-i18n="wb.import">Import</button>
+              <button type="button" class="secondary import-close" data-i18n="action.cancel">Cancel</button>
+            </div>
+          </div>
         </div>
         <div class="file-actions" id="wb-actions">
           <button type="button" class="secondary" id="wb-pdf" data-i18n="action.exportPdf">Export as PDF</button>
           <button type="button" class="secondary" id="wb-export" data-i18n="wb.export">Export as .xlsx</button>
           <button type="button" class="secondary" id="wb-pick" data-file="wb-file" data-perm="timesheets:write:own" data-own-only data-i18n="wb.importFrom">Import from .xlsx…</button>
           <input type="file" id="wb-file" class="file-input" tabindex="-1" aria-hidden="true" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-          <button type="button" class="secondary" id="wb-preview" hidden data-i18n="wb.preview">Check the file</button>
-          <button type="button" id="wb-import" hidden data-i18n="wb.import">Import</button>
+          <button type="button" class="secondary" id="wb-preview" hidden data-i18n="wb.preview">Check the data</button>
           <button type="button" class="link" id="wb-clear" hidden data-i18n="wb.clear">cancel</button>
         </div>
       </div>

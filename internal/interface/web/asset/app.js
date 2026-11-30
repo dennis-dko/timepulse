@@ -16955,6 +16955,57 @@ function recheckWorkbook(check) {
   }, WORKBOOK_RECHECK_MS);
 }
 
+/**
+ * Opens the check of a file over the screen: what the file would do, the rows to
+ * tick, and the import itself.
+ *
+ * Asked for by the maintainer on 2026-11-30: the check stood under the card's
+ * buttons, as long as the file was, on a card that already holds the list the
+ * file is going into. An overlay like every question this application asks, in
+ * the card it belongs to - a card is no frame for anything fixed, because its
+ * glass is drawn on a layer of its own - and under the notices, so a refusal is
+ * read where it happens. The way back takes the focus, not the import: a stray
+ * Enter should not write a file.
+ */
+function openImportDialog(dialog, fileName) {
+  if (!dialog) return;
+
+  const name = dialog.querySelector('.import-file');
+  if (name) name.textContent = fileName ?? '';
+
+  if (dialog.hidden) importDialogOpeners.set(dialog, document.activeElement);
+
+  dialog.hidden = false;
+  dialog.querySelector('.import-close')?.focus();
+}
+
+/** closeImportDialog puts the check away and gives the focus back to what opened it. */
+function closeImportDialog(dialog) {
+  if (!dialog || dialog.hidden) return;
+
+  dialog.hidden = true;
+
+  const opener = importDialogOpeners.get(dialog);
+  if (opener instanceof HTMLElement && opener.isConnected && opener.offsetParent !== null) opener.focus();
+}
+
+/** What had the focus when each check was opened, to be given it back. */
+const importDialogOpeners = new WeakMap();
+
+/**
+ * wireImportDialog closes a check by its own way back and by Escape. The file
+ * stays chosen, so pressing the check again opens it again.
+ */
+function wireImportDialog(dialog) {
+  if (!dialog) return;
+
+  dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
+  });
+}
+
 /** Says what is chosen in the time entries' file, and offers the import while anything is. */
 function showWorkbookChoice(check) {
   $('#wb-summary').textContent = check.choice.summary();
@@ -17011,8 +17062,10 @@ function resetWorkbookCard() {
   $('#wb-clear').hidden = true;
   $('#wb-preview-wrap').hidden = true;
   $('#wb-summary').textContent = '';
+  $('#wb-chosen').textContent = '';
   $('#wb-legend').replaceChildren();
   $('#table-workbook tbody').replaceChildren();
+  closeImportDialog($('#wb-dialog'));
 }
 
 /**
@@ -17051,10 +17104,14 @@ function wireWorkbook() {
     $('#wb-import').hidden = true;
     $('#wb-preview-wrap').hidden = true;
     $('#wb-legend').replaceChildren();
-    $('#wb-summary').textContent = chosen
-      ? t('wb.chosen', 'Check the file to see what it would do.')
+    $('#wb-summary').textContent = '';
+    $('#wb-chosen').textContent = chosen
+      ? t('wb.chosen', 'Check the data to see what the file would do.')
       : '';
+    closeImportDialog($('#wb-dialog'));
   });
+
+  wireImportDialog($('#wb-dialog'));
 
   // Through redrawable, because the preview's columns and its refusals are
   // translated and the file it describes is not going to be sent again on a
@@ -17071,6 +17128,7 @@ function wireWorkbook() {
 
       workbookCheck = check;
       redrawable('workbookPreview', () => renderWorkbookPreview(check));
+      openImportDialog($('#wb-dialog'), $('#wb-file').files?.[0]?.name);
 
       // This check counted every row against its day, as an import that chooses
       // nothing would. The rows that start unticked take no room, so the days are
@@ -17863,7 +17921,8 @@ function addExportsAndImport(spec) {
   const card = $(spec.table)?.closest('.card');
   if (!card) return;
 
-  const summary = el('p', { class: 'muted' });
+  const summary = el('p', { class: 'muted import-summary' });
+  const chosenLine = el('p', { class: 'muted import-chosen' });
   const legend = el('div', { class: 'import-legend' });
   const headRow = el('tr');
   const body = el('tbody');
@@ -17879,10 +17938,29 @@ function addExportsAndImport(spec) {
 
   const check = el('button', {
     type: 'button', class: 'secondary',
-    'data-i18n': 'wb.preview', text: 'Check the file',
+    'data-i18n': 'wb.preview', text: 'Check the data',
   });
 
   const write = el('button', { type: 'button', 'data-i18n': 'wb.import', text: 'Import' });
+
+  // The check, over the screen; see openImportDialog.
+  const dialog = el('div', { class: 'overlay import-overlay' },
+    el('div', {
+      class: 'overlay-card import-card', role: 'dialog', 'aria-modal': 'true',
+      'aria-label': t('import.title', 'What the file would do'),
+    },
+    el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
+    el('p', { class: 'muted import-file' }),
+    summary,
+    legend,
+    wrap,
+    el('div', { class: 'row import-actions' }, write, el('button', {
+      type: 'button', class: 'secondary import-close',
+      'data-i18n': 'action.cancel', text: t('action.cancel', 'Cancel'),
+    }))));
+
+  dialog.hidden = true;
+  wireImportDialog(dialog);
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',
@@ -17899,9 +17977,11 @@ function addExportsAndImport(spec) {
 
     wrap.hidden = true;
     summary.textContent = '';
+    chosenLine.textContent = '';
     legend.replaceChildren();
     headRow.replaceChildren();
     body.replaceChildren();
+    closeImportDialog(dialog);
   };
 
   // What is ticked in the file last checked; see importChoice.
@@ -18003,7 +18083,9 @@ function addExportsAndImport(spec) {
     cancel.hidden = !chosen;
     write.hidden = true;
     wrap.hidden = true;
-    summary.textContent = chosen ? t('wb.chosen', 'Check the file to see what it would do.') : '';
+    summary.textContent = '';
+    chosenLine.textContent = chosen ? t('wb.chosen', 'Check the data to see what the file would do.') : '';
+    closeImportDialog(dialog);
   });
 
   // Keyed per card, so the three cards this builds keep three previews rather
@@ -18013,6 +18095,7 @@ function addExportsAndImport(spec) {
     (result) => {
       choice = importChoice(result, () => showChoice());
       redrawable(`sheetPreview:${spec.key}`, () => preview(result));
+      openImportDialog(dialog, file.files?.[0]?.name);
     }));
 
   write.addEventListener('click', () => mutate(() => send(false, choice?.leftOut()),
@@ -18033,10 +18116,9 @@ function addExportsAndImport(spec) {
       'data-i18n': `sheet.${spec.key}.text`,
       text: SHEET_TEXTS[spec.key],
     }),
-    summary,
-    legend,
-    wrap,
-    el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, write, cancel));
+    chosenLine,
+    dialog,
+    el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, cancel));
 
   wireExportScope(pdfButton, (scope) => exportEvaluation(
     pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec, scope)));

@@ -249,7 +249,7 @@ func TestAProjectRowThatChangesNothingCannotBeTicked(t *testing.T) {
 	// Every row that can be, from the heading: not the one that changes nothing.
 	p.run("tick every row", chromedp.Click(card+` thead .import-pick-all`, chromedp.ByQuery))
 
-	if said := p.text(card + " p.muted:not([data-i18n])"); said != "Chosen to import: 1 of 2" {
+	if said := p.text(card + " .import-summary"); said != "Chosen to import: 1 of 2" {
 		t.Errorf("the card says %q with every row ticked", said)
 	}
 }
