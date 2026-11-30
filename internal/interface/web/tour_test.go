@@ -605,8 +605,8 @@ func TestTheRestartNoticeIsABannerAndTheControlIsACard(t *testing.T) {
 }
 
 // The footer names the version and not the operating system beside it, as the
-// maintainer asked on 2026-11-30. The server still reports the platform in the
-// branding answer, which is part of its contract; the page does not read it.
+// maintainer asked on 2026-11-30. The branding answer no longer carries the
+// platform either; this holds the page to not looking for it.
 func TestTheFooterLeavesTheOperatingSystemOut(t *testing.T) {
 	js := asset(t, "/app.js")
 

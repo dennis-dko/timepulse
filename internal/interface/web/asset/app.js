@@ -9530,8 +9530,8 @@ function drawBranding(branding) {
   const versionEl = $('#footer-version');
   if (versionEl) {
     // The version alone. The operating system stood beside it, as "v1.0
-    // (windows)", until the maintainer asked on 2026-11-30 for the footer not to
-    // name it; the branding answer still carries it for anybody who asks.
+    // (windows)", until the maintainer asked on 2026-11-30 for it to go - from
+    // the footer and from the branding answer it was read from.
     const version = branding.version || '';
 
     versionEl.textContent = version;

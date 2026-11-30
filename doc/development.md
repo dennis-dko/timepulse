@@ -313,5 +313,6 @@ clean.
 
 **Which build is this?** The footer names the version it is running —
 `v1.2.0`. It named the platform beside it until the maintainer asked on 2026-11-30
-for the footer to leave the operating system out; the branding answer of the API
-still reports it, as `os`, for a support conversation that needs it.
+for the operating system to go, from the footer and from the API's branding
+answer, which anybody can ask for without signing in; a support conversation that
+needs the platform asks whoever runs the installation.
