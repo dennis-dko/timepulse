@@ -538,8 +538,23 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
 }
 
 /* Takes the room left over, which is what pushes the footer down on a screen
-   with little on it and leaves it after the content on a long one. */
-main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 100%; }
+   with little on it and leaves it after the content on a long one.
+
+   As wide as a laptop's window allows up to 1,080 pixels, and on a wider screen
+   56 per cent of it, up to 1,440. It was 1,080 at every width, which on the
+   maintainer's screen - 2,576 pixels across - left the cards in a strip down
+   the middle, and he asked on 2026-11-30 for them to be larger there. No
+   wider than that, because the backdrop's pulse and clock stand beside the
+   cards: on his screen 1,426 pixels lie between them, and a column of 1,680
+   covered both. Below 1,929 pixels 56 per cent is less than 1,080, so every
+   screen laid out at a laptop's or a desktop's width stays as it was. */
+main {
+  flex: 1 0 auto;
+  margin: 0 auto;
+  max-width: clamp(1080px, 56vw, 1440px);
+  padding: 20px;
+  width: 100%;
+}
 
 /* Lifted off the backdrop a little, as the design has them, so a card reads as
    standing over it rather than cut out of it. */
