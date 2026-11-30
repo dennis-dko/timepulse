@@ -2502,6 +2502,17 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   object-fit: contain;
 }
 
+/* On the bar's own line the bound is a length rather than a share of the
+   column. A share counts for nothing when an automatic column works out how
+   wide it is, so the column took the picture's own width - 480 pixels for a
+   wordmark of 600 by 120 at the 96 pixels of height it is allowed - while the
+   picture was drawn 328 wide inside it, and the title stood 168 pixels away
+   from it. On two lines the share stays, because it is what lets the column
+   give way there; below the breakpoint the bar is not a grid at all. */
+@media (min-width: 901px) {
+  .topbar-row:not(.stacked) .brand-logo { max-width: 328px; }
+}
+
 /* In the room the bar gives a logo - .brand-logo's bound of 328x96 - so what is
    on screen here is what will be on screen there. */
 .logo-preview {
