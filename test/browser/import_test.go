@@ -19,8 +19,10 @@ import (
 //
 // The preview is the part worth driving in a browser. A file assembled by hand is
 // wrong more often than it is right, and the whole point is that somebody sees
-// which rows are refused and why, on screen, with the import button withheld until
-// the file is clean.
+// which rows are refused and why, on screen. A refused row cannot be ticked, and
+// the import writes the rows that are: since 2026-11-27 it is offered for the
+// rest of the file rather than withheld until the whole file is clean, because
+// what it will write is on screen and leaves nothing to guess.
 func TestTheImportShowsWhatAFileWouldDoBeforeDoingIt(t *testing.T) {
 	t.Parallel()
 
@@ -88,15 +90,42 @@ func TestTheImportShowsWhatAFileWouldDoBeforeDoingIt(t *testing.T) {
 		t.Errorf("the summary does not say how many rows are usable: %q", summary)
 	}
 
-	// And the import is withheld: offering it for a file that would be refused is
-	// offering a failure.
-	if p.visible("#wb-import") {
-		t.Error("the import was offered for a file with a refused row in it")
+	// The refused row cannot be ticked, and the import is offered for the row that
+	// can be written.
+	var refused struct {
+		Ticked   bool `json:"ticked"`
+		Disabled bool `json:"disabled"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const box = document.querySelector('#table-workbook tbody tr.rejected .import-pick');
+		return { ticked: Boolean(box?.checked), disabled: Boolean(box?.disabled) };
+	})())`, &refused)
+
+	if refused.Ticked || !refused.Disabled {
+		t.Errorf("the refused row is ticked %v and can be ticked %v, want neither", refused.Ticked, !refused.Disabled)
+	}
+
+	if !p.visible("#wb-import") {
+		t.Error("the import is not offered for the row of the file that can be written")
 	}
 
 	// Nothing was written by looking.
 	if entries := p.text("#table-timesheets tbody"); strings.Contains(entries, "This one is fine") {
 		t.Error("the preview created entries")
+	}
+
+	// And importing writes the row that is ticked, and not the refused one.
+	p.run("import the file", p.click("#wb-import"))
+
+	deadline = time.Now().Add(waitPatience)
+	for time.Now().Before(deadline) && !strings.Contains(p.text("#table-timesheets tbody"), "This one is fine") {
+		time.Sleep(300 * time.Millisecond)
+	}
+
+	if entries := p.text("#table-timesheets tbody"); !strings.Contains(entries, "This one is fine") ||
+		strings.Contains(entries, "This one is not") {
+		t.Errorf("after importing the file the entries read %q, want the ticked row and not the refused one", entries)
 	}
 
 	// A clean file is offered, and goes through.

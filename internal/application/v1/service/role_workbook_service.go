@@ -131,12 +131,21 @@ func (s *RoleWorkbookService) PlanRoles(
 		}
 
 		planned := plannedRole{row: row}
+		state := RowNew
+
 		if found != nil {
 			planned.id = found.ID
+
+			// What the write sets: the description and the rights. The name is
+			// what the row was matched on, and the write leaves it as it is.
+			state = RowChanges
+			if row.Description == found.Description && sameRights(row.Granted, found.Permissions) {
+				state = RowUnchanged
+			}
 		}
 
 		plan.writable = append(plan.writable, planned)
-		plan.add(SheetRow{Number: row.Number, Cells: cells})
+		plan.add(SheetRow{Number: row.Number, Cells: cells, State: state})
 	}
 
 	plan.sorted()
@@ -190,6 +199,10 @@ func (s *RoleWorkbookService) ApplyRoles(ctx context.Context, plan *RolePlan) (i
 	written := 0
 
 	for _, planned := range plan.writable {
+		if !plan.keeps(planned.row.Number) {
+			continue
+		}
+
 		var err error
 
 		if planned.id == 0 {

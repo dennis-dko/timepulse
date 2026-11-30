@@ -513,6 +513,7 @@ const FIELD_NAMES = {
   rateLimitWindowSeconds: 'Rate limit window (seconds)',
   role: 'Role',
   schedule: 'Schedule',
+  skip: 'Rows left out',
   sort: 'Sorted by',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
@@ -3097,8 +3098,12 @@ function prepareBulkDelete(tbody, rows) {
     }
   }
 
+  // This selection's column is the one holding its select-all box. An import's
+  // preview ticks its rows too, for what to write rather than what to delete,
+  // and took its heading for this column's: it was removed, and the headings
+  // stood one column to the left of their cells.
   const head = table.tHead && table.tHead.rows[0];
-  const column = head && head.querySelector('th.pick');
+  const column = head?.querySelector('.pick-all')?.closest('th') ?? null;
 
   if (deletions.size === 0) {
     // Nothing deletable this time round - a filter that matched only other
@@ -16607,8 +16612,8 @@ async function downloadWorkbook(doc, name) {
   });
 }
 
-/** Sends the chosen file, either to look or to write. */
-async function sendWorkbook(dryRun) {
+/** Sends the chosen file, either to look or to write, leaving out the rows skip names. */
+async function sendWorkbook(dryRun, skip) {
   const input = $('#wb-file');
   const file = input?.files?.[0];
 
@@ -16619,6 +16624,7 @@ async function sendWorkbook(dryRun) {
   const body = new FormData();
   body.append('file', file);
   body.append('dryRun', dryRun ? 'true' : 'false');
+  if (skip) body.append('skip', skip);
 
   // No Content-Type of our own: the browser has to set it, because only it knows
   // the multipart boundary it generated.
@@ -16677,32 +16683,218 @@ function rowProblem(row) {
   return fillIn(sentence, refusalValues(row.problemCode, row.problemValues));
 }
 
-/** Shows what the file would do, row by row. */
-function renderWorkbookPreview(result) {
-  const rows = (result?.rows ?? []).map((row) => el('tr', { class: row.problem ? 'rejected' : '' },
+/**
+ * What writing a row of an import would do, in the reader's words.
+ *
+ * The server says it of every row it could write: that it would create
+ * something, change something or change nothing - and of a time entry, which
+ * has no name to be matched by, that it is recorded already.
+ */
+const IMPORT_STATES = {
+  new: () => t('import.state.new', 'new'),
+  changes: () => t('import.state.changes', 'changes'),
+  unchanged: () => t('import.state.unchanged', 'unchanged'),
+  exists: () => t('import.state.exists', 'already recorded'),
+};
+
+/** What a row's last cell says: why it is refused, or what writing it would do. */
+function importRowSays(row) {
+  return rowProblem(row) || IMPORT_STATES[row.state]?.() || '✓';
+}
+
+/**
+ * Which rows of a checked file are to be written, and the tick boxes saying so.
+ *
+ * A row starts ticked if writing it would do something. One that would change
+ * nothing, or record an entry a second time, starts unticked, so that importing
+ * a file again writes nothing twice. A refused row cannot be ticked, but keeps
+ * the tick it was given: a time entry refused because a day is full comes back
+ * ticked once unticking another row has made room. The import is sent the other
+ * side - the rows left out - and the old rule, one refused row refusing the
+ * whole file, is what a client that sends none still gets.
+ *
+ * changed is called whenever a tick changes.
+ */
+function importChoice(result, changed) {
+  const chosen = new Set((result?.rows ?? [])
+    .filter((row) => row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem))
+    .map((row) => row.row));
+  const drawn = new Map();
+  let all = null;
+
+  const settle = () => {
+    for (const [number, { box }] of drawn) box.checked = !box.disabled && chosen.has(number);
+
+    if (all) {
+      const open = [...drawn.values()].filter(({ box }) => !box.disabled);
+
+      all.checked = open.length > 0 && open.every(({ box }) => box.checked);
+      all.disabled = open.length === 0;
+    }
+  };
+
+  const picked = () => [...drawn].filter(([number, { box }]) => !box.disabled && chosen.has(number)).length;
+
+  const numbers = (left) => [...drawn].filter(left).map(([number]) => number).join(',');
+
+  return {
+    has: (number) => chosen.has(number),
+    settle,
+    picked,
+
+    /** Draws a row of the preview: its tick box, its cells, and what it says. */
+    row(row, cells) {
+      const box = el('input', {
+        type: 'checkbox',
+        class: 'import-pick',
+        'aria-label': fillIn(t('import.pick', 'Import row {0}'), [row.row]),
+      });
+
+      box.disabled = Boolean(row.problem);
+
+      box.addEventListener('change', () => {
+        if (box.checked) chosen.add(row.row);
+        else chosen.delete(row.row);
+
+        settle();
+        changed();
+      });
+
+      const said = el('td', { class: row.problem ? 'minus' : 'muted', text: importRowSays(row) });
+
+      // In a label, as a table's selection is: the room around the box is what
+      // a finger hits.
+      const line = el('tr', { class: row.problem ? 'rejected' : '' },
+        el('td', { class: 'pick' }, el('label', { class: 'pick-hit' }, box)), ...cells, said);
+
+      drawn.set(row.row, { line, box, said });
+
+      return line;
+    },
+
+    /** The heading over the tick boxes, which ticks or unticks every row that can be. */
+    head() {
+      all = el('input', {
+        type: 'checkbox',
+        class: 'import-pick-all',
+        'aria-label': t('import.pickAll', 'Import every row'),
+      });
+
+      all.addEventListener('change', () => {
+        for (const [number, { box }] of drawn) {
+          if (box.disabled) continue;
+
+          if (all.checked) chosen.add(number);
+          else chosen.delete(number);
+        }
+
+        settle();
+        changed();
+      });
+
+      return el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, all));
+    },
+
+    /** Takes a later check of the same file: what each row says, and whether it can be ticked. */
+    update(later) {
+      for (const row of later?.rows ?? []) {
+        const shown = drawn.get(row.row);
+        if (!shown) continue;
+
+        shown.line.className = row.problem ? 'rejected' : '';
+        shown.said.className = row.problem ? 'minus' : 'muted';
+        shown.said.textContent = importRowSays(row);
+        shown.box.disabled = Boolean(row.problem);
+      }
+
+      settle();
+    },
+
+    /** The rows a check is asked about leaving out: the ones nobody ticked. */
+    unticked: () => numbers(([number]) => !chosen.has(number)),
+
+    /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
+    leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
+
+    /** What is chosen, and how many rows cannot be imported, for the line over the table. */
+    summary() {
+      if (drawn.size === 0) return '';
+
+      const refused = [...drawn.values()].filter(({ box }) => box.disabled).length;
+      const said = [fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size])];
+
+      if (refused > 0) said.push(fillIn(t('import.refused', 'Cannot be imported: {0}'), [refused]));
+
+      return said.join(' · ');
+    },
+  };
+}
+
+/** The time entries' file on the card once it has been checked, with what is ticked in it. */
+let workbookCheck = null;
+
+/** How long the time entries' card waits for further ticks before asking again. */
+const WORKBOOK_RECHECK_MS = 300;
+
+let workbookRecheck = null;
+let workbookChecks = 0;
+
+/**
+ * Asks the server again about the time entries' file, for the rows now ticked.
+ *
+ * Only this import needs it. A day's ceiling counts the rows to be written, so
+ * ticking one can leave no room for another further down the same day, and
+ * what each row says has to come from a check rather than from the page. Waits
+ * a moment for further ticks, and keeps only the answer to the newest question.
+ */
+function recheckWorkbook(check) {
+  clearTimeout(workbookRecheck);
+
+  workbookRecheck = setTimeout(async () => {
+    workbookChecks += 1;
+    const asked = workbookChecks;
+
+    try {
+      const later = await sendWorkbook(true, check.choice.unticked());
+
+      if (asked !== workbookChecks || check !== workbookCheck) return;
+
+      check.result = later;
+      check.choice.update(later);
+      showWorkbookChoice(check);
+    } catch (err) {
+      toastFailure(err);
+    }
+  }, WORKBOOK_RECHECK_MS);
+}
+
+/** Says what is chosen in the time entries' file, and offers the import while anything is. */
+function showWorkbookChoice(check) {
+  $('#wb-summary').textContent = check.choice.summary();
+  $('#wb-import').hidden = check.choice.picked() === 0;
+}
+
+/** Shows what the file would do, row by row, with a tick for every row to be written. */
+function renderWorkbookPreview(check) {
+  const { result, choice } = check;
+  const head = $('#table-workbook thead tr');
+
+  head.querySelector('th.pick')?.remove();
+  head.prepend(choice.head());
+
+  const rows = (result?.rows ?? []).map((row) => choice.row(row, [
     el('td', { class: 'num', text: String(row.row) }),
     el('td', { text: row.date ? fmtDate(row.date) : '–' }),
     el('td', { class: 'text', text: row.user || '–' }),
     el('td', { class: 'text', text: row.project || t('ts.noProject', 'No project') }),
     el('td', { class: 'num', text: row.hours ? fmtNumber(row.hours) : '–' }),
     el('td', { class: 'text', text: row.description || '–' }),
-    el('td', { class: row.problem ? 'minus' : 'muted', text: rowProblem(row) || '✓' }),
-  ));
+  ]));
 
-  fillTable($('#table-workbook tbody'), rows, 7, t('wb.empty', 'The file has no entries in it.'));
+  fillTable($('#table-workbook tbody'), rows, 8, t('wb.empty', 'The file has no entries in it.'));
+  choice.settle();
   $('#wb-preview-wrap').hidden = false;
-
-  const writable = result?.writable ?? 0;
-  const rejected = result?.rejected ?? 0;
-
-  $('#wb-summary').textContent = rejected > 0
-    ? t('wb.someRejected', '{0} of {1} rows can be imported. Nothing is written while any row is refused.')
-      .replace('{0}', String(writable)).replace('{1}', String(writable + rejected))
-    : t('wb.allReady', 'All {0} rows can be imported.').replace('{0}', String(writable));
-
-  // The import button only where it would do something: offering it for a file
-  // that would be refused is offering a failure.
-  $('#wb-import').hidden = rejected > 0 || writable === 0;
+  showWorkbookChoice(check);
 }
 
 /** The resets of the tables' imports, which addExportsAndImport adds to their cards. */
@@ -16719,6 +16911,9 @@ function forgetEveryImport() {
 function resetWorkbookCard() {
   const input = $('#wb-file');
   if (input) input.value = '';
+
+  workbookCheck = null;
+  clearTimeout(workbookRecheck);
 
   // The preview it described is gone, so there is nothing to draw again.
   stopRedrawing('workbookPreview');
@@ -16759,6 +16954,8 @@ function wireWorkbook() {
     // so there is nothing to draw again. Choosing a different file makes that
     // just as true as clearing the card does.
     stopRedrawing('workbookPreview');
+    workbookCheck = null;
+    clearTimeout(workbookRecheck);
 
     $('#wb-preview').hidden = !chosen;
     $('#wb-clear').hidden = !chosen;
@@ -16774,13 +16971,30 @@ function wireWorkbook() {
   // language change.
   $('#wb-preview').addEventListener('click', () => mutate(
     () => sendWorkbook(true), null,
-    (result) => redrawable('workbookPreview', () => renderWorkbookPreview(result))));
+    (result) => {
+      const check = { result, choice: null };
+
+      check.choice = importChoice(result, () => {
+        showWorkbookChoice(check);
+        recheckWorkbook(check);
+      });
+
+      workbookCheck = check;
+      redrawable('workbookPreview', () => renderWorkbookPreview(check));
+
+      // This check counted every row against its day, as an import that chooses
+      // nothing would. The rows that start unticked take no room, so the days are
+      // asked again for what is ticked.
+      if ((result?.rows ?? []).some((row) => !row.problem && !check.choice.has(row.row))) {
+        recheckWorkbook(check);
+      }
+    }));
 
   // One notice, saying what was imported and said before the reload, so a slow
   // one does not hold it back. There were two, a generic one and then "1
   // entries created".
   $('#wb-import').addEventListener('click', () => mutate(
-    () => sendWorkbook(false),
+    () => sendWorkbook(false, workbookCheck?.choice.leftOut()),
     null,
     async (result) => {
       if (result?.imported) toast(fillIn(t('wb.importedCount', 'Entries imported: {0}'), [result.imported]), 'ok');
@@ -17579,13 +17793,17 @@ function addExportsAndImport(spec) {
     body.replaceChildren();
   };
 
-  const send = async (dryRun) => {
+  // What is ticked in the file last checked; see importChoice.
+  let choice = null;
+
+  const send = async (dryRun, skip) => {
     const chosen = file.files?.[0];
     if (!chosen) throw new Error(t('wb.noFile', 'Choose a file first.'));
 
     const form = new FormData();
     form.append('file', chosen);
     form.append('dryRun', dryRun ? 'true' : 'false');
+    if (skip) form.append('skip', skip);
 
     // No Content-Type of our own: only the browser knows the multipart boundary
     // it generated.
@@ -17617,35 +17835,30 @@ function addExportsAndImport(spec) {
     const columns = result?.columns ?? [];
 
     headRow.replaceChildren(
+      choice.head(),
       el('th', { text: t('wb.row', 'Row') }),
       ...columns.map((column) => el('th', { text: column })),
-      el('th', { text: t('wb.problem', 'Problem') }),
+      el('th', { text: t('wb.outcome', 'Outcome') }),
     );
 
-    const rows = (result?.rows ?? []).map((row) => el('tr',
-      { class: row.problem ? 'rejected' : '' },
+    const rows = (result?.rows ?? []).map((row) => choice.row(row, [
       el('td', { class: 'num', text: String(row.row) }),
       // Padded to the column count, because a row the file could not be read at
       // all has no cells and would otherwise leave the table ragged.
       ...columns.map((_, i) => el('td', { text: (row.cells ?? [])[i] || '–' })),
-      el('td', { class: row.problem ? 'minus' : 'muted', text: rowProblem(row) || '✓' }),
-    ));
+    ]));
 
-    fillTable(body, rows, columns.length + 2, t('wb.empty', 'The file has no entries in it.'));
+    fillTable(body, rows, columns.length + 3, t('wb.empty', 'The file has no entries in it.'));
+    choice.settle();
     wrap.hidden = false;
+    showChoice();
+  };
 
-    const writable = result?.writable ?? 0;
-    const rejected = result?.rejected ?? 0;
-
-    summary.textContent = rejected > 0
-      ? t('wb.someRejected',
-        '{0} of {1} rows can be imported. Nothing is written while any row is refused.')
-        .replace('{0}', String(writable)).replace('{1}', String(writable + rejected))
-      : t('wb.allReady', 'All {0} rows can be imported.').replace('{0}', String(writable));
-
-    // The import button only where it would do something: offering it for a file
-    // that would be refused is offering a failure.
-    write.hidden = rejected > 0 || writable === 0;
+  // What is ticked, and the import only while something is: offering it for a
+  // file with nothing ticked is offering a refusal.
+  const showChoice = () => {
+    summary.textContent = choice.summary();
+    write.hidden = choice.picked() === 0;
   };
 
   const pdfButton = el('button', {
@@ -17691,9 +17904,12 @@ function addExportsAndImport(spec) {
   // than overwriting each other's. The timesheet card in the markup was never
   // part of that: it has a key of its own.
   check.addEventListener('click', () => mutate(() => send(true), null,
-    (result) => redrawable(`sheetPreview:${spec.key}`, () => preview(result))));
+    (result) => {
+      choice = importChoice(result, () => showChoice());
+      redrawable(`sheetPreview:${spec.key}`, () => preview(result));
+    }));
 
-  write.addEventListener('click', () => mutate(() => send(false),
+  write.addEventListener('click', () => mutate(() => send(false, choice?.leftOut()),
     null,
     async (result) => {
       if (result?.imported) toast(spec.done(result.imported), 'ok');

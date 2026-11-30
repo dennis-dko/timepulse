@@ -89,9 +89,14 @@ func (h *WorkbookHandler) timesheetFilter(
 // to do - rather than the server keeping a half-finished import between requests.
 // A plan held server-side would need an owner, a lifetime and a way to expire, and
 // re-reading a spreadsheet costs almost nothing.
+//
+// skip is the rows to leave out, by their line in the file - "3,7,12" - which is
+// how the preview's ticks travel; see service.RowChoice for what sending it
+// changes and what leaving it out keeps.
 type ImportRequest struct {
 	File   multipart.FileHeader `file:"file"`
 	DryRun bool                 `form:"dryRun"`
+	Skip   string               `form:"skip"`
 }
 
 // ImportRowResponse is one row of the file, as it would be written or the reason it
@@ -115,6 +120,10 @@ type ImportRowResponse struct {
 	// language. Omitted for a row with nothing wrong with it.
 	ProblemCode   string `json:"problemCode,omitempty"`
 	ProblemValues []any  `json:"problemValues,omitempty"`
+
+	// State is what writing the row would do: "new", or "exists" for an entry
+	// recorded already exactly as the row describes it.
+	State string `json:"state,omitempty"`
 }
 
 // ImportResponse is the whole file, understood.
@@ -161,7 +170,7 @@ func (h *WorkbookHandler) Import(c *gofr.Context) (any, error) {
 	// booking time in another person's name was the last thing the manager could do.
 	mayWriteAll := !h.authz.Enabled()
 
-	plan, err := h.workbook.Plan(c, rows, problems, principal.User, mayWriteAll)
+	plan, err := h.workbook.Plan(c, rows, problems, principal.User, mayWriteAll, sent.choice)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -177,7 +186,7 @@ func (h *WorkbookHandler) Import(c *gofr.Context) (any, error) {
 		item := ImportRowResponse{
 			Row: row.Number, User: row.UserName, Project: row.ProjectName,
 			Hours: row.Hours, Description: row.Description, Problem: row.Problem,
-			ProblemCode: row.Code, ProblemValues: row.Values,
+			ProblemCode: row.Code, ProblemValues: row.Values, State: row.State,
 		}
 
 		// Null rather than the zero date for a row whose date could not be read,
