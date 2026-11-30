@@ -12271,9 +12271,10 @@ const TOUR_STEPS = [
     permission: 'timesheets:read:own',
     title: () => t('tour.sheet.title', 'In and out'),
     text: () => t('tour.sheet.text',
-      'What the filters show leaves as a PDF or a spreadsheet, every page of it. An import '
-      + 'shows what it would change before it changes anything. Every card keeps its exports '
-      + 'and imports in its last row.'),
+      'What the filters show leaves as a PDF or a spreadsheet - every page of it, or the page '
+      + 'on screen, chosen from the export\'s menu. Checking an import\'s data opens a window that '
+      + 'shows what each row would do, in colour, before anything changes. Every card keeps its '
+      + 'exports and imports in its last row.'),
   },
   {
     target: '#templates-card',
@@ -12757,8 +12758,9 @@ const TOUR_STEPS = [
     view: null,
     title: () => t('tour.theme.title', 'Appearance and language'),
     text: () => t('tour.theme.text',
-      'Light or dark - automatic follows the time of day. The language follows your browser '
-      + 'until you choose one. That is everything; enjoy.'),
+      'Behind your name, at every width: light or dark - automatic follows the time of day -, '
+      + 'the language, which follows your browser until you choose one, and signing out. That is '
+      + 'everything; enjoy.'),
   },
 ];
 
