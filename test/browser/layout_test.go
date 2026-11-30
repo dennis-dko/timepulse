@@ -369,13 +369,20 @@ func (p *page) tooSmallToPress() []string {
 			.map((el) => (['checkbox', 'radio', 'file'].includes(el.type)
 				? (el.closest('label, td, th') ?? el)
 				: el))
-			.filter((el) => {
+			.map((el) => {
+				// What a finger can reach: the box, or the room drawn round it by
+				// nothing - a fold's line gets its 44 pixels that way, so they take
+				// no space from what stands around it.
 				const box = el.getBoundingClientRect();
+				const drawn = getComputedStyle(el, '::after');
+				const reach = drawn.content !== 'none' && drawn.position === 'absolute'
+					? Math.max(box.height, parseFloat(drawn.height) || 0)
+					: box.height;
 
-				return box.height > 0 && box.height < 44;
+				return { el, height: box.height, reach };
 			})
-			.map((el) => (el.id || el.className || el.tagName) + ':' +
-				Math.round(el.getBoundingClientRect().height))
+			.filter(({ height, reach }) => height > 0 && reach < 44)
+			.map(({ el, reach }) => (el.id || el.className || el.tagName) + ':' + Math.round(reach))
 			.filter((v, i, a) => a.indexOf(v) === i)
 			.slice(0, 8);
 	})()`, &small)
