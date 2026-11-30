@@ -1498,8 +1498,12 @@ tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
   white-space: nowrap;
 }
 
-.import-legend { display: flex; flex-wrap: wrap; gap: 6px; }
-.import-legend:not(:empty) { margin-block: var(--button-space); }
+.import-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-block: var(--button-space); }
+
+/* No box at all while there is nothing to count. An empty flex box is still a
+   box the margins round it cannot collapse through, and it stood every card's
+   buttons 24 pixels under the card's text instead of 12. */
+.import-legend:empty { display: none; }
 
 .empty { color: var(--muted); font-style: italic; }
 
