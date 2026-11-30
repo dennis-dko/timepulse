@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,9 +19,11 @@ import (
 // ones are written.
 //
 // Asked for by the maintainer on 2026-11-27, after asking what happens when the
-// same file is imported a second time. A row that would change nothing, or record
-// a time entry that is recorded already, starts unticked, so importing a file
-// again writes nothing twice; a refused row cannot be ticked.
+// same file is imported a second time, and taken further on 2026-11-30: a row
+// that would change nothing, or record a time entry that is recorded already,
+// is shown and cannot be ticked, so importing a file again writes nothing
+// twice; a refused row cannot be ticked; a row repeating an earlier one of the
+// file starts unticked; and every row is marked in the colour of what it is.
 
 // previewRow is a row of an import's preview as somebody sees it.
 type previewRow struct {
@@ -130,7 +133,7 @@ func expectRow(t *testing.T, rows map[string]previewRow, line string, ticked, di
 	}
 }
 
-func TestAnEntryRecordedAlreadyStartsUntickedAndADayMakesRoomForTheTicked(t *testing.T) {
+func TestAnEntryRecordedAlreadyCannotBeTickedAndADayMakesRoomForTheTicked(t *testing.T) {
 	t.Parallel()
 
 	day := time.Date(2026, time.August, 3, 0, 0, 0, 0, time.UTC)
@@ -138,6 +141,7 @@ func TestAnEntryRecordedAlreadyStartsUntickedAndADayMakesRoomForTheTicked(t *tes
 	book, err := spreadsheet.Write([]spreadsheet.Row{
 		{Date: day, Hours: 4, Description: "Build"},
 		{Date: day, Hours: 3, Description: "Review"},
+		{Date: day, Hours: 2, Description: "Plan"},
 	})
 	file := writeBook(t, "entries.xlsx", book, err)
 
@@ -165,28 +169,29 @@ func TestAnEntryRecordedAlreadyStartsUntickedAndADayMakesRoomForTheTicked(t *tes
 		p.click("#wb-preview"))
 
 	// The first check counted the recorded four hours a second time and refused
-	// the three new ones; asked again for what is ticked, they fit.
-	p.waitEvaluates("the new hours fit once the recorded ones are left out", `(() => {
+	// both new rows; asked again for what is ticked, the three hours fit and the
+	// two after them do not.
+	p.waitEvaluates("the three new hours fit once the recorded ones are left out", `(() => {
 		const said = [...document.querySelectorAll('#table-workbook tbody tr')].map((line) => line.cells[line.cells.length - 1].textContent.trim());
-		return said.join('|');
+		return said.slice(0, 2).join('|');
 	})()`, "already recorded|new")
 
 	p.expectAligned(t, "#table-workbook")
 
 	rows := p.readPreview("#table-workbook")
-	expectRow(t, rows, "2", false, false, "already recorded")
+	expectRow(t, rows, "2", false, true, "already recorded")
 	expectRow(t, rows, "3", true, false, "new")
 
-	// Ticked, the recorded four hours fill the day again, and the new ones cannot
-	// be ticked - and come back ticked once the four are unticked, because
-	// nobody unticked them.
-	p.run("tick the recorded row", chromedp.Click(`#table-workbook tbody tr:first-child .import-pick`, chromedp.ByQuery))
-	p.waitEvaluates("the day is full again", `String(document.querySelector('#table-workbook tbody tr:last-child .import-pick').disabled)`, "true")
+	if row := rows["4"]; row.Ticked || !row.Disabled {
+		t.Errorf("row 4 is ticked %v and can be ticked %v in a day the ticked rows fill, want neither", row.Ticked, !row.Disabled)
+	}
 
-	p.run("untick it again", chromedp.Click(`#table-workbook tbody tr:first-child .import-pick`, chromedp.ByQuery))
-	p.waitEvaluates("the new hours are ticked again", `String(document.querySelector('#table-workbook tbody tr:last-child .import-pick').checked)`, "true")
+	// Unticked, the three hours make room, and the two hours that could not be
+	// ticked come back ticked, because nobody unticked them.
+	p.run("untick the three hours", chromedp.Click(`#table-workbook tbody tr:nth-child(2) .import-pick`, chromedp.ByQuery))
+	p.waitEvaluates("the two hours are ticked once there is room", `String(document.querySelector('#table-workbook tbody tr:last-child .import-pick').checked)`, "true")
 
-	if said := p.text("#wb-summary"); said != "Chosen to import: 1 of 2" {
+	if said := p.text("#wb-summary"); said != "Chosen to import: 1 of 3" {
 		t.Errorf("the card says %q, want what is chosen", said)
 	}
 
@@ -202,7 +207,7 @@ func TestAnEntryRecordedAlreadyStartsUntickedAndADayMakesRoomForTheTicked(t *tes
 	}
 }
 
-func TestAProjectRowThatChangesNothingStartsUnticked(t *testing.T) {
+func TestAProjectRowThatChangesNothingCannotBeTicked(t *testing.T) {
 	t.Parallel()
 
 	start := time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
@@ -231,7 +236,7 @@ func TestAProjectRowThatChangesNothingStartsUnticked(t *testing.T) {
 	p.expectAligned(t, card+" table.import-preview")
 
 	rows := p.readPreview(card + " table.import-preview")
-	expectRow(t, rows, "2", false, false, "unchanged")
+	expectRow(t, rows, "2", false, true, "unchanged")
 	expectRow(t, rows, "3", true, false, "new")
 
 	// Nothing ticked, nothing to import.
@@ -241,10 +246,110 @@ func TestAProjectRowThatChangesNothingStartsUnticked(t *testing.T) {
 		t.Error("the import is offered with no row ticked")
 	}
 
-	// Every row, from the heading.
+	// Every row that can be, from the heading: not the one that changes nothing.
 	p.run("tick every row", chromedp.Click(card+` thead .import-pick-all`, chromedp.ByQuery))
 
-	if said := p.text(card + " p.muted:not([data-i18n])"); said != "Chosen to import: 2 of 2" {
+	if said := p.text(card + " p.muted:not([data-i18n])"); said != "Chosen to import: 1 of 2" {
 		t.Errorf("the card says %q with every row ticked", said)
+	}
+}
+
+// TestEveryRowOfAnImportIsMarkedInTheColourOfWhatItIs checks a file with one row
+// of every kind a time entry can be: recorded already, new, repeating the new
+// one, and refused. Each row's edge and the mark in its last cell are in a
+// colour of their own, the line over the table counts the kinds in the same
+// colours, and the repeated row says which row it repeats and starts unticked
+// while it can still be ticked. Asked about by the maintainer on 2026-11-30:
+// the preview said what each row would do in grey words, and only a refused
+// row had a colour.
+func TestEveryRowOfAnImportIsMarkedInTheColourOfWhatItIs(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, time.August, 3, 0, 0, 0, 0, time.UTC)
+
+	book, err := spreadsheet.Write([]spreadsheet.Row{
+		{Date: day, Hours: 2, Description: "Planning"},
+		{Date: day, Hours: 1.5, Description: "Review"},
+		{Date: day, Hours: 1.5, Description: "Review"},
+		{Date: day, Hours: 1, Project: "Nowhere", Description: "Lost"},
+	})
+	file := writeBook(t, "entries.xlsx", book, err)
+
+	p := open(t)
+	p.readyWorker()
+
+	if status := p.askThePage("POST", "/timesheets",
+		`JSON.stringify({ date: '2026-08-03', durationHours: 2, description: 'Planning' })`); status != "201" {
+		t.Fatalf("booking the recorded hours answered %s", status)
+	}
+
+	p.run("check the file", p.click(`.tab[data-view="timesheets"]`),
+		p.click(`#timesheets-tabs [data-card-tab="entries"]`),
+		chromedp.WaitVisible("#wb-actions", chromedp.ByID),
+		chromedp.SetUploadFiles("#wb-file", []string{file}, chromedp.ByQuery),
+		p.click("#wb-preview"))
+	p.waitForText("#table-workbook tbody", "Lost")
+
+	rows := p.readPreview("#table-workbook")
+	expectRow(t, rows, "2", false, true, "already recorded")
+	expectRow(t, rows, "3", true, false, "new")
+	expectRow(t, rows, "4", false, false, "repeats row 3 of the file")
+
+	if row := rows["5"]; row.Ticked || !row.Disabled {
+		t.Errorf("the refused row is ticked %v and can be ticked %v, want neither", row.Ticked, !row.Disabled)
+	}
+
+	var marks []struct {
+		Kind  string `json:"kind"`
+		Edge  string `json:"edge"`
+		Mark  string `json:"mark"`
+		Count string `json:"count"`
+	}
+
+	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#table-workbook tbody tr')].map((line) => {
+		const kind = [...line.classList].find((name) => name.startsWith('state-')) ?? '';
+		const mark = line.querySelector('.import-state');
+		const counted = document.querySelector('#wb-legend .' + kind);
+
+		return {
+			kind,
+			edge: getComputedStyle(line.cells[0]).boxShadow,
+			mark: mark ? getComputedStyle(mark).color : '',
+			count: counted ? getComputedStyle(counted).color + ' ' + counted.textContent.trim() : '',
+		};
+	}))`, &marks)
+
+	kinds := []string{"state-exists", "state-new", "state-duplicate", "state-refused"}
+	edges := map[string]string{}
+
+	for i, mark := range marks {
+		if i >= len(kinds) || mark.Kind != kinds[i] {
+			t.Errorf("row %d is marked %q, want the kinds %v in order", i+2, mark.Kind, kinds)
+
+			continue
+		}
+
+		if other, taken := edges[mark.Edge]; taken {
+			t.Errorf("%s has the edge %s, the same as %s", mark.Kind, mark.Edge, other)
+		}
+
+		edges[mark.Edge] = mark.Kind
+
+		// The line over the table counts the kind in the colour of the row's mark;
+		// a refused row says why rather than wearing a mark.
+		if mark.Kind != "state-refused" && (mark.Count == "" || !strings.HasPrefix(mark.Count, mark.Mark+" ")) {
+			t.Errorf("%s's mark is %s, and the line over the table counts it as %q", mark.Kind, mark.Mark, mark.Count)
+		}
+	}
+
+	if said := p.text("#wb-legend"); said != "1 new1 repeated in the file1 already recorded1 cannot be imported" {
+		t.Errorf("the line over the table says %q, want one of each kind in the order new, repeated, recorded, refused", said)
+	}
+
+	// The repeated row can be ticked: two identical entries can be two meetings.
+	p.run("tick the repeated row", chromedp.Click(`#table-workbook tbody tr:nth-child(3) .import-pick`, chromedp.ByQuery))
+
+	if said := p.text("#wb-summary"); said != "Chosen to import: 2 of 4" {
+		t.Errorf("the card says %q with the repeated row ticked", said)
 	}
 }
