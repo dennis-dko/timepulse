@@ -276,11 +276,10 @@ body {
 
 .topbar-side-end { justify-content: flex-end; }
 
-/* The appearance, the language and the way out: behind the account's name on a
-   wide screen, opening under it when the name is pressed, and in the drawer on
-   a narrow one - see showNavigationMenu. A column, each as wide as the widest,
-   because a select is as wide as its longest option, which is a translated
-   sentence. */
+/* The appearance, the language and the way out: behind the account's name,
+   opening under it when the name is pressed, at every width - see
+   wireAccountMenu. A column, each as wide as the widest, because a select is as
+   wide as its longest option, which is a translated sentence. */
 .topbar-controls {
   align-items: stretch;
   display: flex;
@@ -290,23 +289,21 @@ body {
 
 .account { position: relative; }
 
-@media (min-width: 901px) {
-  .account > .topbar-controls {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
-    display: none;
-    min-width: 240px;
-    padding: var(--button-space);
-    position: absolute;
-    right: 0;
-    top: calc(100% + 10px);
-    z-index: 10;
-  }
-
-  .account.open > .topbar-controls { display: flex; }
+.account > .topbar-controls {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  display: none;
+  min-width: 240px;
+  padding: var(--button-space);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 10;
 }
+
+.account.open > .topbar-controls { display: flex; }
 
 /* The way out on one line. The automatic minimum above is the widest the
    selects' longest options and the button's longest word make it, so the button
@@ -3380,6 +3377,7 @@ a.tab:hover {
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
     display: flex;
     flex-direction: column;
+    flex-wrap: nowrap;
     gap: 2px;
     left: 0;
     overflow-y: auto;
@@ -3402,6 +3400,14 @@ a.tab:hover {
     z-index: 30;
   }
 
+  /* A column that scrolls rather than one that breaks. The drawer is a nav,
+     and every nav wraps: when the drawer was shorter than what it held, the
+     column broke into a second one past the drawer's edge, where it was cut
+     off - the appearance, the language and the way out, for an account with ten
+     places to go on a 360 by 640 telephone. And nothing in it shrinks to fit,
+     which squeezes the points instead of scrolling them. */
+  .topbar.nav-open #tabs > * { flex: none; }
+
   /* Nothing under the shade scrolls while the drawer is open. */
   body:has(.topbar.nav-open) { overflow: hidden; }
 
@@ -3410,37 +3416,22 @@ a.tab:hover {
     padding: 10px 12px;
   }
 
-  /* The appearance, the language and the way out, folded away with the points
-     and brought back with them.
+  /* Under the bar, from its left edge, rather than under the name: upright the
+     name starts its own line there, so the two are the same place, but on a
+     telephone on its side the name follows the title along one line, and a
+     column hung from it ran 47 pixels past a 568-pixel window. The bar is the
+     column's frame instead, which keeps it inside the window whatever the bar
+     holds. As wide as a telephone allows rather than as the longest option:
+     the appearance picker's reads "Automatic (by time of day)", and nothing
+     here decides how long that is in the next language. */
+  .account { position: static; }
 
-     They are what was left on the bar after the navigation was folded, and they
-     are the same problem: an appearance picker whose longest option reads
-     "Automatic (by time of day)", a language and a way out do not fit beside an
-     account's name on a telephone, so they wrapped into further lines of a bar
-     that is at the top of every screen and stays there. Measured on a 390px
-     screen before this: 229 pixels of a 760px window, near enough a third of
-     it, before a single line of anything anybody came to read.
-
-     Not the account's name, which stays. It is a line of text rather than a
-     control, and it answers a question - who this is signed in as - that
-     somebody should not have to press anything to ask. */
-  .topbar-controls { display: none; }
-
-  /* Unfolded, at the foot of the drawer under the points: showNavigationMenu
-     moves them in while it is open, so one drawer holds everything the burger
-     folds away. A column, each as wide as the drawer, because a select is as
-     wide as its longest option, which is a translated sentence: nothing here
-     decides how long that is in the next language. */
-  #tabs > .topbar-controls {
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: var(--button-space);
-    margin-top: auto;
-    padding-top: var(--button-space);
+  .account > .topbar-controls {
+    left: 20px;
+    right: auto;
+    top: calc(100% + 8px);
+    width: min(320px, calc(100% - 40px));
   }
-
-  #tabs > .topbar-controls > * { width: 100%; }
 
   /* Each group wraps rather than widening the bar: the burger, the mark and a
      logo on the left, the account's name on the right. */
