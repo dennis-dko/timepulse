@@ -514,6 +514,7 @@ const FIELD_NAMES = {
   role: 'Role',
   schedule: 'Schedule',
   skip: 'Rows left out',
+  ids: 'Records on the page',
   sort: 'Sorted by',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',

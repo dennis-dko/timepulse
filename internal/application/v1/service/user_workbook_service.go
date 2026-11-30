@@ -38,7 +38,7 @@ func NewUserWorkbookService(
 }
 
 // Export writes the accounts as a workbook.
-func (s *UserWorkbookService) Export(ctx context.Context, language string) ([]byte, error) {
+func (s *UserWorkbookService) Export(ctx context.Context, language string, only RecordSet) ([]byte, error) {
 	listed, err := s.accounts.ListUsers(ctx, query.ListUsersQuery{})
 	if err != nil {
 		return nil, err
@@ -47,6 +47,10 @@ func (s *UserWorkbookService) Export(ctx context.Context, language string) ([]by
 	rows := make([]spreadsheet.UserRow, 0, len(listed.Result))
 
 	for _, user := range listed.Result {
+		if !only.keeps(user.ID) {
+			continue
+		}
+
 		rows = append(rows, spreadsheet.UserRow{
 			Name:      user.Name,
 			Email:     user.Email,

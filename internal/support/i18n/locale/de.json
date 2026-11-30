@@ -485,6 +485,7 @@
   "field.hourlyRate": "Stundensatz",
   "field.hours": "Stunden",
   "field.id": "Kennung",
+  "field.ids": "Einträge der Seite",
   "field.issuer": "Adresse des Ausstellers",
   "field.keep": "Aufbewahrte Sicherungen",
   "field.kind": "Grund",

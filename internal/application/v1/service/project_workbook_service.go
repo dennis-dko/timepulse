@@ -40,6 +40,7 @@ func (s *ProjectWorkbookService) Export(
 	ctx context.Context,
 	language string,
 	viewerID uint,
+	only RecordSet,
 ) ([]byte, error) {
 	listed, err := s.projects.ListProjects(ctx, query.ListProjectsQuery{ViewerID: viewerID})
 	if err != nil {
@@ -49,6 +50,10 @@ func (s *ProjectWorkbookService) Export(
 	rows := make([]spreadsheet.ProjectRow, 0, len(listed.Result))
 
 	for _, project := range listed.Result {
+		if !only.keeps(project.ID) {
+			continue
+		}
+
 		row := spreadsheet.ProjectRow{
 			Name:      project.Name,
 			StartDate: project.StartDate,
