@@ -3,6 +3,7 @@ package rest
 import (
 	"errors"
 	"mime/multipart"
+	"strconv"
 	"strings"
 	"time"
 
@@ -71,6 +72,10 @@ type SheetImportRow struct {
 	// entirely for a row with nothing wrong with it.
 	ProblemCode   string `json:"problemCode,omitempty"`
 	ProblemValues []any  `json:"problemValues,omitempty"`
+
+	// State is what writing the row would do - "new", "changes" or "unchanged" -
+	// and omitted for a row that cannot be written.
+	State string `json:"state,omitempty"`
 }
 
 // SheetImportResponse is a whole file, understood.
@@ -158,6 +163,8 @@ func (h *SheetHandler) ImportProjects(c *gofr.Context) (any, error) {
 		return out, nil
 	}
 
+	plan.Choose(sent.choice)
+
 	imported, err := h.projects.ApplyProjects(c, plan, principal.User,
 		time.Now().In(principal.User.TimezoneOf(h.timezone.resolve(c))))
 	if err != nil {
@@ -215,6 +222,8 @@ func (h *SheetHandler) ImportUsers(c *gofr.Context) (any, error) {
 
 		return out, nil
 	}
+
+	plan.Choose(sent.choice)
 
 	imported, err := h.users.ApplyUsers(c, plan)
 	if err != nil {
@@ -278,6 +287,8 @@ func (h *SheetHandler) ImportRoles(c *gofr.Context) (any, error) {
 		return out, nil
 	}
 
+	plan.Choose(sent.choice)
+
 	imported, err := h.roles.ApplyRoles(c, plan)
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -309,7 +320,7 @@ func sheetResponse(dryRun bool, plan *service.SheetPlan) SheetImportResponse {
 
 		out.Rows = append(out.Rows, SheetImportRow{
 			Row: row.Number, Cells: cells, Problem: row.Problem,
-			ProblemCode: row.Code, ProblemValues: row.Values,
+			ProblemCode: row.Code, ProblemValues: row.Values, State: row.State,
 		})
 	}
 
@@ -320,6 +331,7 @@ func sheetResponse(dryRun bool, plan *service.SheetPlan) SheetImportResponse {
 type upload struct {
 	file   multipart.File
 	dryRun bool
+	choice service.RowChoice
 	close  func()
 }
 
@@ -344,13 +356,42 @@ func uploadedFile(c *gofr.Context) (*upload, error) {
 			WithCode("noFileUploaded"))
 	}
 
+	choice, err := leftOut(req.Skip)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	file, err := req.File.Open()
 	if err != nil {
 		return nil, toHTTPError(apperror.Invalidf(
 			"the upload could not be opened: %v", err).WithCode("uploadUnreadable"))
 	}
 
-	return &upload{file: file, dryRun: req.DryRun, close: func() { _ = file.Close() }}, nil
+	return &upload{file: file, dryRun: req.DryRun, choice: choice, close: func() { _ = file.Close() }}, nil
+}
+
+// leftOut reads the rows an import is to leave out - "3,7,12" - as a choice. An
+// empty field is no choice at all, which is what every client sent before there
+// was one to make.
+func leftOut(field string) (service.RowChoice, error) {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return service.RowChoice{}, nil
+	}
+
+	parts := strings.Split(field, ",")
+	numbers := make([]int, 0, len(parts))
+
+	for _, part := range parts {
+		number, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || number < 1 {
+			return service.RowChoice{}, apperror.InvalidFields("skip")
+		}
+
+		numbers = append(numbers, number)
+	}
+
+	return service.LeaveOut(numbers), nil
 }
 
 // unreadableWorkbook is the answer to a file that is not a workbook of this kind

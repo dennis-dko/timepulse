@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -145,6 +146,10 @@ type PlannedRow struct {
 	// puts every other column in the reader's language.
 	Code   string
 	Values []any
+
+	// State is RowNew, or RowExists for an entry recorded already as the row
+	// describes it; empty for a row whose person or project could not be found.
+	State string
 }
 
 // Writable reports whether this row would be written.
@@ -158,6 +163,27 @@ type ImportPlan struct {
 	// "62 of 64" without walking the list.
 	Writable int
 	Rejected int
+
+	// choice is which rows the importer left out; see RowChoice.
+	choice RowChoice
+}
+
+// fileState is what planning a file carries from one row to the next.
+type fileState struct {
+	// planned is the hours already planned per person and day, so the daily
+	// ceiling counts the file against itself. Without it, forty rows of two hours
+	// on one day would each be checked against a database that knows nothing of
+	// the other thirty-nine, and the import would put through a day the API would
+	// have refused one entry at a time. Only the rows to be written are added: a
+	// row left out still learns whether it would fit, and takes no room.
+	planned map[string]float64
+
+	// recorded counts the entries already in the database by what they say, so
+	// that a row saying the same is known for one - once for every entry it
+	// matches, because two identical meetings in a day are two entries.
+	recorded map[string]int
+
+	choice RowChoice
 }
 
 // Plan works out what a file would do, without writing anything.
@@ -165,19 +191,21 @@ type ImportPlan struct {
 // actor is who is importing. mayWriteAll says whether they may book for other
 // people; without it every row has to be their own, which is checked here rather
 // than left to the write - a preview that promised rows the write would refuse
-// would be worse than no preview.
+// would be worse than no preview. choice is which rows the importer left out,
+// which decides what counts against a day's ceiling as well as what is written.
 func (s *WorkbookService) Plan(
 	ctx context.Context,
 	rows []spreadsheet.Row,
 	problems []spreadsheet.RowError,
 	actor *model.User,
 	mayWriteAll bool,
+	choice RowChoice,
 ) (*ImportPlan, error) {
 	if actor == nil {
 		return nil, apperror.InvalidFields("actor")
 	}
 
-	plan := &ImportPlan{Rows: make([]PlannedRow, 0, len(rows)+len(problems))}
+	plan := &ImportPlan{Rows: make([]PlannedRow, 0, len(rows)+len(problems)), choice: choice}
 
 	// The rows the file itself could not be read for are part of the plan: they are
 	// rows of somebody's file, and leaving them out would show a preview of 62 rows
@@ -199,16 +227,16 @@ func (s *WorkbookService) Plan(
 		return nil, err
 	}
 
-	// Hours already planned per person and day, so the daily ceiling counts the
-	// file against itself. Without this, forty rows of two hours on one day would
-	// each be checked against a database that knows nothing of the other
-	// thirty-nine, and the import would put through a day the API would have
-	// refused one entry at a time.
-	planned := map[string]float64{}
+	recorded, err := s.recordedEntries(ctx, rows, actor, people)
+	if err != nil {
+		return nil, err
+	}
+
+	state := &fileState{planned: map[string]float64{}, recorded: recorded, choice: choice}
 
 	for _, row := range rows {
 		plan.Rows = append(plan.Rows,
-			s.planRow(ctx, row, actor, mayWriteAll, people, visibleProjects, planned))
+			s.planRow(ctx, row, actor, mayWriteAll, people, visibleProjects, state))
 	}
 
 	// Back into the order the file has them in, so the preview reads like the file.
@@ -233,7 +261,7 @@ func (s *WorkbookService) planRow(
 	mayWriteAll bool,
 	people map[string]*model.User,
 	projects []*model.Project,
-	planned map[string]float64,
+	state *fileState,
 ) PlannedRow {
 	out := PlannedRow{
 		Number: row.Number, Date: row.Date, Hours: row.Hours,
@@ -321,6 +349,13 @@ func (s *WorkbookService) planRow(
 		out.ProjectID, out.ProjectName = &id, project.Name
 	}
 
+	out.State = RowNew
+
+	if same := entryKey(target.ID, row.Date, out.ProjectID, row.Hours, out.Description); state.recorded[same] > 0 {
+		state.recorded[same]--
+		out.State = RowExists
+	}
+
 	// The rules the API enforces, called rather than restated.
 	description := descriptionOrNil(out.Description)
 
@@ -332,36 +367,131 @@ func (s *WorkbookService) planRow(
 	key := fmt.Sprintf("%d|%s", target.ID, row.Date.Format(dayKey))
 
 	if err := s.entries.checkDailyBudget(ctx, target.ID, row.Date,
-		row.Hours+planned[key], 0); err != nil {
+		row.Hours+state.planned[key], 0); err != nil {
 		return refuseAs(err)
 	}
 
-	planned[key] += row.Hours
+	if state.choice.keeps(row.Number) {
+		state.planned[key] += row.Hours
+	}
 
 	return out
 }
 
-// Apply writes a plan, or nothing at all.
+// recordedEntries counts the entries already recorded for the people a file
+// names, over the days it covers, by what each says - see entryKey.
 //
-// Refused outright if any row of it cannot be written: see the type comment for
-// why a half-imported file is worse than a refused one. The plan has to be the one
-// Plan produced for this file - it carries the resolved ids, so nothing is looked
-// up twice and the preview cannot describe one thing and the write do another.
+// One read per person rather than one per row: a file is usually one person's
+// month, and asking for each of its rows would ask for the same days again and
+// again. A row naming nobody this installation knows is skipped here and refused
+// by planRow.
+func (s *WorkbookService) recordedEntries(
+	ctx context.Context,
+	rows []spreadsheet.Row,
+	actor *model.User,
+	people map[string]*model.User,
+) (map[string]int, error) {
+	type span struct{ from, to time.Time }
+
+	spans := map[uint]*span{}
+
+	for _, row := range rows {
+		target := actor
+
+		if name := strings.TrimSpace(row.User); name != "" {
+			found, ok := people[strings.ToLower(name)]
+			if !ok {
+				continue
+			}
+
+			target = found
+		}
+
+		day := model.CalendarDay(row.Date)
+
+		covered, ok := spans[target.ID]
+		if !ok {
+			spans[target.ID] = &span{from: day, to: day}
+
+			continue
+		}
+
+		if day.Before(covered.from) {
+			covered.from = day
+		}
+
+		if day.After(covered.to) {
+			covered.to = day
+		}
+	}
+
+	recorded := map[string]int{}
+
+	for userID, covered := range spans {
+		entries, err := s.timesheets.GetByFilter(ctx, repository.TimesheetFilter{
+			UserID: userID, StartDate: &covered.from, EndDate: &covered.to,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		for _, entry := range entries {
+			description := ""
+			if entry.Description != nil {
+				description = strings.TrimSpace(*entry.Description)
+			}
+
+			recorded[entryKey(entry.UserID, entry.Date, entry.ProjectID, entry.DurationHours, description)]++
+		}
+	}
+
+	return recorded, nil
+}
+
+// entryKey is what an entry says, as one string: whose it is, the day, the
+// project, the hours to the hundredth a booking is made in, and the words. Two
+// entries saying all of that are the same as far as anybody reading them can
+// tell, which is what a row recording one of them again is.
+func entryKey(userID uint, day time.Time, projectID *uint, hours float64, description string) string {
+	project := uint(0)
+	if projectID != nil {
+		project = *projectID
+	}
+
+	return fmt.Sprintf("%d|%s|%d|%d|%s", userID, model.CalendarDay(day).Format(dayKey), project,
+		int64(math.Round(hours*100)), description)
+}
+
+// Apply writes the rows of a plan that are to be written, or nothing at all.
+//
+// Refused outright if any of them cannot be written: see RowChoice for why a
+// half-imported file is worse than a refused one, and for the rows a choice left
+// out. The plan has to be the one Plan produced for this file - it carries the
+// resolved ids, so nothing is looked up twice and the preview cannot describe one
+// thing and the write do another.
 func (s *WorkbookService) Apply(ctx context.Context, plan *ImportPlan) (int, error) {
 	if plan == nil || len(plan.Rows) == 0 {
 		return 0, apperror.Invalidf("there is nothing to import").WithCode("importEmpty")
 	}
 
-	if plan.Rejected > 0 {
-		return 0, apperror.Conflictf(
-			"%d of %d rows cannot be imported; nothing was written",
-			plan.Rejected, len(plan.Rows)).
-			WithCode("importHasRejectedRows", plan.Rejected, len(plan.Rows))
+	err := refuseTheChosen(len(plan.Rows), func(yield func(number int, refused bool) bool) {
+		for _, row := range plan.Rows {
+			if !yield(row.Number, !row.Writable()) {
+				return
+			}
+		}
+	}, plan.choice)
+	if err != nil {
+		return 0, err
 	}
 
 	entries := make([]*model.Timesheet, 0, len(plan.Rows))
 
 	for _, row := range plan.Rows {
+		if !plan.choice.keeps(row.Number) {
+			continue
+		}
+
 		entries = append(entries, &model.Timesheet{
 			UserID:        row.UserID,
 			ProjectID:     row.ProjectID,

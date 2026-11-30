@@ -1,11 +1,59 @@
 package service
 
 import (
+	"iter"
 	"sort"
 
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
 )
+
+// What writing a row of an import would do, which a preview shows beside the
+// rows that can be written. It is what lets somebody importing a file a second
+// time see that most of it would change nothing, and leave those rows out.
+const (
+	// RowNew is a row that would create something.
+	RowNew = "new"
+
+	// RowChanges is a row that would change something that is already there.
+	RowChanges = "changes"
+
+	// RowUnchanged is a row describing something that is already there exactly
+	// as it is, so writing it would change nothing.
+	RowUnchanged = "unchanged"
+
+	// RowExists is a time entry recorded already as the row describes it. An
+	// entry has no name to be matched by, so writing the row again would record
+	// the same hours twice.
+	RowExists = "exists"
+)
+
+// RowChoice is which rows of a file the importer left out, by their line in it.
+//
+// The zero value is no choice at all, which is what every client gets that sends
+// none: every row is written, and a single refused row refuses the whole file,
+// because somebody shown "3 of 64 rows are wrong" who presses import again means
+// "I fixed them" and not "do the other 61 and let me guess which". A choice makes
+// the guess unnecessary - the rows to be written are the ones ticked, and a
+// refused row cannot be ticked - so the rows left out, the refused ones among
+// them, are simply not written.
+type RowChoice struct {
+	left map[int]bool
+}
+
+// LeaveOut is the choice to write every row of a file but the ones numbered.
+func LeaveOut(numbers []int) RowChoice {
+	left := make(map[int]bool, len(numbers))
+
+	for _, number := range numbers {
+		left[number] = true
+	}
+
+	return RowChoice{left: left}
+}
+
+// keeps reports whether the row numbered is to be written.
+func (c RowChoice) keeps(number int) bool { return !c.left[number] }
 
 // SheetRow is one row of a file as a preview shows it.
 //
@@ -38,6 +86,10 @@ type SheetRow struct {
 	// why the file was refused.
 	Code   string
 	Values []any
+
+	// State is what writing the row would do - RowNew, RowChanges or
+	// RowUnchanged - and empty for a row that cannot be written.
+	State string
 }
 
 // problemRow builds a rejected row from a complaint that names itself.
@@ -59,7 +111,16 @@ type SheetPlan struct {
 
 	Writable int
 	Rejected int
+
+	// choice is which rows the importer left out; see RowChoice.
+	choice RowChoice
 }
+
+// Choose applies what the importer chose to a plan that is about to be written.
+func (p *SheetPlan) Choose(choice RowChoice) { p.choice = choice }
+
+// keeps reports whether the row numbered is to be written.
+func (p *SheetPlan) keeps(number int) bool { return p.choice.keeps(number) }
 
 func (p *SheetPlan) add(row SheetRow) {
 	if row.Problem == "" {
@@ -83,19 +144,52 @@ func (p *SheetPlan) sorted() {
 // refuseRejected is the answer to applying a plan that has rows in it that cannot
 // be written.
 //
-// Refused as a whole rather than partly: somebody who has been shown "3 of 64
-// rows are wrong" and presses import again means "I fixed them", not "do the other
-// 61 and let me guess which".
+// Refused as a whole rather than partly, for the rows that are to be written: see
+// RowChoice for why a refused row refuses the file unless it was left out.
 func refuseRejected(plan *SheetPlan) error {
 	if plan == nil || len(plan.Rows) == 0 {
 		return apperror.Invalidf("there is nothing to import").WithCode("importEmpty")
 	}
 
-	if plan.Rejected > 0 {
+	return refuseTheChosen(len(plan.Rows), func(yield func(number int, refused bool) bool) {
+		for _, row := range plan.Rows {
+			if !yield(row.Number, row.Problem != "") {
+				return
+			}
+		}
+	}, plan.choice)
+}
+
+// refuseTheChosen refuses a file if a row that is to be written cannot be, or if
+// the choice left nothing to write; rows are given as their line and whether they
+// were refused. Shared by the time entries and the tables, whose plans hold their
+// rows in types of their own.
+func refuseTheChosen(total int, rows iter.Seq2[int, bool], choice RowChoice) error {
+	refused, kept := 0, 0
+
+	for number, wrong := range rows {
+		if !choice.keeps(number) {
+			continue
+		}
+
+		if wrong {
+			refused++
+		} else {
+			kept++
+		}
+	}
+
+	if refused > 0 {
 		return apperror.Conflictf(
-			"%d of %d rows cannot be imported; nothing was written",
-			plan.Rejected, len(plan.Rows)).
-			WithCode("importHasRejectedRows", plan.Rejected, len(plan.Rows))
+			"%d of %d rows cannot be imported; nothing was written", refused, total).
+			WithCode("importHasRejectedRows", refused, total)
+	}
+
+	// Only a choice can leave nothing: without one every row is kept, and a file
+	// with rows has either one to write or one that was refused.
+	if kept == 0 {
+		return apperror.Invalidf("no row of the file was chosen to be imported").
+			WithCode("importNothingChosen")
 	}
 
 	return nil

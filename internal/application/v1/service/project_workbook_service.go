@@ -162,8 +162,9 @@ func (s *ProjectWorkbookService) PlanProjects(
 		}
 
 		planned := plannedProject{row: row}
+		found := byName[strings.ToLower(row.Name)]
 
-		if found := byName[strings.ToLower(row.Name)]; found != nil {
+		if found != nil {
 			planned.existingID = found.ID
 			planned.existingStatus = found.Status
 		}
@@ -180,13 +181,42 @@ func (s *ProjectWorkbookService) PlanProjects(
 
 		plan.writable = append(plan.writable, planned)
 
-		plan.add(SheetRow{Number: row.Number, Cells: cells})
+		plan.add(SheetRow{Number: row.Number, Cells: cells, State: projectState(planned, found)})
 	}
 
 	plan.sorted()
 
 	return plan, nil
 }
+
+// projectState is what writing a planned row would do to the project it names.
+//
+// Asked of what the write would set, so it agrees with the write: the name as
+// the row spells it, the description and the end only where the row has one,
+// the start only where its cell is filled, and the status only where it moves.
+func projectState(planned plannedProject, found *common.ProjectResult) string {
+	if found == nil {
+		return RowNew
+	}
+
+	row := planned.row
+
+	same := row.Name == found.Name &&
+		(row.Description == "" || found.Description != nil && row.Description == *found.Description) &&
+		(row.StartDate.IsZero() || sameDay(row.StartDate, found.StartDate)) &&
+		(row.EndDate.IsZero() || found.EndDate != nil && sameDay(row.EndDate, *found.EndDate)) &&
+		!planned.changesStatus()
+
+	if same {
+		return RowUnchanged
+	}
+
+	return RowChanges
+}
+
+// sameDay reports whether two dates are the same day of the calendar, whichever
+// location each was read in.
+func sameDay(a, b time.Time) bool { return model.CalendarDay(a).Equal(model.CalendarDay(b)) }
 
 // checkProjectStatus keeps an unknown status out of the write, where it would
 // otherwise arrive as a validation error naming a field rather than a row.
@@ -305,6 +335,10 @@ func (s *ProjectWorkbookService) ApplyProjects(
 	written := 0
 
 	for _, planned := range plan.writable {
+		if !plan.keeps(planned.row.Number) {
+			continue
+		}
+
 		if err := s.write(ctx, planned, actor, today, plan.mayArchive); err != nil {
 			return written, apperror.Conflictf("row %d: %v; %d rows were written before it",
 				planned.row.Number, err, written).

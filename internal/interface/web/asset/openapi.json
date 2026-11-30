@@ -2688,6 +2688,10 @@
                       "false"
                     ],
                     "description": "`true` previews without writing anything. Send the file twice - once to look, once to write - rather than relying on a plan held between requests."
+                  },
+                  "skip": {
+                    "type": "string",
+                    "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
               }
@@ -2696,10 +2700,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice"
           },
           "201": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
@@ -2781,6 +2785,10 @@
                       "false"
                     ],
                     "description": "`true` previews without writing anything. Send the file twice - once to look, once to write - rather than relying on a plan held between requests."
+                  },
+                  "skip": {
+                    "type": "string",
+                    "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
               }
@@ -2789,10 +2797,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
           },
           "201": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
@@ -2874,6 +2882,10 @@
                       "false"
                     ],
                     "description": "`true` previews without writing anything. Send the file twice - once to look, once to write - rather than relying on a plan held between requests."
+                  },
+                  "skip": {
+                    "type": "string",
+                    "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
               }
@@ -2882,10 +2894,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`"
           },
           "201": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
@@ -2967,6 +2979,10 @@
                       "false"
                     ],
                     "description": "`true` previews without writing anything. Send the file twice - once to look, once to write - rather than relying on a plan held between requests."
+                  },
+                  "skip": {
+                    "type": "string",
+                    "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
               }
@@ -2975,10 +2991,10 @@
         },
         "responses": {
           "200": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
           },
           "201": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`"
           },
           "400": {
             "description": "Not a readable workbook of this kind, or a permission column naming a right this application does not enforce - that one answers `unknownPermissionColumn` with the offending heading, since the file itself reads perfectly well"
