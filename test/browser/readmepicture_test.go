@@ -83,7 +83,16 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.reload()
 	p.settled()
 
+	today, first, last := p.shownMonth()
+	from, to := first.Format(time.DateOnly), last.Format(time.DateOnly)
+
 	p.showView("calendar")
+
+	if first.Month() != today.Month() {
+		p.run("go back a month", p.click("#calendar-prev"))
+		p.waitEvaluates("the calendar's month", `ISO_DAY(currentCalendarMonth())`, from)
+	}
+
 	p.shoot(into, "calendar")
 	p.showTabOf("#workday-card")
 	p.shootCard(into, "workday", "#workday-card")
@@ -98,32 +107,47 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.showView("timesheets")
 	p.shootCard(into, "stopwatch", "#timer-card")
 	p.showTabOf("#entries-card")
-	p.run("search this month's meetings",
+	p.run("search the month's meetings",
 		chromedp.SendKeys("#filter-ts-q", "#meeting", chromedp.ByID),
-		chromedp.Evaluate(`(() => {
-			const field = document.querySelector('#filter-ts-from');
-			setDateField(field, todayISO().slice(0, 8) + '01');
-			field.dispatchEvent(new Event('change', {bubbles: true}));
-		})()`, nil))
+		setPeriod("#filter-ts-from", "#filter-ts-to", from, to),
+		chromedp.Evaluate(`document.querySelector('#filter-ts-to')
+			.dispatchEvent(new Event('change', {bubbles: true}))`, nil))
 	p.shootCard(into, "entry", "#view-timesheets .card:has(#table-timesheets)")
 
 	p.showView("overtime")
+	// After the hours of the days the screen arrived with, so they cannot land
+	// over the month's.
+	p.atRest()
+	p.run("the month's hours", setPeriod("#statistics-from", "#statistics-to", from, to),
+		p.click("#statistics-load"))
 	p.shootCard(into, "activity", "#statistics-card",
 		`#statistics-card h3[data-i18n="stats.perDay"]`, ".chart-wrap:has(#chart-days)")
 	p.showTabOf("#year-card")
+
+	if first.Year() != today.Year() {
+		p.run("go back a year", p.click("#year-prev"))
+		p.waitEvaluates("the year", `String(yearShown)`, strconv.Itoa(first.Year()))
+	}
+
 	p.shootCard(into, "year", "#year-card", "#year-card .table-wrap")
 	p.showTabOf("#form-overtime")
-	p.run("calculate the balance", p.click(`#form-overtime button[type="submit"]`))
+	p.run("calculate the month's balance",
+		setPeriod(`#form-overtime input[name="from"]`, `#form-overtime input[name="to"]`, from, to),
+		p.click(`#form-overtime button[type="submit"]`))
 	p.waitShown("#overtime-result")
 	p.shootCard(into, "overtime", "#overtime-result")
 
 	p.showView("report")
-	p.run("evaluate", p.click(`#form-report button[type="submit"]`))
+	p.run("evaluate the month",
+		setPeriod(`#form-report input[name="from"]`, `#form-report input[name="to"]`, from, to),
+		p.click(`#form-report button[type="submit"]`))
 	p.waitShown("#report-result")
 	p.run("as a pie", p.click(`#report-chart-switch [data-chart="pie"]`))
 	p.shootCard(into, "report", "#report-result")
 	p.showTabOf("#form-statement")
-	p.run("work out the month's statement", p.click(`#form-statement button[type="submit"]`))
+	p.run("work out the month's statement",
+		setPeriod(`#form-statement input[name="from"]`, `#form-statement input[name="to"]`, from, to),
+		p.click(`#form-statement button[type="submit"]`))
 	p.waitShown("#statement-result")
 	p.shootCard(into, "statement", "#statement-result")
 
@@ -168,6 +192,74 @@ func afternoon(now time.Time) string {
 	default:
 		return fmt.Sprintf("Etc/GMT+%d", -offset)
 	}
+}
+
+// shownMonth is the month the pictures show, worked out from the day the page
+// says it is - the installation's zone decides that, not this machine's.
+func (p *page) shownMonth() (today, first, last time.Time) {
+	p.t.Helper()
+
+	var day string
+
+	p.run("read which day it is", chromedp.Evaluate(`todayISO()`, &day))
+
+	today, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		p.t.Fatalf("the page's today %q is not a day: %v", day, err)
+	}
+
+	first, last = monthToShow(today)
+
+	return today, first, last
+}
+
+// monthToShow is the month the pictures show, for a record that ends today:
+// the current one once half of it is behind, and the one before until then.
+// Taken on the first of a month, the current one held that single day, and the
+// calendar, the working time, the entries, the hours, the balance and the
+// statement each showed a day instead of a month.
+func monthToShow(today time.Time) (first, last time.Time) {
+	first = time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+
+	if today.Day() >= 15 {
+		return first, today
+	}
+
+	first = first.AddDate(0, -1, 0)
+
+	return first, first.AddDate(0, 1, -1)
+}
+
+// TestTheReadmePicturesShowAWholeMonthWhateverTheDay holds the camera to the
+// month above across the turn of a month, of a year and a leap February.
+func TestTheReadmePicturesShowAWholeMonthWhateverTheDay(t *testing.T) {
+	for _, c := range []struct{ today, want string }{
+		{"2026-12-01", "2026-11-01 2026-11-30"},
+		{"2026-12-14", "2026-11-01 2026-11-30"},
+		{"2026-12-15", "2026-12-01 2026-12-15"},
+		{"2027-01-03", "2026-12-01 2026-12-31"},
+		{"2028-03-02", "2028-02-01 2028-02-29"},
+	} {
+		today, err := time.Parse(time.DateOnly, c.today)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		first, last := monthToShow(today)
+
+		if got := first.Format(time.DateOnly) + " " + last.Format(time.DateOnly); got != c.want {
+			t.Errorf("taken on %s, the pictures show %s, want %s", c.today, got, c.want)
+		}
+	}
+}
+
+// setPeriod fills a pair of date fields the way the page does, so the box
+// somebody reads holds the day as well as the one the form sends.
+func setPeriod(fromField, toField, from, to string) chromedp.Action {
+	return chromedp.Evaluate(fmt.Sprintf(`(() => {
+		setDateField(document.querySelector(%q), %q);
+		setDateField(document.querySelector(%q), %q);
+	})()`, fromField, from, toField, to), nil)
 }
 
 // chooseTheme sets the appearance the way the picker in the bar does. Left on
