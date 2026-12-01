@@ -124,6 +124,10 @@ type ImportRowResponse struct {
 	// State is what writing the row would do: "new", or "exists" for an entry
 	// recorded already exactly as the row describes it.
 	State string `json:"state,omitempty"`
+
+	// SameAs is the earlier row of the same file that says exactly what this one
+	// says; absent where none does.
+	SameAs int `json:"sameAs,omitempty"`
 }
 
 // ImportResponse is the whole file, understood.
@@ -186,7 +190,7 @@ func (h *WorkbookHandler) Import(c *gofr.Context) (any, error) {
 		item := ImportRowResponse{
 			Row: row.Number, User: row.UserName, Project: row.ProjectName,
 			Hours: row.Hours, Description: row.Description, Problem: row.Problem,
-			ProblemCode: row.Code, ProblemValues: row.Values, State: row.State,
+			ProblemCode: row.Code, ProblemValues: row.Values, State: row.State, SameAs: row.SameAs,
 		}
 
 		// Null rather than the zero date for a row whose date could not be read,

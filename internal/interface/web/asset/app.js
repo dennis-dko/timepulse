@@ -16686,26 +16686,81 @@ function rowProblem(row) {
  *
  * The server says it of every row it could write: that it would create
  * something, change something or change nothing - and of a time entry, which
- * has no name to be matched by, that it is recorded already.
+ * has no name to be matched by, that it is recorded already, or that an
+ * earlier row of the same file says it too. Each has a colour of its own,
+ * which the row's edge and the line over the table carry as well.
  */
 const IMPORT_STATES = {
   new: () => t('import.state.new', 'new'),
   changes: () => t('import.state.changes', 'changes'),
+  duplicate: () => t('import.state.duplicate', 'repeated in the file'),
   unchanged: () => t('import.state.unchanged', 'unchanged'),
   exists: () => t('import.state.exists', 'already recorded'),
+  refused: () => t('import.state.refused', 'cannot be imported'),
 };
+
+/** The kinds of row in the order the line over the table counts them. */
+const IMPORT_KINDS = ['new', 'changes', 'duplicate', 'unchanged', 'exists', 'refused'];
+
+/**
+ * What a row of a checked file is: the first of refused, recorded already,
+ * changing nothing, repeating an earlier row of the file, changing something
+ * and creating something that is true of it.
+ */
+function importKind(row) {
+  if (row.problem) return 'refused';
+  if (row.state === 'exists' || row.state === 'unchanged') return row.state;
+  if (row.sameAs) return 'duplicate';
+
+  return row.state || 'new';
+}
+
+/**
+ * Whether a row of a kind can be ticked.
+ *
+ * Not a refused one, which cannot be written, and not one that would write
+ * nothing new: an entry recorded already would be recorded twice, and a row
+ * that changes nothing has nothing to import. The maintainer asked on
+ * 2026-11-30 for both to be shown and not imported. A row repeating an earlier
+ * one can be ticked, because two identical entries can be two meetings - it
+ * only starts unticked.
+ */
+function importable(kind) {
+  return kind !== 'refused' && kind !== 'exists' && kind !== 'unchanged';
+}
 
 /** What a row's last cell says: why it is refused, or what writing it would do. */
 function importRowSays(row) {
-  return rowProblem(row) || IMPORT_STATES[row.state]?.() || '✓';
+  const kind = importKind(row);
+
+  if (kind === 'refused') return rowProblem(row);
+  if (kind === 'duplicate') return fillIn(t('import.repeats', 'repeats row {0} of the file'), [row.sameAs]);
+
+  return IMPORT_STATES[kind]();
+}
+
+/** drawImportSaid fills a row's last cell: a refusal as its sentence, anything else as a mark in its colour. */
+function drawImportSaid(cell, row) {
+  const kind = importKind(row);
+
+  cell.className = kind === 'refused' ? 'minus' : 'import-said';
+  cell.replaceChildren(kind === 'refused'
+    ? importRowSays(row)
+    : el('span', { class: `import-state state-${kind}`, text: importRowSays(row) }));
+}
+
+/** importRowClass is the class of a row of the preview: its kind, and rejected where it is refused. */
+function importRowClass(kind) {
+  return kind === 'refused' ? 'rejected state-refused' : `state-${kind}`;
 }
 
 /**
  * Which rows of a checked file are to be written, and the tick boxes saying so.
  *
- * A row starts ticked if writing it would do something. One that would change
- * nothing, or record an entry a second time, starts unticked, so that importing
- * a file again writes nothing twice. A refused row cannot be ticked, but keeps
+ * A row starts ticked if writing it would do something new. One that would
+ * change nothing, or record an entry a second time, cannot be ticked at all, so
+ * that importing a file again writes nothing twice; one repeating an earlier
+ * row of the file starts unticked. A refused row cannot be ticked, but keeps
  * the tick it was given: a time entry refused because a day is full comes back
  * ticked once unticking another row has made room. The import is sent the other
  * side - the rows left out - and the old rule, one refused row refusing the
@@ -16714,8 +16769,11 @@ function importRowSays(row) {
  * changed is called whenever a tick changes.
  */
 function importChoice(result, changed) {
+  // By what the row would do rather than by whether it can be ticked now: a
+  // refused entry still says it would be new, and keeps that tick for when the
+  // day has room for it.
   const chosen = new Set((result?.rows ?? [])
-    .filter((row) => row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem))
+    .filter((row) => (row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem)) && !row.sameAs)
     .map((row) => row.row));
   const drawn = new Map();
   let all = null;
@@ -16748,7 +16806,9 @@ function importChoice(result, changed) {
         'aria-label': fillIn(t('import.pick', 'Import row {0}'), [row.row]),
       });
 
-      box.disabled = Boolean(row.problem);
+      const kind = importKind(row);
+
+      box.disabled = !importable(kind);
 
       box.addEventListener('change', () => {
         if (box.checked) chosen.add(row.row);
@@ -16758,14 +16818,16 @@ function importChoice(result, changed) {
         changed();
       });
 
-      const said = el('td', { class: row.problem ? 'minus' : 'muted', text: importRowSays(row) });
+      const said = el('td');
+
+      drawImportSaid(said, row);
 
       // In a label, as a table's selection is: the room around the box is what
       // a finger hits.
-      const line = el('tr', { class: row.problem ? 'rejected' : '' },
+      const line = el('tr', { class: importRowClass(kind) },
         el('td', { class: 'pick' }, el('label', { class: 'pick-hit' }, box)), ...cells, said);
 
-      drawn.set(row.row, { line, box, said });
+      drawn.set(row.row, { line, box, said, kind });
 
       return line;
     },
@@ -16799,10 +16861,10 @@ function importChoice(result, changed) {
         const shown = drawn.get(row.row);
         if (!shown) continue;
 
-        shown.line.className = row.problem ? 'rejected' : '';
-        shown.said.className = row.problem ? 'minus' : 'muted';
-        shown.said.textContent = importRowSays(row);
-        shown.box.disabled = Boolean(row.problem);
+        shown.kind = importKind(row);
+        shown.line.className = importRowClass(shown.kind);
+        drawImportSaid(shown.said, row);
+        shown.box.disabled = !importable(shown.kind);
       }
 
       settle();
@@ -16814,16 +16876,23 @@ function importChoice(result, changed) {
     /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
     leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
 
-    /** What is chosen, and how many rows cannot be imported, for the line over the table. */
+    /** What is chosen, for the line over the table. */
     summary() {
       if (drawn.size === 0) return '';
 
-      const refused = [...drawn.values()].filter(({ box }) => box.disabled).length;
-      const said = [fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size])];
+      return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size]);
+    },
 
-      if (refused > 0) said.push(fillIn(t('import.refused', 'Cannot be imported: {0}'), [refused]));
+    /** How many rows of each kind the file has, each in its colour: the key to the rows' colours. */
+    legend() {
+      const counts = new Map();
 
-      return said.join(' · ');
+      for (const { kind } of drawn.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+
+      return IMPORT_KINDS.filter((kind) => counts.has(kind)).map((kind) => el('span', {
+        class: `import-state state-${kind}`,
+        text: `${counts.get(kind)} ${IMPORT_STATES[kind]()}`,
+      }));
     },
   };
 }
@@ -16869,6 +16938,7 @@ function recheckWorkbook(check) {
 /** Says what is chosen in the time entries' file, and offers the import while anything is. */
 function showWorkbookChoice(check) {
   $('#wb-summary').textContent = check.choice.summary();
+  $('#wb-legend').replaceChildren(...check.choice.legend());
   $('#wb-import').hidden = check.choice.picked() === 0;
 }
 
@@ -16921,6 +16991,7 @@ function resetWorkbookCard() {
   $('#wb-clear').hidden = true;
   $('#wb-preview-wrap').hidden = true;
   $('#wb-summary').textContent = '';
+  $('#wb-legend').replaceChildren();
   $('#table-workbook tbody').replaceChildren();
 }
 
@@ -16959,6 +17030,7 @@ function wireWorkbook() {
     $('#wb-clear').hidden = !chosen;
     $('#wb-import').hidden = true;
     $('#wb-preview-wrap').hidden = true;
+    $('#wb-legend').replaceChildren();
     $('#wb-summary').textContent = chosen
       ? t('wb.chosen', 'Check the file to see what it would do.')
       : '';
@@ -17753,6 +17825,7 @@ function addExportsAndImport(spec) {
   if (!card) return;
 
   const summary = el('p', { class: 'muted' });
+  const legend = el('div', { class: 'import-legend' });
   const headRow = el('tr');
   const body = el('tbody');
 
@@ -17787,6 +17860,7 @@ function addExportsAndImport(spec) {
 
     wrap.hidden = true;
     summary.textContent = '';
+    legend.replaceChildren();
     headRow.replaceChildren();
     body.replaceChildren();
   };
@@ -17856,6 +17930,7 @@ function addExportsAndImport(spec) {
   // file with nothing ticked is offering a refusal.
   const showChoice = () => {
     summary.textContent = choice.summary();
+    legend.replaceChildren(...choice.legend());
     write.hidden = choice.picked() === 0;
   };
 
@@ -17926,6 +18001,7 @@ function addExportsAndImport(spec) {
       text: SHEET_TEXTS[spec.key],
     }),
     summary,
+    legend,
     wrap,
     el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, write, cancel));
 }
@@ -17962,18 +18038,22 @@ const SHEET_TEXTS = {
   projects: 'The PDF holds the list as this screen shows it. The .xlsx file holds your '
     + 'projects, and an import matches its rows by name: a name that already exists is '
     + 'updated, a new one is created. An empty cell leaves that value alone, so nothing '
-    + 'is lost by a column somebody deleted.',
+    + 'is lost by a column somebody deleted. A row that would change nothing is shown and '
+    + 'not imported, and one naming a project an earlier row names is refused.',
   roles: 'The PDF holds the list as this screen shows it. The .xlsx file holds every role '
     + 'with a column per permission, holding yes or no - which is the grid you want when '
     + 'the question is what four roles may do. An import matches rows by name, creates a '
     + 'role that is not there yet, and refuses a heading naming a right this application '
-    + 'does not enforce. A system role can be described differently and nothing else.',
+    + 'does not enforce. A system role can be described differently and nothing else. A '
+    + 'row that would change nothing is shown and not imported, and one naming a role an '
+    + 'earlier row names is refused.',
   users: 'The PDF holds the list as this screen shows it. The .xlsx file holds every '
     + 'account: name, email, role, and whether its password lives in the directory. An '
     + 'import changes the name and the role, matched on the email address, and does not '
     + 'create accounts - a new one needs a password, which does not belong in a '
     + 'spreadsheet. Working times and time zones are not in it: they belong to whoever '
-    + 'they are about, who sets them under My account.',
+    + 'they are about, who sets them under My account. A row that would change nothing is '
+    + 'shown and not imported, and one naming an account an earlier row names is refused.',
 };
 
 function wireSheetCards() {

@@ -102,6 +102,10 @@ func (s *RoleWorkbookService) PlanRoles(
 	plan := &RolePlan{}
 	plan.Columns = spreadsheet.RoleColumns(language, permissions)
 
+	// The first row to name each role, by the name it is matched on; see
+	// repeatedRow.
+	inFile := map[string]int{}
+
 	for _, problem := range problems {
 		plan.add(SheetRow{Number: problem.Number, Problem: problem.Reason,
 			Code: problem.Code, Values: problem.Values})
@@ -129,6 +133,14 @@ func (s *RoleWorkbookService) PlanRoles(
 
 			continue
 		}
+
+		if first, twice := inFile[strings.ToLower(row.Name)]; twice {
+			plan.add(problemRow(row.Number, cells, repeatedRow(row.Name, first)))
+
+			continue
+		}
+
+		inFile[strings.ToLower(row.Name)] = row.Number
 
 		planned := plannedRole{row: row}
 		state := RowNew
