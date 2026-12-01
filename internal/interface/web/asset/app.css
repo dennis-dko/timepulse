@@ -48,6 +48,13 @@
      below what it followed, depending on which rule happened to apply. */
   --button-space: 12px;
 
+  /* The space round a fold - above its line, under it and before what it
+     unfolds - a little less than the button space and the same at every width,
+     as the maintainer asked on 2026-11-30. It was the button space, and with an
+     empty line and a finger's padding added to it, how to write a booking stood
+     44 pixels under its button and 56 on a telephone. */
+  --fold-space: 8px;
+
   /* Log levels. Own variables rather than reusing --danger and --accent:
      a log line is read as a category, and four levels that all render as
      the same two colours cannot be scanned. */
@@ -528,8 +535,23 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
 }
 
 /* Takes the room left over, which is what pushes the footer down on a screen
-   with little on it and leaves it after the content on a long one. */
-main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 100%; }
+   with little on it and leaves it after the content on a long one.
+
+   As wide as a laptop's window allows up to 1,080 pixels, and on a wider screen
+   56 per cent of it, up to 1,440. It was 1,080 at every width, which on the
+   maintainer's screen - 2,576 pixels across - left the cards in a strip down
+   the middle, and he asked on 2026-11-30 for them to be larger there. No
+   wider than that, because the backdrop's pulse and clock stand beside the
+   cards: on his screen 1,426 pixels lie between them, and a column of 1,680
+   covered both. Below 1,929 pixels 56 per cent is less than 1,080, so every
+   screen laid out at a laptop's or a desktop's width stays as it was. */
+main {
+  flex: 1 0 auto;
+  margin: 0 auto;
+  max-width: clamp(1080px, 56vw, 1440px);
+  padding: 20px;
+  width: 100%;
+}
 
 /* Lifted off the backdrop a little, as the design has them, so a card reads as
    standing over it rather than cut out of it. */
@@ -586,22 +608,24 @@ main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 
 .grid > label > textarea { margin-top: auto; }
 
 /* Every fold looks alike - in the muted colour, bold, at the size of the text,
-   with a pointer - and stands the button space from what is around it, as a
-   button does: above, below, and between its line and what it unfolds. At the
-   foot of a card the card's own padding is the space under it. One rule for all
-   of them, so the next fold is one of them without being remembered: the four
-   there were had come in three sizes, two colours and two weights. The size is
-   written out because a fold may sit in smaller text, as a refusal's does. */
+   with a pointer - and stands the fold space from what is around it: above,
+   below, and between its line and what it unfolds. At the foot of a card the
+   card's own padding is the space under it. One rule for all of them, so the
+   next fold is one of them without being remembered: the four there were had
+   come in three sizes, two colours and two weights. The size is written out
+   because a fold may sit in smaller text, as a refusal's does. Positioned for
+   the room a finger needs, which is drawn round the line on a touch screen. */
 summary {
   color: var(--muted);
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
+  position: relative;
 }
 
-details { margin-block: var(--button-space); }
+details { margin-block: var(--fold-space); }
 details:last-child { margin-bottom: 0; }
-details[open] > summary { margin-bottom: var(--button-space); }
+details[open] > summary { margin-bottom: var(--fold-space); }
 
 label {
   display: flex;
@@ -972,11 +996,17 @@ button.danger:not(.link) {
 .timer-form h3 { font-size: 14px; margin: 0 0 10px; }
 
 /* A booking in one line: the line, its button in a row under it as the booking
-   form below has its own, what it will book under that, and how to write it
-   folded away. Beside the line, the button was the one on the tab to be looked
-   for at the right. The line saying what it will book keeps its height while
-   empty, so the card does not jump at the first letter. */
-.quick-preview { margin: 10px 0 0; min-height: 1.5em; }
+   form below has its own, what it will book beside the button, and how to write
+   it folded away. Beside the line, the button was the one on the tab to be
+   looked for at the right. Beside the button the line saying what it will book
+   is shorter than the row it stands in, so the card does not jump at the first
+   letter without an empty line kept free for it - which it was under the
+   button, and which put the fold 44 pixels under the button the eye measures
+   from. On a telephone a long one goes under the button rather than squeezing
+   it. */
+#form-quick .form-actions { flex-wrap: wrap; }
+
+.quick-preview { flex: 1 1 12em; margin: 0; min-width: 0; }
 
 /* What keeps a line from being booked, in the text's own colour and weight: it
    says what to add, and nothing has gone wrong yet. */
@@ -3838,10 +3868,19 @@ input[readonly]:focus, textarea[readonly]:focus {
     min-height: var(--control);
   }
 
-  /* A summary is pressed to open what it heads, and was 20 pixels of text. A
-     line height and room around it rather than a flex box, which would take
-     away the triangle that says it opens. */
-  summary { line-height: 20px; padding-block: 12px; }
+  /* A summary is pressed to open what it heads, and is a line of text. The 44
+     pixels a finger needs are drawn round it by nothing rather than added to
+     it as padding, which put the fold 12 pixels further from what it follows on
+     a telephone than on a wide screen. Up only as far as the space above it, so
+     it never lies over a button there; the rest below the words. */
+  summary::after {
+    content: '';
+    height: 44px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: calc(-1 * var(--fold-space));
+  }
 
   /* A tile's handle as wide as it is high, because a finger aims at both. */
   .tile-grip, .tile-hide { min-width: 44px; }
