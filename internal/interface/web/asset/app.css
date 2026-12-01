@@ -21,22 +21,38 @@
   --danger: #c0392b;
   --state-new: #157a43;
   --state-repeat: #8a5a00;
+  --violet: #8b46ec;
+  --sheen: rgb(255 255 255 / 0.35);
+  --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --radius: 10px;
 
   /* What fields and the quieter buttons are drawn with. Mixed from the palette
      rather than set per theme, so the light and the dark one each have them
      without a line of their own and keep them when one of their colours
-     changes. A field is a tint of the text over the card it sits on, with no
-     border until the pointer is on it; a quiet button is a tint of the text
-     laid over whatever is behind it, so it reads on a card, a banner and the
-     page alike. */
-  --field-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
+     changes. A field is a tint of the text over the card it sits on, with a
+     fine line round it; a quiet button is a tint of the text laid over
+     whatever is behind it, so it reads on a card, a banner and the page alike. */
+  --field-bg: color-mix(in srgb, var(--text) 4%, var(--surface));
   --field-border: color-mix(in srgb, var(--border) 85%, var(--text));
   --field-border-hover: color-mix(in srgb, var(--border) 65%, var(--text));
   --quiet: color-mix(in srgb, var(--text) 7%, transparent);
   --quiet-hover: color-mix(in srgb, var(--text) 12%, transparent);
   --quiet-press: color-mix(in srgb, var(--text) 17%, transparent);
   --ring: color-mix(in srgb, var(--accent) 25%, transparent);
+
+  /* The look the maintainer chose on 2026-11-30 from a gallery of styles - glass
+     and floating surfaces in the colours of the clock and the pulse, with glass
+     cards. The neon is one gradient, from the clock's blue to the pulse's
+     violet, deep enough in both themes to carry white words. Glass is the
+     surface let partly through and softened by a blur, with a fine line round
+     it and a sheen along its top; the backdrop's clock ran straight through the
+     words of the tabs while they were a seven per cent tint. */
+  --neon: linear-gradient(135deg, #2c63e4, #8b46ec);
+  --neon-glow: color-mix(in srgb, #8b46ec 36%, transparent);
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-card: color-mix(in srgb, var(--surface) 80%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 12%, transparent);
 
   /* Controls as pills, as high as a finger needs, on a tint rather than inside a
      border: the direction the maintainer chose on 2026-11-19 from five drawn
@@ -93,6 +109,10 @@
     --danger: #e06c5c;
     --state-new: #4cc38a;
     --state-repeat: #d8a657;
+    --violet: #9a6cff;
+    --sheen: rgb(255 255 255 / 0.07);
+    --float: 0 4px 14px rgb(0 0 0 / 30%);
+    --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
     --log-warn: #d8a657;
     --log-error: #f07a6a;
     --log-debug: #8b949e;
@@ -121,6 +141,10 @@
   --danger: #e06c5c;
   --state-new: #4cc38a;
   --state-repeat: #d8a657;
+  --violet: #9a6cff;
+  --sheen: rgb(255 255 255 / 0.07);
+  --float: 0 4px 14px rgb(0 0 0 / 30%);
+  --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
   --log-warn: #d8a657;
   --log-error: #f07a6a;
   --log-debug: #8b949e;
@@ -148,6 +172,10 @@
   --danger: #c0392b;
   --state-new: #157a43;
   --state-repeat: #8a5a00;
+  --violet: #8b46ec;
+  --sheen: rgb(255 255 255 / 0.35);
+  --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --log-warn: #9a6700;
   --log-error: #b3261e;
   --log-debug: #6a737d;
@@ -305,8 +333,9 @@ body {
 .account { position: relative; }
 
 .account > .topbar-controls {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--glass-line);
   border-radius: var(--radius);
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
   display: none;
@@ -532,14 +561,15 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   width: 16px;
 }
 
-.tab[aria-current="true"] .tab-icon { color: var(--accent-text); }
+.tab[aria-current="true"] .tab-icon { color: #fff; }
 
 .tab:hover { color: var(--text); }
 
 .tab[aria-current="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 4px 14px var(--neon-glow);
+  color: #fff;
 }
 
 /* Takes the room left over, which is what pushes the footer down on a screen
@@ -563,13 +593,30 @@ main {
 
 /* Lifted off the backdrop a little, as the design has them, so a card reads as
    standing over it rather than cut out of it. */
+/* Frosted glass: the backdrop shows through softened, and the words stand on a
+   ground calm enough to read. */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--glass-card);
+  border: 1px solid var(--glass-line);
   border-radius: var(--radius);
   box-shadow: 0 4px 20px rgb(4 10 24 / 10%);
   margin-bottom: 20px;
   padding: 18px;
+  position: relative;
+}
+
+/* The blur under a card's glass, on a layer of its own beneath the card, as the
+   bar's is. On the card itself it would make every card the frame of anything
+   fixed inside it - an import's check opens over the screen from inside its
+   card - and a layer of its own, which the next card would be drawn over. */
+.card::before {
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
 }
 
 .card h2 { font-size: 15px; margin: 0 0 var(--button-space); }
@@ -649,7 +696,7 @@ label {
    the same line. */
 input, select {
   background: var(--field-bg);
-  border: 1px solid transparent;
+  border: 1px solid var(--glass-line);
   border-radius: var(--pill);
   color: var(--text);
   font: inherit;
@@ -683,7 +730,7 @@ input:disabled, select:disabled {
  * second place to need it was written later and could not know.
  *
  * Drawn rather than left to the engine, so they are the pill fields' kind of
- * thing: a rounded box on the same tint, filled with the accent once chosen. */
+ * thing: a rounded box on the same tint, filled with the neon once chosen. */
 input[type="checkbox"], input[type="radio"] {
   appearance: none;
   background: var(--field-bg);
@@ -705,14 +752,14 @@ input[type="radio"] { border-radius: 50%; }
 input[type="checkbox"]:checked,
 input[type="checkbox"]:indeterminate,
 input[type="radio"]:checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--neon);
+  border-color: transparent;
 }
 
 /* The tick, the dash of a box that is partly chosen, and the dot. */
 input[type="checkbox"]::after {
-  border-bottom: 2px solid var(--accent-text);
-  border-left: 2px solid var(--accent-text);
+  border-bottom: 2px solid #fff;
+  border-left: 2px solid #fff;
   content: "";
   height: 5px;
   inset: 0;
@@ -733,7 +780,7 @@ input[type="checkbox"]:indeterminate::after {
 }
 
 input[type="radio"]::after {
-  background: var(--accent-text);
+  background: #fff;
   border-radius: 50%;
   content: "";
   height: 8px;
@@ -850,8 +897,8 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    that shows. */
 input:focus, select:focus {
   background: var(--surface);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--ring);
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
   outline: 2px solid transparent;
 }
 
@@ -878,10 +925,13 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
   padding: 0 22px;
 }
 
-/* The form's own answer, lifted off the card on a shadow of its own colour. */
+/* The form's own answer, in the neon, with a sheen along its top and lifted off
+   the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle,
   .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)) {
-  box-shadow: 0 4px 12px var(--ring);
+  background: var(--neon);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
+  color: #fff;
 }
 
 button:hover { filter: brightness(1.08); }
@@ -1906,25 +1956,32 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 /* Every answer that is not the form's own: a tint of the text rather than a box
    inside a border, which beside a field read as one more field. Darker under the
    pointer and darker still while it is pressed, so a click is seen to land. */
+/* The quieter buttons float as glass: let partly through, softened, a fine
+   line round them and a sheen along the top. */
 button.secondary {
-  background: var(--quiet);
+  backdrop-filter: blur(10px);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
   color: var(--text);
 }
 
 button.secondary:hover {
-  background: var(--quiet-hover);
+  background: color-mix(in srgb, var(--text) 8%, var(--glass));
   filter: none;
 }
 
-button.secondary:active { background: var(--quiet-press); }
+button.secondary:active { background: color-mix(in srgb, var(--text) 14%, var(--glass)); }
 
 /* The tabs of the long screens.
 
-   Pills on a tint of the text, the chosen one drawn in the text's own colour:
-   the navigation above is drawn in the accent, and tabs in the accent under it
-   would read as a second navigation rather than as the parts of this screen.
-   Wrapped rather than scrolled on a narrow window, so that no tab is ever out
-   of sight. Hidden by attribute, which a display rule would otherwise beat. */
+   Chips of glass, each floating on its own, and the chosen one in the neon -
+   the maintainer's choice on 2026-11-30, from a gallery in which the place in
+   the bar and the tab of the screen were both drawn so. They were pills on a
+   seven per cent tint of the text, and the backdrop's clock ran through their
+   words; frosted, it is a blur behind them. Wrapped rather than scrolled on a
+   narrow window, so that no tab is ever out of sight. Hidden by attribute,
+   which a display rule would otherwise beat. */
 .screen-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1934,20 +1991,25 @@ button.secondary:active { background: var(--quiet-press); }
 }
 
 .screen-tab {
-  background: var(--quiet);
+  backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
   color: var(--text);
   min-height: 40px;
   padding: 0 18px;
 }
 
 .screen-tab:hover {
-  background: var(--quiet-hover);
+  background: color-mix(in srgb, var(--text) 8%, var(--glass));
   filter: none;
 }
 
 .screen-tab[aria-selected="true"] {
-  background: var(--text);
-  color: var(--surface);
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 6px 18px var(--neon-glow), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  color: #fff;
 }
 
 .screen-tabs[hidden], .screen-tab[hidden] { display: none; }
@@ -1974,7 +2036,7 @@ button.secondary:active { background: var(--quiet-press); }
   gap: 8px;
 }
 
-.perm-grid input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.perm-grid input[type="checkbox"] { accent-color: var(--violet); margin: 0; }
 
 /* An overtime balance reads as a credit or a debt, so the sign is coloured. */
 .plus { color: #2e9e5b; font-weight: 600; }
@@ -2190,15 +2252,15 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 .login-submit::after { content: ""; }
 
-/* The button's two colours swapped, so it reads as part of the button in both
- * themes: white with a blue tick on light, dark on dark. Round, and as far from
- * the edge on every side, so it follows the pill's round end: as a square it
- * stood there as a box glued on, and read as a tick box. */
+/* The button's two colours swapped, so it reads as part of the button: white
+ * with the neon's blue tick, the colour of the button's words in both themes.
+ * Round, and as far from the edge on every side, so it follows the pill's round
+ * end: as a square it stood there as a box glued on, and read as a tick box. */
 .login-tick {
   align-items: center;
-  background: var(--accent-text);
+  background: #fff;
   border-radius: 50%;
-  color: var(--accent);
+  color: #2c63e4;
   display: flex;
   height: 40px;
   justify-content: center;
@@ -2686,16 +2748,26 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .logo-use figcaption { font-size: 12px; }
 
 
+/* A pill of glass floating at the foot of the page, under a line of light in the
+   backdrop's colours - the maintainer's choice on 2026-11-30. It was a strip
+   with a rule across its top and no ground of its own, which over the backdrop
+   read as a line drawn through the picture. */
 .site-footer {
   align-items: center;
-  border-top: 1px solid var(--border);
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--pill);
+  box-shadow: var(--float);
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
   font-size: 13px;
   gap: 12px;
   justify-content: center;
-  margin-top: 20px;
+  margin: 20px auto 12px;
+  max-width: 900px;
+  width: calc(100% - 36px);
   /* Room at both ends, so long branding text cannot run underneath the version
      on the right or the source link on the left. The right needed widening when
      the platform moved in beside the version - "v1.10.3 (windows)" is half again
@@ -2714,6 +2786,17 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   min-height: 56px;
 }
 
+.site-footer::before {
+  background: var(--neon-line);
+  border-radius: 2px;
+  content: '';
+  height: 2px;
+  left: 28px;
+  position: absolute;
+  right: 28px;
+  top: -1px;
+}
+
 .site-footer a { color: var(--accent); text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
 
@@ -2727,8 +2810,14 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   transform: translateY(-50%);
 }
 
+/* A small chip with an edge of neon. */
 #footer-version {
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--neon) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+  padding: 2px 10px;
   right: 20px;
 }
 
@@ -2771,10 +2860,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
    screen, leaving 284 for the line in the middle. */
 @media (max-width: 900px) {
   /* Stacked rather than in one line, so the one height above gives way. */
-  .site-footer { min-height: 0; padding: 16px 20px; }
+  /* One thing to a line, each centred and as wide as it is, so the version's
+     chip stays a chip: forced onto a line of its own by a basis of the whole
+     width, it was a band across the footer. */
+  .site-footer { border-radius: 18px; flex-direction: column; gap: 6px; min-height: 0; padding: 16px 20px; }
 
   #footer-version {
-    flex-basis: 100%;
     position: static;
     text-align: center;
     transform: none;
@@ -2810,8 +2901,13 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
  * up, the footer took a short window's bottom third from the form for good. */
 body:has(#login-screen:not([hidden])) > .site-footer {
   background: var(--bg);
+  border-radius: 0;
+  border-width: 1px 0 0;
+  box-shadow: none;
   inset: auto 0 0;
-  margin-top: 0;
+  margin: 0;
+  max-width: none;
+  width: auto;
   position: fixed;
   z-index: 31;
 }
@@ -2822,11 +2918,21 @@ body:has(#login-screen:not([hidden])) > .site-footer {
  * mostly the page's, so it reads over whatever part of the backdrop is behind it. */
 .login-screen:has(> .site-footer) { inset: 0; }
 
+/* A strip rather than the pages' pill: on the screen everybody sees first it
+   runs across the whole screen under the form, as it always has. */
+.login-screen > .site-footer::before,
+body:has(#login-screen:not([hidden])) > .site-footer::before { display: none; }
+
 .login-screen > .site-footer {
   align-self: stretch;
   backdrop-filter: blur(6px);
   background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-radius: 0;
+  border-width: 1px 0 0;
+  box-shadow: none;
   margin: 0 -20px -20px;
+  max-width: none;
+  width: auto;
 }
 
 /* Centred in the room above the footer, which is what pushes the footer to the
@@ -3242,7 +3348,7 @@ a.tab:hover {
   border-color: var(--accent);
 }
 
-.log-levels input { accent-color: var(--accent); margin: 0; }
+.log-levels input { accent-color: var(--violet); margin: 0; }
 
 .log-search { flex: 1 1 200px; min-width: 160px; }
 .log-delay { flex: 0 0 auto; width: 130px; }
@@ -3416,9 +3522,9 @@ a.tab:hover {
   }
 
   .nav-toggle[aria-expanded="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
+    background: var(--neon);
+    border-color: transparent;
+    color: #fff;
   }
 
   /* The points, folded away until asked for.
@@ -3445,7 +3551,8 @@ a.tab:hover {
      rather than the page under it. Above the page's own layers whether the bar
      stays at the top or goes with the page, as it does on a short window. */
   .topbar.nav-open #tabs {
-    background: var(--surface);
+    backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
     border-right: 1px solid var(--border);
     bottom: 0;
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);

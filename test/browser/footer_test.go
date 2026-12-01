@@ -133,7 +133,8 @@ func TestTheFooterLinksToTheSource(t *testing.T) {
 // "My account" is a few short cards, and the footer followed them - which reads
 // as the page having stopped early, with a band of empty ground under it. And it
 // was as tall as whatever happened to be in it, so it was a different strip on
-// every screen.
+// every screen. Since 2026-11-30 it is a pill floating its own margin above the
+// window's edge, which is the one gap under it there is meant to be.
 func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 	t.Parallel()
 
@@ -144,17 +145,23 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 		Bottom float64 `json:"bottom"`
 		Height float64 `json:"height"`
 		Window float64 `json:"window"`
+		Float  float64 `json:"float"`
 	} {
 		var out struct {
 			Bottom float64 `json:"bottom"`
 			Height float64 `json:"height"`
 			Window float64 `json:"window"`
+			Float  float64 `json:"float"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const r = document.querySelector('#site-footer').getBoundingClientRect();
+			const footer = document.querySelector('#site-footer');
+			const r = footer.getBoundingClientRect();
 
-			return { bottom: r.bottom, height: r.height, window: window.innerHeight };
+			return {
+				bottom: r.bottom, height: r.height, window: window.innerHeight,
+				float: parseFloat(getComputedStyle(footer).marginBottom),
+			};
 		})())`, &out)
 
 		return out
@@ -175,9 +182,9 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 		t.Fatalf("the window is only %.0fpx tall, so this proves nothing", short.Window)
 	}
 
-	if short.Bottom < short.Window-2 {
+	if short.Bottom < short.Window-short.Float-2 {
 		t.Errorf("on a short screen the footer ends %.0fpx down a %.0fpx window, "+
-			"leaving empty ground under it", short.Bottom, short.Window)
+			"leaving more ground under it than its own %.0fpx", short.Bottom, short.Window, short.Float)
 	}
 
 	// And the same strip on a screen with plenty on it.
