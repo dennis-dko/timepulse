@@ -30,6 +30,7 @@ type previewRow struct {
 	Row      string `json:"row"`
 	Ticked   bool   `json:"ticked"`
 	Disabled bool   `json:"disabled"`
+	Shown    bool   `json:"shown"`
 	Says     string `json:"says"`
 }
 
@@ -48,6 +49,7 @@ func (p *page) readPreview(table string) map[string]previewRow {
 			row: cells[1]?.textContent.trim() ?? '',
 			ticked: Boolean(box?.checked),
 			disabled: Boolean(box?.disabled),
+			shown: Boolean(box) && !box.hidden,
 			says: cells[cells.length - 1]?.textContent.trim() ?? '',
 		};
 	}))`, &rows)
@@ -130,6 +132,11 @@ func expectRow(t *testing.T, rows map[string]previewRow, line string, ticked, di
 	case row.Ticked != ticked || row.Disabled != disabled || row.Says != says:
 		t.Errorf("row %s is ticked %v, can be ticked %v and says %q; want ticked %v, can be ticked %v, saying %q",
 			line, row.Ticked, !row.Disabled, row.Says, ticked, !disabled, says)
+	case row.Shown == row.Disabled:
+		// Asked for by the maintainer on 2026-12-01: a box nobody can tick is
+		// not shown at all, rather than greyed out.
+		t.Errorf("row %s shows its tick box %v and can be ticked %v; want the box exactly where it can be ticked",
+			line, row.Shown, !row.Disabled)
 	}
 }
 
@@ -191,7 +198,7 @@ func TestAnEntryRecordedAlreadyCannotBeTickedAndADayMakesRoomForTheTicked(t *tes
 	p.run("untick the three hours", chromedp.Click(`#table-workbook tbody tr:nth-child(2) .import-pick`, chromedp.ByQuery))
 	p.waitEvaluates("the two hours are ticked once there is room", `String(document.querySelector('#table-workbook tbody tr:last-child .import-pick').checked)`, "true")
 
-	if said := p.text("#wb-summary"); said != "Chosen to import: 1 of 3" {
+	if said := p.text("#wb-summary"); said != "Chosen to import: 1 · can be imported: 2 of 3" {
 		t.Errorf("the card says %q, want what is chosen", said)
 	}
 
@@ -239,17 +246,21 @@ func TestAProjectRowThatChangesNothingCannotBeTicked(t *testing.T) {
 	expectRow(t, rows, "2", false, true, "unchanged")
 	expectRow(t, rows, "3", true, false, "new")
 
-	// Nothing ticked, nothing to import.
+	// Nothing ticked, nothing to import - and the line says so rather than "0 of 2".
 	p.run("untick the new row", chromedp.Click(card+` tbody tr:last-child .import-pick`, chromedp.ByQuery))
 
 	if p.visible(card + ` button[data-i18n="wb.import"]`) {
 		t.Error("the import is offered with no row ticked")
 	}
 
+	if said := p.text(card + " .import-summary"); said != "Nothing chosen to import yet: tick what should be imported." {
+		t.Errorf("the card says %q with nothing ticked", said)
+	}
+
 	// Every row that can be, from the heading: not the one that changes nothing.
 	p.run("tick every row", chromedp.Click(card+` thead .import-pick-all`, chromedp.ByQuery))
 
-	if said := p.text(card + " .import-summary"); said != "Chosen to import: 1 of 2" {
+	if said := p.text(card + " .import-summary"); said != "Chosen to import: 1 · can be imported: 1 of 2" {
 		t.Errorf("the card says %q with every row ticked", said)
 	}
 }
@@ -349,7 +360,59 @@ func TestEveryRowOfAnImportIsMarkedInTheColourOfWhatItIs(t *testing.T) {
 	// The repeated row can be ticked: two identical entries can be two meetings.
 	p.run("tick the repeated row", chromedp.Click(`#table-workbook tbody tr:nth-child(3) .import-pick`, chromedp.ByQuery))
 
-	if said := p.text("#wb-summary"); said != "Chosen to import: 2 of 4" {
+	if said := p.text("#wb-summary"); said != "Chosen to import: 2 · can be imported: 2 of 4" {
 		t.Errorf("the card says %q with the repeated row ticked", said)
+	}
+}
+
+// A file none of whose rows can be imported says so, and offers nothing to tick
+// or to press.
+//
+// Asked about by the maintainer on 2026-12-01: "Chosen to import: 0 of 2" over a
+// table of rows that all change nothing read as though something had gone wrong
+// with the ticks, and a column of boxes nobody could tick said nothing at all.
+func TestAFileWithNothingToImportSaysSo(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
+
+	book, err := spreadsheet.WriteProjects("en", []spreadsheet.ProjectRow{
+		{Name: "Roof", StartDate: start},
+		{Name: "Attic", StartDate: start},
+	})
+	file := writeBook(t, "projects.xlsx", book, err)
+
+	p := open(t)
+	p.readyWorker()
+
+	for _, name := range []string{"Roof", "Attic"} {
+		if status := p.askThePage("POST", "/projects",
+			`JSON.stringify({ name: '`+name+`', startDate: '2026-09-01' })`); status != "201" {
+			t.Fatalf("creating %s answered %s", name, status)
+		}
+	}
+
+	const card = `#view-projects .card:has(input[type="file"])`
+
+	p.run("check the file", p.click(`.tab[data-view="projects"]`),
+		chromedp.WaitVisible(card, chromedp.ByQuery),
+		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{file}, chromedp.ByQuery),
+		p.click(card+` button[data-i18n="wb.preview"]`))
+	p.waitForText(card+" table.import-preview tbody", "Attic")
+
+	rows := p.readPreview(card + " table.import-preview")
+	expectRow(t, rows, "2", false, true, "unchanged")
+	expectRow(t, rows, "3", false, true, "unchanged")
+
+	if said := p.text(card + " .import-summary"); said != "No row of this file can be imported; the table says why for each." {
+		t.Errorf("a file of nothing to import says %q", said)
+	}
+
+	if p.visible(card + ` thead .import-pick-all`) {
+		t.Error("the heading offers to tick every row of a file none of whose rows can be ticked")
+	}
+
+	if p.visible(card + ` button[data-i18n="wb.import"]`) {
+		t.Error("the import is offered for a file with nothing to import")
 	}
 }
