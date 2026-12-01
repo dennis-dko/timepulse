@@ -1587,6 +1587,13 @@ tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
 .import-actions { flex-wrap: wrap; }
 body:has(.import-overlay:not([hidden])) { overflow: hidden; }
 
+/* A form correcting a record, over the screen: as wide as a form reads, as tall
+   as the window allows and scrolled inside beyond that, the page under it kept
+   still - see openFormPopup. */
+.form-popup { display: flex; max-height: 100%; width: min(720px, 100%); }
+.form-popup > form.card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+body:has(.form-overlay) { overflow: hidden; }
+
 /* An export that asks first - everything, or the page on screen: a small menu of
    glass under the button, centred on it so it reaches no further past either of
    its edges, over whatever card follows. */
