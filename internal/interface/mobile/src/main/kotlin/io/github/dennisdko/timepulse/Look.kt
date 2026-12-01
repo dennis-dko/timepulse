@@ -24,6 +24,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +87,41 @@ data class Tones(
 
 /** LocalTones is the tones the screen is drawn in. */
 val LocalTones = staticCompositionLocalOf { Tones.light }
+
+/**
+ * Daylight says when the app is drawn dark: from seven in the evening until seven
+ * in the morning by the phone's own clock, as the web interface's automatic
+ * appearance is and the installer's - the maintainer asked on 2026-12-01 for the
+ * background to change with the time of day, and for nobody to have to set it.
+ * Not the phone's dark mode, then, which the app followed until then. theme.js
+ * holds the same two hours, and a test holds the three together.
+ */
+object Daylight {
+    const val DARK_FROM_HOUR = 19
+    const val DARK_UNTIL_HOUR = 7
+
+    /** darkAt answers whether an hour of the day is drawn dark. */
+    fun darkAt(hour: Int): Boolean = hour >= DARK_FROM_HOUR || hour < DARK_UNTIL_HOUR
+}
+
+/**
+ * darkByTheClock answers whether the app is dark now, and asks the clock again
+ * every minute, so that a screen left open turns with the evening rather than
+ * at its next start.
+ */
+@Composable
+fun darkByTheClock(): Boolean {
+    var dark by remember { mutableStateOf(Daylight.darkAt(java.time.LocalTime.now().hour)) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            dark = Daylight.darkAt(java.time.LocalTime.now().hour)
+        }
+    }
+
+    return dark
+}
 
 /** mixed is share of a with the rest of b, channel by channel, as app.css's color-mix in srgb mixes them. */
 fun mixed(a: Color, b: Color, share: Float): Color = Color(

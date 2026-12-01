@@ -8,6 +8,26 @@
        the internet at all. -->
   <title>Set up TimePulse</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <!-- Light by day and dark by night, by the clock of whoever is setting up, as
+       the application's automatic appearance is and the Android app's: asked
+       for by the maintainer on 2026-12-01, and not a choice offered here. Before
+       the styles, so the first paint is already the right one, and asked again
+       every minute for a page left open into the evening. theme.js holds the
+       same two hours, and a test holds the three together. -->
+  <script>
+    (function () {
+      var DARK_FROM_HOUR = 19;
+      var DARK_UNTIL_HOUR = 7;
+
+      function apply() {
+        var hour = new Date().getHours();
+        document.documentElement.dataset.theme = hour >= DARK_FROM_HOUR || hour < DARK_UNTIL_HOUR ? 'dark' : 'light';
+      }
+
+      apply();
+      setInterval(apply, 60000);
+    })();
+  </script>
   <style>
     :root {
       --bg: #f5f6f8; --surface: #fff; --border: #dfe3e8; --text: #1c2126;
@@ -37,16 +57,14 @@
       --float: 0 4px 14px rgb(4 10 24 / 8%);
       color-scheme: light;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #14171a; --surface: #1c2126; --border: #2c333b; --text: #e8eaed;
-        --muted: #98a2ad; --accent: #5b8dfa; --accent-text: #0d1117;
-        --danger: #e06c5c; --ok: #4ac26b;
-        --violet: #9a6cff;
-        --sheen: rgb(255 255 255 / 0.07);
-        --float: 0 4px 14px rgb(0 0 0 / 30%);
-        color-scheme: dark;
-      }
+    :root[data-theme="dark"] {
+      --bg: #14171a; --surface: #1c2126; --border: #2c333b; --text: #e8eaed;
+      --muted: #98a2ad; --accent: #5b8dfa; --accent-text: #0d1117;
+      --danger: #e06c5c; --ok: #4ac26b;
+      --violet: #9a6cff;
+      --sheen: rgb(255 255 255 / 0.07);
+      --float: 0 4px 14px rgb(0 0 0 / 30%);
+      color-scheme: dark;
     }
     * { box-sizing: border-box; }
     body {
@@ -234,10 +252,8 @@
 
     .backdrop .backdrop-dark { display: none; }
 
-    @media (prefers-color-scheme: dark) {
-      .backdrop .backdrop-dark { display: inline; }
-      .backdrop .backdrop-light { display: none; }
-    }
+    :root[data-theme="dark"] .backdrop .backdrop-dark { display: inline; }
+    :root[data-theme="dark"] .backdrop .backdrop-light { display: none; }
   </style>
 </head>
 <body>
