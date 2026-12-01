@@ -60,18 +60,27 @@
   --control: 48px;
   --pill: 999px;
 
-  /* The space between a button and whatever stands beside, above or below it,
-     the same in every direction - asked for by the maintainer on 2026-11-25.
-     Before it a row of buttons stood 8, 10 or 12 pixels apart and 13 to 22
-     below what it followed, depending on which rule happened to apply. */
+  /* The space between buttons beside one another, and the margins of a card's
+     paragraphs - asked for by the maintainer on 2026-11-25. Before it a row of
+     buttons stood 8, 10 or 12 pixels apart, depending on which rule happened to
+     apply. */
   --button-space: 12px;
 
+  /* A line: what stands above and below a button, a row of buttons and a fold.
+     The maintainer's measure on 2026-12-01 was the link to the Android app,
+     whose words stand this far under the sentence above them - a line of the
+     cards' text, near enough - where a button stood the button space under its
+     text and 8 pixels, or nothing, over the text below it. A card's padding is
+     the same, so at a card's edges its own padding is the space. */
+  --line-space: 18px;
+
   /* The space round a fold - above its line, under it and before what it
-     unfolds - a little less than the button space and the same at every width,
-     as the maintainer asked on 2026-11-30. It was the button space, and with an
-     empty line and a finger's padding added to it, how to write a booking stood
-     44 pixels under its button and 56 on a telephone. */
-  --fold-space: 8px;
+     unfolds - the same at every width since 2026-11-30, and the line since
+     2026-12-01, as the maintainer asked: 8 pixels read as the fold stuck to
+     what it followed. Before 2026-11-30 a finger's padding and an empty line
+     added to the button space stood how to write a booking 44 pixels under its
+     button, and 56 on a telephone. */
+  --fold-space: var(--line-space);
 
   /* Log levels. Own variables rather than reusing --danger and --accent:
      a log line is read as a category, and four levels that all render as
@@ -623,6 +632,24 @@ main {
 
 /* A paragraph in a card stands as far from a button as anything does. */
 .card p { margin-block: var(--button-space); }
+
+/* A row of buttons, and a button standing alone, a line from what is above and
+   from what is below it. A row of links is left as it is: the link to the
+   Android app is the measure, and its words already stand a line away. */
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions):has(> button),
+:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+  margin-block: var(--line-space);
+}
+
+/* A block, so that its margin and the paragraph's above it collapse into the
+   larger: inline, the two were added together. */
+:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+  display: block;
+  width: fit-content;
+}
+
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions, button):first-child { margin-top: 0; }
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions, button):last-child { margin-bottom: 0; }
 
 .card-head {
   display: flex;
@@ -2267,6 +2294,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .login-fields > .login-error,
 .login-actions { margin-left: calc(var(--login-words) + 14px); }
 
+/* A line under the fields, as every row of buttons stands: the column's gap is
+   the button space, and the rest is margin, which a flex column adds to its gap
+   rather than collapsing with it. */
+.login-fields > .login-actions { margin-block: calc(var(--line-space) - 12px); }
+.login-fields > .login-actions:last-child { margin-bottom: 0; }
+
 /* The primary action at the right-hand end, under the end of the fields, and
  * the passkey beside it. Reversed rather than written the other way round in the
  * markup, so that the keyboard still reaches the submit button first. */
@@ -3690,7 +3723,7 @@ a.tab:hover {
    the switches. They sit above the legend rather than below it: pressing view
    jumps to the rights, and the way out of a role that is only being shown has
    to be where the eye lands rather than a screen further down. */
-#form-role .row { margin-top: var(--button-space); }
+#form-role .row { margin-top: var(--line-space); }
 
 /* A field that cannot be typed into should not look like one that can.
    The rights of a shipped role are visibly fixed - the boxes are greyed and
@@ -4034,8 +4067,11 @@ input[readonly]:focus, textarea[readonly]:focus {
 .glance-when { color: var(--muted); font-size: 12px; }
 
 /* At the foot of its tile, so the links of a row of tiles stand on one line, and
-   with its own padding moved out, so its words line up with the figure above. */
-.glance-tile > button.link { margin: auto 0 0 -6px; }
+   with its own padding moved out, so its words line up with the figure above.
+   Padded so that its words stand at least a line under what is above them, with
+   the tile's gap, as the link to the Android app does - the measure since
+   2026-12-01. */
+.glance-tile > button.link { margin: auto 0 0 -6px; padding: 6px; }
 
 /* Big enough to hit with a thumb.
 
