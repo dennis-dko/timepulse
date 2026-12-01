@@ -423,13 +423,16 @@ func recordsNamed(field string) (service.RecordSet, error) {
 	parts := strings.Split(field, ",")
 	only := make(service.RecordSet, len(parts))
 
+	// Through parseUint, which reads at the width of a uint: read at sixty-four
+	// bits, an id past four billion wrapped into a different, valid-looking one
+	// on a thirty-two bit build, and the export held the wrong record.
 	for _, part := range parts {
-		id, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
-		if err != nil || id == 0 {
-			return nil, apperror.InvalidFields("ids")
+		id, err := parseUint(part, "ids")
+		if err != nil {
+			return nil, err
 		}
 
-		only[uint(id)] = true
+		only[id] = true
 	}
 
 	return only, nil
