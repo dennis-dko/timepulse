@@ -5954,7 +5954,6 @@ async function removeSecondFactor(user) {
     fillIn(t('msg.secondFactorRemoved', 'Second factor removed for {0}'), [user.name]), refreshAll);
 }
 
-/** Opens an existing account in the form above the table. */
 /**
  * Opens a form that corrects a record over the screen, and puts it back in its
  * place once the correction is saved or given up.
@@ -6010,6 +6009,7 @@ function closeFormPopup(form) {
 /** The forms open over the screen, each with its place, its overlay and what had the focus. */
 const formPopups = new Map();
 
+/** Opens an existing account in the form above the table. */
 function editUser(user) {
   const form = $('#form-user');
   if (!form) return;
