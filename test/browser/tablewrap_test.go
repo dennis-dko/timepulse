@@ -271,7 +271,8 @@ func TestOnAPhoneATableKeepsItsActionsInSight(t *testing.T) {
 // tables that fit their card included - asked about by the maintainer on
 // 2026-12-01. Where the table fits, the cells are as clear as the others; where
 // it scrolls beneath them they are the card's glass, softened, and so is a long
-// table's pinned heading.
+// table's pinned heading - a denser glass of the card's colour, so that a name
+// passing beneath does not show through.
 func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 	t.Parallel()
 
@@ -318,7 +319,7 @@ func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 			ground.Action, ground.Cell)
 	}
 
-	if ground.Heading != ground.Card || ground.Under == "none" {
+	if !glassOf(ground.Card, ground.Heading) || ground.Under == "none" {
 		t.Errorf("a long table's pinned heading is %s with backdrop %q on a card of %s; want the card's glass, softened",
 			ground.Heading, ground.Under, ground.Card)
 	}
@@ -327,8 +328,25 @@ func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 	p.waitEvaluates("the narrow layout", `String(innerWidth)`, "390")
 	p.evalJSON(read, &ground)
 
-	if ground.Action != ground.Card || ground.Blur == "none" {
+	if !glassOf(ground.Card, ground.Action) || ground.Blur == "none" {
 		t.Errorf("on a telephone the actions' cells are %s with backdrop %q on a card of %s; want the card's glass, softened",
 			ground.Action, ground.Blur, ground.Card)
 	}
+}
+
+// glassOf answers whether a colour is the card's own, as dense as the card's
+// glass or denser but still glass, so that it is the card's ground rather than
+// a white of its own. The colours come as the browser serialises a color-mix.
+func glassOf(card, colour string) bool {
+	var cr, cg, cb, ca, r, g, b, a float64
+
+	if _, err := fmt.Sscanf(card, "color(srgb %f %f %f / %f)", &cr, &cg, &cb, &ca); err != nil {
+		return false
+	}
+
+	if _, err := fmt.Sscanf(colour, "color(srgb %f %f %f / %f)", &r, &g, &b, &a); err != nil {
+		return false
+	}
+
+	return r == cr && g == cg && b == cb && a >= ca && a < 1
 }
