@@ -132,12 +132,12 @@
          fitTheBar decides and the stylesheet describes at .topbar. -->
     <div class="topbar-row">
       <span class="topbar-side">
-        <!-- The way to what the bar folds away on a screen too narrow to hold
-             it: the navigation, and the appearance, language and sign-out
-             beside it. Hidden above the breakpoint, where the navigation is on
-             the bar and the rest behind the account's name. -->
+        <!-- The way to the navigation on a screen too narrow to hold it on the
+             bar, and to nothing else: the appearance, the language and the way
+             out are behind the account's name at every width. Hidden above the
+             breakpoint, where the navigation is on the bar. -->
         <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false"
-                aria-controls="tabs topbar-controls" data-i18n-aria="nav.menu" aria-label="Menu">
+                aria-controls="tabs" data-i18n-aria="nav.menu" aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M4 7h16M4 12h16M4 17h16"/>
           </svg>
@@ -205,11 +205,11 @@
 
       <span class="topbar-side topbar-side-end">
         <!-- The account: its name, and behind the name the appearance, the
-             language and the way out, which open from it on a wide screen and go
-             into the drawer on a narrow one. Three controls beside a name made
-             the bar too wide to hold the navigation on the same line, and they
-             are chosen rarely; the name answers a question without being
-             pressed, so it is what stays in view. -->
+             language and the way out, which open under it when it is pressed,
+             at every width. Three controls beside a name made the bar too wide
+             to hold the navigation on the same line, and they are chosen
+             rarely; the name answers a question without being pressed, so it is
+             what stays in view. -->
         <div class="account" id="account">
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
