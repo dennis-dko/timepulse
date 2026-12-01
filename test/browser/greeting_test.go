@@ -25,7 +25,7 @@ func TestTheGreetingIsAScreenReachableFromTheTitle(t *testing.T) {
 
 	p.run("create a user",
 		chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Sven", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "sven@example.com", chromedp.ByQuery),
 		p.chooseOption(`#form-user select[name="role"]`, "user"),

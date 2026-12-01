@@ -5973,8 +5973,17 @@ function openFormPopup(form, giveUp) {
   if (!form || formPopups.has(form)) return;
 
   const place = document.createComment(`the place of ${form.id}`);
-  const title = form.querySelector('h2[id]');
-  const holder = el('div', { class: 'form-popup', role: 'dialog', 'aria-modal': 'true' });
+  const title = form.querySelector('h2[id], h3[id]');
+
+  // As wide as what it asks: a form says so with data-popup, narrow for a short
+  // question and wide for the role's columns of switches.
+  const size = form.dataset.popup ? ` ${form.dataset.popup}` : '';
+  const holder = el('div', { class: `form-popup${size}`, role: 'dialog', 'aria-modal': 'true' });
+
+  // A card in the window, as every form there is: the clock's corrections stand
+  // inside the stopwatch's card and are no card of their own.
+  const madeACard = !form.classList.contains('card');
+  if (madeACard) form.classList.add('card');
   const overlay = el('div', { class: 'overlay form-overlay' }, holder);
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
@@ -5983,12 +5992,36 @@ function openFormPopup(form, giveUp) {
     if (e.key === 'Escape') giveUp();
   };
 
+  // Not once something has been typed into it, which a press that missed the
+  // form would throw away; Escape is a deliberate key, and stays as it was.
+  pressBeside(overlay, () => {
+    if (!beingEdited(form)) giveUp();
+  });
+
   form.before(place);
   holder.append(form);
   document.body.append(overlay);
   document.addEventListener('keydown', onKey);
 
-  formPopups.set(form, { place, overlay, onKey, opener: document.activeElement });
+  formPopups.set(form, { place, overlay, onKey, madeACard, opener: document.activeElement });
+}
+
+/**
+ * pressBeside calls close for a press on the dimmed screen around a window, as
+ * the maintainer asked on 2026-12-01: a window closes with a press beside it as
+ * well as with its own way out. Only a press that began there too - one that
+ * began in a field and ended beside the window is a selection that overshot.
+ */
+function pressBeside(overlay, close) {
+  let began = null;
+
+  overlay.addEventListener('pointerdown', (e) => {
+    began = e.target;
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay && began === overlay) close();
+  });
 }
 
 /** closeFormPopup puts a form opened over the screen back in its place, and the focus where it was. */
@@ -6000,6 +6033,7 @@ function closeFormPopup(form) {
   document.removeEventListener('keydown', popup.onKey);
   popup.place.replaceWith(form);
   popup.overlay.remove();
+  if (popup.madeACard) form.classList.remove('card');
 
   if (popup.opener instanceof HTMLElement && popup.opener.isConnected && popup.opener.offsetParent !== null) {
     popup.opener.focus();
@@ -6008,6 +6042,29 @@ function closeFormPopup(form) {
 
 /** The forms open over the screen, each with its place, its overlay and what had the focus. */
 const formPopups = new Map();
+
+/**
+ * startCreating opens a form that creates a record, empty, over the screen,
+ * from the button on the card listing the records - asked for by the
+ * maintainer on 2026-12-01 from pictures of both: the form stood above the list
+ * and pushed it half off the screen. Its way out says Cancel rather than "cancel
+ * editing", because nothing is being edited yet.
+ */
+function startCreating(form, reset, cancel) {
+  if (!form) return;
+
+  // A new record somebody had begun - a draft brought back after a reload -
+  // opens as it was left rather than emptied.
+  if (!beingEdited(form) || form.elements.id?.value) reset();
+
+  if (cancel) {
+    swapTheLabel(cancel, 'action.cancel', 'Cancel');
+    cancel.hidden = false;
+  }
+
+  openFormPopup(form, reset);
+  form.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
+}
 
 /** Opens an existing account in the form above the table. */
 function editUser(user) {
@@ -6022,6 +6079,7 @@ function editUser(user) {
 
   swapTheLabel($('#user-form-title'), 'user.edit', 'Edit user');
   swapTheLabel($('#user-submit'), 'action.save', 'Save');
+  swapTheLabel($('#user-cancel'), 'action.cancelEdit', 'cancel editing');
   $('#user-cancel').hidden = false;
 
   openFormPopup(form, resetUserForm);
@@ -6281,6 +6339,13 @@ function editRole(role) {
       : t('role.edit', 'Edit role {0}').replace('{0}', roleTitle(role.name));
   });
 
+  // A shipped role is only read, so its window closes with Done, as the other
+  // windows that change nothing do, rather than offering to give up a change
+  // nobody can make.
+  $('#role-done').hidden = !shipped;
+  swapTheLabel($('#role-reset'), 'action.cancelEdit', 'cancel editing');
+  $('#role-reset').hidden = shipped;
+
   // Over the screen, the rights just under the name, which is what somebody
   // pressed the button for: the form stood a long way down a screen that starts
   // with the table of roles, and opening a role scrolled down to them.
@@ -6303,6 +6368,7 @@ function resetRoleForm() {
   // and stops being drawn from a role that is no longer open.
   stopRedrawing('roleFormTitle');
   swapTheLabel($('#role-form-title'), 'role.create', 'Create role');
+  $('#role-done').hidden = true;
   closeFormPopup(form);
 }
 
@@ -6458,6 +6524,7 @@ function editProject(project) {
 
   swapTheLabel($('#project-form-title'), 'project.edit', 'Edit project');
   swapTheLabel($('#project-submit'), 'action.save', 'Save');
+  swapTheLabel($('#project-cancel'), 'action.cancelEdit', 'cancel editing');
   $('#project-cancel').hidden = false;
 
   openFormPopup(form, resetProjectForm);
@@ -8911,6 +8978,7 @@ function wireTokens() {
   });
 
   $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
+  pressBeside($('#token-secret'), forgetTheTokenValue);
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
@@ -12436,13 +12504,14 @@ const TOUR_STEPS = [
       + 'absences ask less.'),
   },
   {
-    target: '#form-project',
+    target: '#project-new',
     view: 'projects',
     permission: 'projects:write',
     title: () => t('tour.projects.title', 'Your projects'),
     text: () => t('tour.projects.text',
       'Somewhere to put your hours, and yours alone: only you see them and only you book '
-      + 'on them. Two people on the same job keep a project each.'),
+      + 'on them. Two people on the same job keep a project each. "+ New project" opens the '
+      + 'form for one in a window.'),
   },
   {
     target: '#table-projects',
@@ -12481,13 +12550,13 @@ const TOUR_STEPS = [
       + 'currency. Not an invoice: the number, the tax and the customer are yours to write.'),
   },
   {
-    target: '#form-user',
+    target: '#user-new',
     view: 'users',
     permission: 'users:write',
     title: () => t('tour.users.title', 'The people who work here'),
     text: () => t('tour.users.text',
-      'Add an account and give it a role. It starts on the instance default, and its owner '
-      + 'changes their own working times from My account.'),
+      'Add an account and give it a role, in the window "+ New user" opens. It starts on the '
+      + 'instance default, and its owner changes their own working times from My account.'),
   },
   {
     target: '#table-users',
@@ -12500,13 +12569,14 @@ const TOUR_STEPS = [
       + 'it cannot be deleted and its role cannot be moved, because it is the way back in.'),
   },
   {
-    target: '#form-role',
+    target: '#role-new',
     view: 'roles',
     permission: 'roles:write',
     title: () => t('tour.roles.title', 'Roles decide what is possible'),
     text: () => t('tour.roles.text',
       'A role is a set of rights, and each one is enforced by real code rather than by a '
-      + 'hidden button. Tick what the role may do; every account holding it changes with it.'),
+      + 'hidden button. "+ New role" opens one to tick what it may do; every account holding a '
+      + 'role changes with it.'),
   },
   {
     target: '#settings-tabs',
@@ -17058,6 +17128,7 @@ function wireImportDialog(dialog) {
   if (!dialog) return;
 
   dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
+  pressBeside(dialog, () => closeImportDialog(dialog));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
@@ -21332,14 +21403,16 @@ function wireForms() {
   });
 
   $('#role-reset').addEventListener('click', resetRoleForm);
+  $('#role-done').addEventListener('click', resetRoleForm);
 
-  // The same thing, offered where a shipped role is being read rather than at
-  // the end of a form that is a screen further down.
-  $('#role-start-new')?.addEventListener('click', () => {
-    resetRoleForm();
-    $('#form-role .perms')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    $('#form-role').elements.name.focus();
-  });
+  // Each list's card opens the form that adds to it.
+  $('#project-new')?.addEventListener('click', () => startCreating($('#form-project'), resetProjectForm, $('#project-cancel')));
+  $('#user-new')?.addEventListener('click', () => startCreating($('#form-user'), resetUserForm, $('#user-cancel')));
+  $('#role-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
+
+  // The same thing, offered where a shipped role is being read: the window
+  // stays, and holds a new role instead.
+  $('#role-start-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
 
   $('#form-project').addEventListener('submit', (e) => {
     e.preventDefault();

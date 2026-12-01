@@ -1382,7 +1382,7 @@
            id - the same arrangement the booking form and the account form use.
            Everything else on this screen could be changed except the three things
            somebody actually mistypes: the name, the period and what it is for. -->
-      <form method="post" id="form-project" class="card form" data-perm="projects:write">
+      <form method="post" id="form-project" class="card form popup-form" data-perm="projects:write">
         <h2 id="project-form-title" data-i18n="project.create">Create project</h2>
         <input type="hidden" name="id">
         <p class="muted" data-i18n="project.hint">Your projects are yours: only you see them and book on them - and a manager you are assigned to, where this installation has managers. Two people working on the same thing keep a project each.</p>
@@ -1422,7 +1422,10 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.projects">Projects</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.projects">Projects</h2>
+          <button type="button" id="project-new" data-perm="projects:write" data-i18n="project.new">+ New project</button>
+        </div>
         <div class="table-wrap">
           <table id="table-projects">
             <thead>
@@ -1451,7 +1454,7 @@
            disagreeing. A password is not set for somebody else from an
            administration screen at all. So both are put away while an existing
            account is open, and come back with the form. -->
-      <form method="post" id="form-user" class="card form" data-perm="users:write">
+      <form method="post" id="form-user" class="card form popup-form" data-perm="users:write">
         <h2 id="user-form-title" data-i18n="user.create">Add user</h2>
         <input type="hidden" name="id">
         <div class="grid">
@@ -1469,7 +1472,10 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.users">Users</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.users">Users</h2>
+          <button type="button" id="user-new" data-perm="users:write" data-i18n="user.new">+ New user</button>
+        </div>
         <div class="table-wrap">
           <table id="table-users">
             <thead>
@@ -1495,7 +1501,7 @@
 
     <!-- Roles -->
     <section id="view-roles" class="view" hidden>
-      <form method="post" id="form-role" class="card form" data-perm="roles:write">
+      <form method="post" id="form-role" class="card form popup-form" data-perm="roles:write" data-popup="wide">
         <h2 id="role-form-title" data-i18n="role.create">Create role</h2>
         <input type="hidden" name="id">
         <div class="grid">
@@ -1525,7 +1531,8 @@
              button that unlocks them was nowhere on screen. -->
         <div class="row">
           <button type="submit" data-i18n="action.save">Save</button>
-          <button type="button" class="secondary" id="role-reset" data-i18n="action.new">New role</button>
+          <button type="button" id="role-done" hidden data-i18n="action.done">Done</button>
+          <button type="button" class="link" id="role-reset" data-i18n="action.cancel">Cancel</button>
         </div>
 
         <!-- What each right actually allows. Open rather than folded away: it is
@@ -1538,7 +1545,10 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.roles">Roles</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.roles">Roles</h2>
+          <button type="button" id="role-new" data-perm="roles:write" data-i18n="role.new">+ New role</button>
+        </div>
         <div class="table-wrap">
           <table id="table-roles">
             <thead>

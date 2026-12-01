@@ -81,8 +81,10 @@ var notInTheTour = map[string]string{
 	"overtime-result":  "the answer to the balance form above it, hidden until it is asked",
 	"report-result":    "the answer to the report form above it, hidden until it is asked",
 	"statement-result": "the answer to the statement form above it, hidden until it is asked",
-	"the card holding #table-roles": "the roles the form above it makes, which that " +
-		"form's step describes",
+	"form-project": "opens in a window from \"+ New project\" on the card of projects, " +
+		"which a step shows",
+	"form-user":                      "opens in a window from \"+ New user\" on the card of users, which a step shows",
+	"form-role":                      "opens in a window from \"+ New role\" on the card of roles, which a step shows",
 	"the card holding #tour-restart": "the walk through itself, started again from here",
 	"sync-elsewhere": "the directory's step says whose the run is, in the words that " +
 		"suit the account reading it",

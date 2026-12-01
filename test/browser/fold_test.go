@@ -215,9 +215,14 @@ func TestTheFoldsStandTheSameSpaceAtEveryWidth(t *testing.T) {
 		p.waitShown("#form-quick .quick-how")
 		p.checkFolds(t, "the time entries at "+at)
 
+		// The legend stands in the role's window since 2026-12-01, which is closed
+		// again so it does not cover the next width's screens.
 		p.run("open the roles", chromedp.Evaluate(`switchView('roles')`, nil))
+		p.run("open a new role", p.startCreating("role"))
 		p.waitShown("#permission-legend")
 		p.checkFolds(t, "the roles at "+at)
+		p.run("close it", p.click("#role-reset"))
+		p.waitGone("#form-role")
 	}
 }
 

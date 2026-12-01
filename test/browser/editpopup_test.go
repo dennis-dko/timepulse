@@ -116,3 +116,151 @@ func TestACorrectionOpensOverTheListItWasOpenedFrom(t *testing.T) {
 		t.Errorf("after its own cancel the entry's form still stands %+v", where)
 	}
 }
+
+// startCreating presses the button on a list's card that opens the form adding
+// to that list, and waits for the form in its window. Since 2026-12-01 the forms
+// that create a project, an account or a role stand nowhere else.
+func (p *page) startCreating(kind string) chromedp.Action {
+	return chromedp.Tasks{
+		p.click("#" + kind + "-new"),
+		chromedp.WaitVisible("#form-"+kind, chromedp.ByID),
+	}
+}
+
+// Creating a project, an account or a role opens its form over the list, from
+// a button on the list's card.
+//
+// Asked for by the maintainer on 2026-12-01, from pictures of both: the form
+// stood above the list and pushed it half off the screen. The form is not on
+// the screen until the button is pressed, opens in a window with a way out
+// that says Cancel, and goes once the record is made, which the list then
+// shows.
+func TestCreatingOpensOverTheListFromItsCard(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	for _, kind := range []string{"user", "role"} {
+		p.showView(kind + "s")
+
+		if p.visible("#form-" + kind) {
+			t.Errorf("the form that creates a %s stands on its screen before anything was pressed", kind)
+		}
+
+		p.run("start a new "+kind, p.startCreating(kind))
+
+		if where := p.whereFormStands("#form-" + kind); !where.InPopup || !where.Modal {
+			t.Errorf("the form that creates a %s stands %+v, want it in a window over the screen", kind, where)
+		}
+
+		p.run("give it up", p.click("#form-"+kind+` button.link[id$="-cancel"], #form-`+kind+` #role-reset`))
+		p.waitGone("#form-" + kind)
+	}
+
+	p.becomeWorker()
+	p.showView("projects")
+
+	if p.visible("#form-project") {
+		t.Error("the form that creates a project stands on its screen before anything was pressed")
+	}
+
+	p.run("start a new project", p.startCreating("project"))
+
+	var said struct {
+		Title  string `json:"title"`
+		Cancel string `json:"cancel"`
+	}
+
+	p.evalJSON(`JSON.stringify({
+		title: document.querySelector('#project-form-title').textContent.trim(),
+		cancel: document.querySelector('#project-cancel').offsetParent ? document.querySelector('#project-cancel').textContent.trim() : '',
+	})`, &said)
+
+	if said.Title != "Create project" || said.Cancel != "Cancel" {
+		t.Errorf("the window says %q with the way out %q, want \"Create project\" and \"Cancel\"", said.Title, said.Cancel)
+	}
+
+	p.run("make one", chromedp.SendKeys(`#form-project input[name="name"]`, "Dachsanierung", chromedp.ByQuery),
+		p.click("#project-submit"))
+	p.waitGone("#form-project")
+	p.waitForText("#table-projects tbody", "Dachsanierung")
+}
+
+// A role that cannot be changed closes with Done, and any window that nothing
+// was typed into closes with a press beside it.
+//
+// Asked for by the maintainer on 2026-12-01: opening a shipped role to read it
+// offered no Done, as the other windows do, and only the role's own way out
+// closed it.
+func TestAShippedRoleClosesWithDoneOrAPressBesideIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.showView("roles")
+
+	p.run("open a shipped role", p.click(`#table-roles tbody td.actions button`))
+	p.waitShown("#form-role")
+
+	if !p.visible("#role-done") || p.visible("#role-reset") || p.visible(`#form-role button[type="submit"]`) {
+		t.Error("a shipped role opens without Done, or with a way to save or give up a change nobody can make")
+	}
+
+	p.run("done", p.click("#role-done"))
+	p.waitGone("#form-role")
+
+	// Beside the window, on the dimmed screen around it.
+	p.run("open it again", p.click(`#table-roles tbody td.actions button`))
+	p.waitShown("#form-role")
+	p.run("press beside it", chromedp.MouseClickXY(8, 400))
+	p.waitGone("#form-role")
+}
+
+// A long form keeps its way to save and to give up in sight in its window.
+//
+// On a telephone the project form is taller than its window and scrolls inside
+// it, and its buttons stood under its last field, out of reach until the whole
+// form had been scrolled through. They stay at the window's foot now, on the
+// window's own glass, until the form is scrolled to where they stand anyway.
+func TestALongFormKeepsItsButtonsInSightInItsWindow(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+	p.run("a telephone", chromedp.EmulateViewport(390, 844))
+	p.run("open the projects", chromedp.Evaluate(`switchView('projects'); true`, nil))
+	p.waitShown("#view-projects")
+	p.run("start a new project", p.startCreating("project"))
+
+	var sight struct {
+		Scrolls bool    `json:"scrolls"`
+		Bottom  float64 `json:"bottom"`
+		Window  float64 `json:"window"`
+		Ground  string  `json:"ground"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const form = document.querySelector('#form-project');
+		form.scrollTop = 0;
+		const row = document.querySelector('#project-submit').parentElement;
+		return {
+			scrolls: form.scrollHeight > form.clientHeight + 1,
+			bottom: document.querySelector('#project-submit').getBoundingClientRect().bottom,
+			window: form.getBoundingClientRect().bottom,
+			ground: getComputedStyle(row).backgroundColor,
+		};
+	})())`, &sight)
+
+	if !sight.Scrolls {
+		t.Fatal("the project form fits its window on a telephone, so this asks nothing")
+	}
+
+	if sight.Bottom > sight.Window+1 {
+		t.Errorf("with the form at its top, its button ends at %.0fpx and the window at %.0fpx", sight.Bottom, sight.Window)
+	}
+
+	if sight.Ground == "rgba(0, 0, 0, 0)" {
+		t.Error("the buttons stay in sight on no ground of their own, so the fields scroll through them")
+	}
+}

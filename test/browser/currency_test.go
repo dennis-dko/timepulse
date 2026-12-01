@@ -25,7 +25,7 @@ func TestAProjectsCurrencyIsPickedFromTheOnesInUse(t *testing.T) {
 	p.readyWorker()
 
 	p.run("open Projects", p.click(`.tab[data-view="projects"]`),
-		chromedp.WaitVisible("#form-project", chromedp.ByID))
+		p.startCreating("project"))
 
 	if n := p.count(picker + ` option`); n < 150 {
 		t.Errorf("the picker offers %d currencies, want every one in use", n)

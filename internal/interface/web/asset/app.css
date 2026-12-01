@@ -52,6 +52,10 @@
   --neon-glow: color-mix(in srgb, #8b46ec 36%, transparent);
   --glass: color-mix(in srgb, var(--surface) 72%, transparent);
   --glass-card: color-mix(in srgb, var(--surface) 80%, transparent);
+  /* The card's glass, denser, for what is pinned over a table's rows: at the
+     card's own 80 percent a fifth of a name passing beneath still showed
+     through, "ZEITR AUM" across a telephone's headings. */
+  --glass-pinned: color-mix(in srgb, var(--surface) 92%, transparent);
   --glass-line: color-mix(in srgb, var(--text) 12%, transparent);
 
   /* Controls as pills, as high as a finger needs, on a tint rather than inside a
@@ -1591,7 +1595,36 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
    as the window allows and scrolled inside beyond that, the page under it kept
    still - see openFormPopup. */
 .form-popup { display: flex; max-height: 100%; width: min(720px, 100%); }
-.form-popup > form.card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+
+/* The forms that create and correct a project, an account or a role stand in
+   their window and nowhere else since 2026-12-01: the button on the card
+   listing them opens them, where the form stood above the list and pushed it
+   half off the screen. */
+.popup-form { display: none; }
+.form-popup > .popup-form { display: block; }
+.form-popup > .card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+
+/* A short question - the second factor's code, a time for the clock - in a
+   window as wide as what it asks; and the role's switches in the columns they
+   are laid out in, three on a laptop. */
+.form-popup.narrow { width: min(520px, 100%); }
+.form-popup.wide { width: min(1100px, 100%); }
+
+/* The way to save or give up stays in sight while a long form scrolls inside
+   its window, on the window's own glass: on a telephone the project form's
+   buttons were scrolled out of reach under its fields. Narrow windows only - a
+   wide one's forms fit, but for the role's switches, under which the buttons
+   stand where a role was always saved from. */
+@media (max-width: 900px) {
+  .form-popup > form.card > .row:has(> button[type="submit"]) {
+    background: var(--glass-pinned);
+    bottom: -18px;
+    margin-inline: -18px;
+    padding: 12px 18px;
+    position: sticky;
+    z-index: 1;
+  }
+}
 body:has(.form-overlay) { overflow: hidden; }
 
 /* An export that asks first - everything, or the page on screen: a small menu of

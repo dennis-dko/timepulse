@@ -193,7 +193,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 
 	// The administrator's own row offers no correction, so somebody else's first.
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com", chromedp.ByQuery),
 		p.chooseOption(`#form-user select[name="role"]`, "user"),
