@@ -4939,24 +4939,45 @@ async function adoptBrowserDefaults() {
 
 // -------------------------------------------------------------------- views
 
+/**
+ * initialsOf is what stands for an account on a bar with no room for its name:
+ * the first letters of its first and last word, or of the one word there is.
+ * Array.from rather than an index, so a name beginning outside the basic plane
+ * is not cut in half.
+ */
+function initialsOf(name) {
+  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+
+  const letter = (word) => Array.from(word)[0].toLocaleUpperCase();
+
+  return words.length === 1 ? letter(words[0]) : letter(words[0]) + letter(words[words.length - 1]);
+}
+
 async function loadMe() {
   me = await api('/me');
   me.permissions = me.permissions ?? [];
 
   const who = $('#who');
+  const head = $('#account-head');
   if (me.authEnabled) {
-    who.replaceChildren(
-      el('strong', { text: me.user.name }),
-      el('span', {
-        text: ` · ${roleTitle(me.user.role) || t('role.none', 'no role')}`,
-      }),
-    );
+    const role = roleTitle(me.user.role) || t('role.none', 'no role');
+
+    who.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: ` · ${role}` }));
+    head?.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: role }));
   } else {
     who.replaceChildren(el('span', { text: t('auth.disabled', 'Authentication disabled') }));
+    head?.replaceChildren();
   }
 
   // The bar cuts the line short where it has no room; the whole of it is here.
   who.title = who.textContent;
+
+  // What a telephone's bar draws in place of the name: an attribute the
+  // stylesheet draws from, so the button's words stay the whole name.
+  const initials = me.authEnabled ? initialsOf(me.user.name) : '';
+  if (initials) who.dataset.initials = initials;
+  else delete who.dataset.initials;
 
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
