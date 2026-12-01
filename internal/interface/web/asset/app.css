@@ -3011,42 +3011,27 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
  *
  * Only until the script runs, which then moves the footer into the screen - see
  * placeFooter, and the rules after this one. Raised for as long as the screen is
- * up, the footer took a short window's bottom third from the form for good. */
+ * up, the footer took a short window's bottom third from the form for good. The
+ * pages' pill, floating its own margin above the window's edge, as it does once
+ * it is inside the screen. */
 body:has(#login-screen:not([hidden])) > .site-footer {
-  background: var(--bg);
-  border-radius: 0;
-  border-width: 1px 0 0;
-  box-shadow: none;
-  inset: auto 0 0;
-  margin: 0;
-  max-width: none;
-  width: auto;
+  bottom: 12px;
+  left: 0;
+  margin: 0 auto;
   position: fixed;
+  right: 0;
   z-index: 31;
 }
 
-/* Inside the sign-in screen, after the form: across the screen's whole width, the
- * screen's padding taken back at the sides and the bottom. The screen then covers
- * the window, and the footer scrolls with what it holds. On a ground of its own,
- * mostly the page's, so it reads over whatever part of the backdrop is behind it. */
-.login-screen:has(> .site-footer) { inset: 0; }
+/* Inside the sign-in screen, after the form. The screen then covers the window,
+ * and the footer scrolls with what it holds; the screen's padding under it is
+ * the 12 pixels the pages' footer floats above the window's edge. */
+.login-screen:has(> .site-footer) { inset: 0; padding-bottom: 12px; }
 
-/* A strip rather than the pages' pill: on the screen everybody sees first it
-   runs across the whole screen under the form, as it always has. */
-.login-screen > .site-footer::before,
-body:has(#login-screen:not([hidden])) > .site-footer::before { display: none; }
-
-.login-screen > .site-footer {
-  align-self: stretch;
-  backdrop-filter: blur(6px);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  border-radius: 0;
-  border-width: 1px 0 0;
-  box-shadow: none;
-  margin: 0 -20px -20px;
-  max-width: none;
-  width: auto;
-}
+/* The pages' own pill under its line of light, as the maintainer asked on
+   2026-12-01: on the screen everybody sees first it was a strip across the whole
+   screen, so the look changed at the moment somebody signed in. */
+.login-screen > .site-footer { margin: 20px auto 0; }
 
 /* Centred in the room above the footer, which is what pushes the footer to the
  * bottom of a window with room to spare. */

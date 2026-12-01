@@ -248,6 +248,39 @@ func TestTheSignInScreenShowsTheFooter(t *testing.T) {
 	}
 }
 
+// The sign-in screen's footer is the pages' own pill.
+//
+// Asked for by the maintainer on 2026-12-01: on the screen everybody sees first
+// the footer was a strip across the whole screen, without the line of light the
+// pages' footer floats under, so the application changed its look at the moment
+// somebody signed in.
+func TestTheSignInFooterIsThePagesPill(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a desktop", chromedp.EmulateViewport(1280, 900))
+	p.run("wait for the sign-in form", chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	read := `JSON.stringify((() => {
+		const footer = document.querySelector('#site-footer');
+		const style = getComputedStyle(footer);
+		const line = getComputedStyle(footer, '::before');
+
+		return [style.borderTopLeftRadius, style.backgroundColor, style.boxShadow, style.maxWidth,
+			String(Math.round(footer.getBoundingClientRect().width)), line.display, line.backgroundImage].join(' | ');
+	})())`
+
+	var signIn, page string
+
+	p.evalJSON(read, &signIn)
+	p.readyAdmin()
+	p.evalJSON(read, &page)
+
+	if signIn != page {
+		t.Errorf("on the sign-in screen the footer is\n  %s\nand on every other page\n  %s", signIn, page)
+	}
+}
+
 // On a telephone the mark keeps to its own place beside the footer's text.
 //
 // The corners are taken out of the flow on a wide screen and put back into it on
@@ -383,7 +416,9 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 		}
 	}
 
-	// And a window with room keeps the footer at its bottom edge, where it was.
+	// And a window with room keeps the footer at its foot - floating the 12
+	// pixels above the window's edge that the pages' footer does, since the
+	// sign-in screen's footer became their pill on 2026-12-01.
 	p.run("a laptop", chromedp.EmulateViewport(1280, 800))
 
 	var bottom struct {
@@ -396,7 +431,8 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 		window: window.innerHeight,
 	})`, &bottom)
 
-	if math.Abs(bottom.Footer-bottom.Window) > 1 {
-		t.Errorf("on a laptop the footer ends at %.0fpx of a %.0fpx window", bottom.Footer, bottom.Window)
+	if math.Abs(bottom.Window-bottom.Footer-12) > 1 {
+		t.Errorf("on a laptop the footer ends at %.0fpx of a %.0fpx window, want it 12px above the edge",
+			bottom.Footer, bottom.Window)
 	}
 }
