@@ -31,7 +31,7 @@ func TestTheInstallerWearsTheApplicationsLook(t *testing.T) {
 	values := func(source []byte, token string) []string {
 		var found []string
 
-		for _, m := range regexp.MustCompile(`(?m)` + regexp.QuoteMeta(token) + `:\s*([^;]+);`).FindAllSubmatch(source, -1) {
+		for _, m := range regexp.MustCompile(`(?m)`+regexp.QuoteMeta(token)+`:\s*([^;]+);`).FindAllSubmatch(source, -1) {
 			found = append(found, string(m[1]))
 		}
 
