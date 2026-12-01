@@ -261,3 +261,92 @@ func TestOnAPhoneATableKeepsItsActionsInSight(t *testing.T) {
 		}
 	}
 }
+
+// The row's actions are on the card's own ground, not on a white of their own.
+//
+// The column is pinned to the card's right-hand edge, so that on a telephone a
+// table too wide for its card passes beneath it, and it was drawn in the opaque
+// colour of a card so nothing passing beneath showed through. Since the cards
+// became glass that colour was a white block down the right of every table,
+// tables that fit their card included - asked about by the maintainer on
+// 2026-12-01. Where the table fits, the cells are as clear as the others; where
+// it scrolls beneath them they are the card's glass, softened, and so is a long
+// table's pinned heading - a denser glass of the card's colour, so that a name
+// passing beneath does not show through.
+func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	for i := 1; i <= 12; i++ {
+		if status := p.askThePage("POST", "/projects",
+			fmt.Sprintf(`JSON.stringify({ name: 'Project %02d', startDate: '2026-09-01' })`, i)); status != "201" {
+			t.Fatalf("creating project %d answered %s", i, status)
+		}
+	}
+
+	p.run("open the projects", chromedp.EmulateViewport(1280, 900),
+		p.click(`.tab[data-view="projects"]`), chromedp.Evaluate(`refreshAll()`, nil))
+	p.waitForRows("#table-projects tbody tr", 12)
+
+	var ground struct {
+		Card    string `json:"card"`
+		Cell    string `json:"cell"`
+		Action  string `json:"action"`
+		Heading string `json:"heading"`
+		Blur    string `json:"blur"`
+		Under   string `json:"under"`
+	}
+
+	read := `JSON.stringify((() => {
+		const table = document.querySelector('#table-projects');
+		const style = (el) => getComputedStyle(el);
+		return {
+			card: style(table.closest('.card')).backgroundColor,
+			cell: style(table.querySelector('tbody td')).backgroundColor,
+			action: style(table.querySelector('tbody td.actions')).backgroundColor,
+			heading: style(table.querySelector('thead th')).backgroundColor,
+			blur: style(table.querySelector('tbody td.actions')).backdropFilter,
+			under: style(table.querySelector('thead th')).backdropFilter,
+		};
+	})())`
+
+	p.evalJSON(read, &ground)
+
+	if ground.Action != ground.Cell {
+		t.Errorf("on a wide screen the actions' cells are %s and the others %s; a table that fits shows no column of its own",
+			ground.Action, ground.Cell)
+	}
+
+	if !glassOf(ground.Card, ground.Heading) || ground.Under == "none" {
+		t.Errorf("a long table's pinned heading is %s with backdrop %q on a card of %s; want the card's glass, softened",
+			ground.Heading, ground.Under, ground.Card)
+	}
+
+	p.run("a telephone", chromedp.EmulateViewport(390, 844))
+	p.waitEvaluates("the narrow layout", `String(innerWidth)`, "390")
+	p.evalJSON(read, &ground)
+
+	if !glassOf(ground.Card, ground.Action) || ground.Blur == "none" {
+		t.Errorf("on a telephone the actions' cells are %s with backdrop %q on a card of %s; want the card's glass, softened",
+			ground.Action, ground.Blur, ground.Card)
+	}
+}
+
+// glassOf answers whether a colour is the card's own, as dense as the card's
+// glass or denser but still glass, so that it is the card's ground rather than
+// a white of its own. The colours come as the browser serialises a color-mix.
+func glassOf(card, colour string) bool {
+	var cr, cg, cb, ca, r, g, b, a float64
+
+	if _, err := fmt.Sscanf(card, "color(srgb %f %f %f / %f)", &cr, &cg, &cb, &ca); err != nil {
+		return false
+	}
+
+	if _, err := fmt.Sscanf(colour, "color(srgb %f %f %f / %f)", &r, &g, &b, &a); err != nil {
+		return false
+	}
+
+	return r == cr && g == cg && b == cb && a >= ca && a < 1
+}

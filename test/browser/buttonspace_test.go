@@ -4,6 +4,7 @@ package browser
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 
@@ -11,8 +12,9 @@ import (
 )
 
 // measureButtonSpace answers with every button on the open screen that stands
-// further from or nearer to a neighbour than the button space, which app.css
-// declares as --button-space.
+// further from or nearer to a neighbour than it should: the button space beside
+// it, which app.css declares as --button-space, and a line above it and below
+// it, which it declares as --line-space.
 //
 // Beside a button: the nearest element in the same row of its own container.
 // Above it: the nearest element above the row the button stands in - or above
@@ -20,7 +22,9 @@ import (
 // not one beside it, as a card's title is beside the arrows in its head. A
 // button that ends level with a labelled field beside it is measured from the
 // top of its row, because what stands above the button there is the field's
-// own caption.
+// own caption. Below it: the nearest element under that row or button, where
+// anything follows it in its container; at the container's foot its padding is
+// the space, and the cards' is the same line.
 //
 // Left out, each for its reason: a screen's tabs and the bar's controls, which
 // are navigation; a table's buttons, which are a row's; a pager's arrows and a
@@ -30,9 +34,11 @@ import (
 // space rather than to the space.
 const measureButtonSpace = `JSON.stringify((() => {
 	const space = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--button-space'));
-	// Without it every comparison below is with NaN, which is false, so a page
+	const line = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--line-space'));
+	// Without them every comparison below is with NaN, which is false, so a page
 	// with no token at all would pass.
 	if (!Number.isFinite(space)) return ['the stylesheet declares no --button-space to measure against'];
+	if (!Number.isFinite(line)) return ['the stylesheet declares no --line-space to measure against'];
 	const shown = (el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
 	// What a reader sees beside or above a button: not an empty paragraph waiting
 	// for a verdict, whose margins collapse through it so it stands flush on what
@@ -68,16 +74,34 @@ const measureButtonSpace = `JSON.stringify((() => {
 		const standing = button.parentElement.matches(holders) ? button : button.parentElement;
 		if (!standing.parentElement?.matches(holders)) continue;
 
-		const top = standing.getBoundingClientRect().top;
+		// A button that reads as a link is measured from its words, as the link the
+		// line was taken from is: the room round them is not space anybody sees.
+		const inset = (side) => (standing.matches('button.link') ? parseFloat(getComputedStyle(standing)['padding' + side]) : 0);
+		const top = standing.getBoundingClientRect().top + inset('Top');
+		const bottom = standing.getBoundingClientRect().bottom - inset('Bottom');
 		let above = standing.previousElementSibling;
 		while (above && (!seen(above) || above.getBoundingClientRect().bottom > top + 1)) above = above.previousElementSibling;
-		if (!above) continue;
 
-		const gap = top - above.getBoundingClientRect().bottom;
-		const atATilesFoot = button.closest('.glance-tile') && button === button.parentElement.lastElementChild;
+		if (above) {
+			const gap = top - above.getBoundingClientRect().bottom;
+			const atATilesFoot = button.closest('.glance-tile') && button === button.parentElement.lastElementChild;
 
-		if (atATilesFoot ? gap < space - 1 : Math.abs(gap - space) > 1) {
-			problems.push(name + ': ' + Math.round(gap) + 'px below ' + (above.id || above.className || above.tagName));
+			if (atATilesFoot ? gap < line - 1 : Math.abs(gap - line) > 1) {
+				problems.push(name + ': ' + Math.round(gap) + 'px below ' + (above.id || above.className || above.tagName));
+			}
+		}
+
+		// Below, where something follows: the same line as above, so that a row of
+		// buttons with text under it does not sit on that text. Not under a card's
+		// head - a heading with a link beside it - which keeps the heading's own
+		// space from what follows, as every card's title does.
+		const head = standing !== button && standing.querySelector(':scope > h2, :scope > h3');
+		let below = standing.nextElementSibling;
+		while (below && (!seen(below) || below.getBoundingClientRect().top < bottom - 1)) below = below.nextElementSibling;
+
+		if (below && !head && Math.abs(below.getBoundingClientRect().top - bottom - line) > 1) {
+			problems.push(name + ': ' + Math.round(below.getBoundingClientRect().top - bottom) + 'px above '
+				+ (below.id || below.className || below.tagName));
 		}
 	}
 
@@ -91,11 +115,58 @@ const measureButtonSpace = `JSON.stringify((() => {
 // from everything else, left, right, above and below. Measured before the
 // change, a row's buttons stood 8, 10 or 12 pixels apart, and a button or a
 // row of them 13, 14, 16, 18, 20 or 22 pixels under what it followed - each
-// figure the work of whichever rule applied there. One token decides it now.
+// figure the work of whichever rule applied there. One token decided it. On
+// 2026-12-01 the maintainer asked for a line above and below instead, the
+// distance of the link to the Android app, and nothing measured what stood
+// under a button: a row of them stood 8 pixels over the fold under it, or
+// none at all. Beside one another they keep the button space.
 func TestEveryButtonStandsTheButtonSpaceFromItsNeighbours(t *testing.T) {
 	t.Parallel()
 
 	walkEveryScreen(t, (*page).check)
+}
+
+// TestALineIsWhereTheAndroidAppsLinkStands holds the line every button and every
+// fold keeps from what is around it to the measure the maintainer named on
+// 2026-12-01: the link to the Android app, whose words stand that far under the
+// sentence above them. Without it the line is a number in the stylesheet that
+// nothing ties to what was asked for.
+func TestALineIsWhereTheAndroidAppsLinkStands(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a desktop", chromedp.EmulateViewport(1280, 900))
+	p.readyWorker()
+	p.showView("settings")
+	p.showTabOf("#install-card")
+
+	var measured struct {
+		Words float64 `json:"words"`
+		Line  float64 `json:"line"`
+		Fold  float64 `json:"fold"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const link = document.querySelector('#install-android-link');
+		const above = link.parentElement.previousElementSibling.getBoundingClientRect();
+		const root = getComputedStyle(document.documentElement);
+
+		return {
+			words: link.getBoundingClientRect().top + parseFloat(getComputedStyle(link).paddingTop) - above.bottom,
+			line: parseFloat(root.getPropertyValue('--line-space')),
+			fold: parseFloat(root.getPropertyValue('--fold-space')),
+		};
+	})())`, &measured)
+
+	if !(math.Abs(measured.Words-measured.Line) <= 1) {
+		t.Errorf("the link to the Android app stands %.1fpx under the sentence above it, and the line is %.1fpx",
+			measured.Words, measured.Line)
+	}
+
+	if measured.Fold != measured.Line {
+		t.Errorf("a fold keeps %.1fpx from what is around it and a button %.1fpx; both were asked to keep a line",
+			measured.Fold, measured.Line)
+	}
 }
 
 // walkEveryScreen opens every screen of somebody who administers and of somebody
