@@ -159,7 +159,7 @@ func TestTheChangeLogLeavesAsADocumentOfWhatItWasNarrowedTo(t *testing.T) {
 	p.waitForText(`#changes-card .pager .pager-page`, "Page 1 of 2")
 
 	before := p.documentsAsked()
-	p.run("export the log", p.click("#changes-pdf"))
+	p.run("export the log", p.exportAs("#changes-pdf", "all"))
 
 	every := p.documentAsked(before, "#changes-pdf")
 	table := every.table(t, 0)
@@ -181,7 +181,7 @@ func TestTheChangeLogLeavesAsADocumentOfWhatItWasNarrowedTo(t *testing.T) {
 	p.waitForText(`#changes-card .pager .pager-range`, "1–10 of 12")
 
 	before = p.documentsAsked()
-	p.run("export the role changes", p.click("#changes-pdf"))
+	p.run("export the role changes", p.exportAs("#changes-pdf", "all"))
 
 	roles := p.documentAsked(before, "#changes-pdf")
 
@@ -200,7 +200,7 @@ func TestTheChangeLogLeavesAsADocumentOfWhatItWasNarrowedTo(t *testing.T) {
 	p.waitForText(`#table-changes tbody tr:first-child`, "reviewer-01")
 
 	before = p.documentsAsked()
-	p.run("export them oldest first", p.click("#changes-pdf"))
+	p.run("export them oldest first", p.exportAs("#changes-pdf", "all"))
 
 	oldest := p.documentAsked(before, "#changes-pdf")
 

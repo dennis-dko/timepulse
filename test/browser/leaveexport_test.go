@@ -96,7 +96,7 @@ func TestTheWorkingTimeLeavesAsASpreadsheetOfTheMonthOnScreen(t *testing.T) {
 		};
 	})()`, nil))
 
-	p.run("export the month", p.click("#workday-xlsx"))
+	p.run("export the month", p.exportAs("#workday-xlsx", "all"))
 	p.waitEvaluates("the spreadsheet was asked for", `String(window.__sheets.length)`, "1")
 
 	var asked struct {

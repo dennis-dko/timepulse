@@ -56,7 +56,7 @@ func TestEveryEvaluationLeavesAsAWorkbookToo(t *testing.T) {
 		p.atRest()
 
 		before := p.workbooksAsked()
-		p.run("export "+screen.button, p.click(screen.button))
+		p.run("export "+screen.button, p.export(screen.button))
 
 		book := p.workbookAnswered(before, screen.button)
 		sheet := book.GetSheetList()[0]
@@ -87,7 +87,7 @@ func TestEveryEvaluationLeavesAsAWorkbookToo(t *testing.T) {
 		p.atRest()
 
 		before := p.documentsAsked()
-		p.run("export "+screen.button, p.click(screen.button))
+		p.run("export "+screen.button, p.export(screen.button))
 
 		asked := p.documentAsked(before, screen.button)
 

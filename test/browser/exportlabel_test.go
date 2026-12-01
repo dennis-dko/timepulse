@@ -61,7 +61,7 @@ func TestTheExportButtonDoesNotKeepSayingPreparing(t *testing.T) {
 
 	p.run("ask for the document",
 		chromedp.WaitVisible("#overtime-pdf", chromedp.ByID),
-		p.click("#overtime-pdf"))
+		p.exportAs("#overtime-pdf", "all"))
 
 	// Waited on the request being in flight rather than on the words, so the case
 	// says which half went wrong if it stalls.
