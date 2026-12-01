@@ -24,6 +24,7 @@
   --violet: #8b46ec;
   --sheen: rgb(255 255 255 / 0.35);
   --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --button-float: 0 2px 10px rgb(4 10 24 / 10%);
   --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --radius: 10px;
 
@@ -52,6 +53,10 @@
   --neon-glow: color-mix(in srgb, #8b46ec 36%, transparent);
   --glass: color-mix(in srgb, var(--surface) 72%, transparent);
   --glass-card: color-mix(in srgb, var(--surface) 80%, transparent);
+  /* The card's glass, denser, for what is pinned over a table's rows: at the
+     card's own 80 percent a fifth of a name passing beneath still showed
+     through, "ZEITR AUM" across a telephone's headings. */
+  --glass-pinned: color-mix(in srgb, var(--surface) 92%, transparent);
   --glass-line: color-mix(in srgb, var(--text) 12%, transparent);
 
   /* Controls as pills, as high as a finger needs, on a tint rather than inside a
@@ -60,18 +65,27 @@
   --control: 48px;
   --pill: 999px;
 
-  /* The space between a button and whatever stands beside, above or below it,
-     the same in every direction - asked for by the maintainer on 2026-11-25.
-     Before it a row of buttons stood 8, 10 or 12 pixels apart and 13 to 22
-     below what it followed, depending on which rule happened to apply. */
+  /* The space between buttons beside one another, and the margins of a card's
+     paragraphs - asked for by the maintainer on 2026-11-25. Before it a row of
+     buttons stood 8, 10 or 12 pixels apart, depending on which rule happened to
+     apply. */
   --button-space: 12px;
 
+  /* A line: what stands above and below a button, a row of buttons and a fold.
+     The maintainer's measure on 2026-12-01 was the link to the Android app,
+     whose words stand this far under the sentence above them - a line of the
+     cards' text, near enough - where a button stood the button space under its
+     text and 8 pixels, or nothing, over the text below it. A card's padding is
+     the same, so at a card's edges its own padding is the space. */
+  --line-space: 18px;
+
   /* The space round a fold - above its line, under it and before what it
-     unfolds - a little less than the button space and the same at every width,
-     as the maintainer asked on 2026-11-30. It was the button space, and with an
-     empty line and a finger's padding added to it, how to write a booking stood
-     44 pixels under its button and 56 on a telephone. */
-  --fold-space: 8px;
+     unfolds - the same at every width since 2026-11-30, and the line since
+     2026-12-01, as the maintainer asked: 8 pixels read as the fold stuck to
+     what it followed. Before 2026-11-30 a finger's padding and an empty line
+     added to the button space stood how to write a booking 44 pixels under its
+     button, and 56 on a telephone. */
+  --fold-space: var(--line-space);
 
   /* Log levels. Own variables rather than reusing --danger and --accent:
      a log line is read as a category, and four levels that all render as
@@ -112,6 +126,7 @@
     --violet: #9a6cff;
     --sheen: rgb(255 255 255 / 0.07);
     --float: 0 4px 14px rgb(0 0 0 / 30%);
+    --button-float: 0 2px 10px rgb(0 0 0 / 38%);
     --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
     --log-warn: #d8a657;
     --log-error: #f07a6a;
@@ -144,6 +159,7 @@
   --violet: #9a6cff;
   --sheen: rgb(255 255 255 / 0.07);
   --float: 0 4px 14px rgb(0 0 0 / 30%);
+  --button-float: 0 2px 10px rgb(0 0 0 / 38%);
   --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
   --log-warn: #d8a657;
   --log-error: #f07a6a;
@@ -175,6 +191,7 @@
   --violet: #8b46ec;
   --sheen: rgb(255 255 255 / 0.35);
   --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --button-float: 0 2px 10px rgb(4 10 24 / 10%);
   --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --log-warn: #9a6700;
   --log-error: #b3261e;
@@ -624,6 +641,24 @@ main {
 /* A paragraph in a card stands as far from a button as anything does. */
 .card p { margin-block: var(--button-space); }
 
+/* A row of buttons, and a button standing alone, a line from what is above and
+   from what is below it. A row of links is left as it is: the link to the
+   Android app is the measure, and its words already stand a line away. */
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions):has(> button),
+:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+  margin-block: var(--line-space);
+}
+
+/* A block, so that its margin and the paragraph's above it collapse into the
+   larger: inline, the two were added together. */
+:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+  display: block;
+  width: fit-content;
+}
+
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions, button):first-child { margin-top: 0; }
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions, button):last-child { margin-bottom: 0; }
+
 .card-head {
   display: flex;
   flex-wrap: wrap;
@@ -911,14 +946,15 @@ button {
   font: inherit;
   font-weight: 500;
   padding: 9px 16px;
-  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease, transform 0.15s ease;
 }
 
 /* The buttons that act - the form's own answer and every other - are as high as
    the fields beside them. The bar's title, the screen's tabs, a link in a row
    and the small ones inside a field keep their own sizes; :where keeps this as
    weak as the rule above, so each of those wins with a rule of its own. The
-   list is written twice more, for the shadow below and for a touch screen. */
+   list is written three times more: for the shadow below, for the lift under
+   the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)) {
   min-height: var(--control);
@@ -935,6 +971,18 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
 }
 
 button:hover { filter: brightness(1.08); }
+
+/* And lifted a pixel, floating as in the example the maintainer chose - asked
+   for on 2026-12-01, when a button only grew lighter under the pointer. Not one
+   that is turned off, and not where somebody asked for less motion. */
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)):hover {
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:hover { transform: none; }
+}
 
 button:disabled {
   cursor: not-allowed;
@@ -1223,8 +1271,12 @@ button.danger:not(.link) {
  * the table rather than to the cell, and it scrolled away with the first row. */
 .table-wrap.paged { max-height: min(70vh, 48rem); overflow-y: auto; }
 
+/* On the card's glass, softened, so that the rows passing beneath it neither
+   show through nor stand out as a white band: an opaque white was a stripe
+   across every long table once the cards became glass. */
 .table-wrap.paged thead th {
-  background: var(--surface);
+  backdrop-filter: blur(18px) saturate(1.3);
+  background: var(--glass-pinned);
   box-shadow: inset 0 -1px 0 var(--border);
   position: sticky;
   top: 0;
@@ -1356,19 +1408,16 @@ td.actions > * { white-space: nowrap; }
 /* The row's actions stay at the card's right-hand edge while a table too wide for
    it scrolls, and the other columns pass beneath them. On a telephone every
    table with actions was that wide, and edit, delete and reset a password lay
-   past the edge, reached by a swipe nothing announced. Opaque, in the card's own
-   colour, so nothing passing beneath shows through - and in the row's tint where
-   the row has one, mixed into the card's colour for the same reason. Where the
-   table fits, sticking changes nothing. */
+   past the edge, reached by a swipe nothing announced. Where the table fits,
+   sticking changes nothing, and the cells are as clear as the others: drawn in
+   the card's opaque colour everywhere, they were a white column down every
+   table once the cards became glass, which the maintainer asked about on
+   2026-12-01. Where it scrolls beneath them, see the narrow windows below. */
 td.actions,
 th.actions {
-  background: var(--surface);
   position: sticky;
   right: 0;
 }
-
-tbody tr.clickable:hover td.actions { background: var(--bg); }
-tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 
 /* Text keeps a width of its own while the table around it scrolls. Folded to its
    longest word, a long name stood as a column of single words - beside actions
@@ -1381,8 +1430,18 @@ td.text { min-width: 9em; }
    typing error rather than as text that goes on. Narrow windows only: a wide
    one's tables fit, and keep the plain column they had. */
 @media (max-width: 900px) {
+  /* On the card's glass, softened, so a name passing beneath neither shows
+     through nor turns the column white - and in the row's tint where the row
+     has one. */
   td.actions,
-  th.actions { box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%); }
+  th.actions {
+    backdrop-filter: blur(18px) saturate(1.3);
+    background: var(--glass-pinned);
+    box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%);
+  }
+
+  tbody tr.clickable:hover td.actions { background: var(--bg); }
+  tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--glass-pinned)); }
 }
 
 th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
@@ -1591,7 +1650,36 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
    as the window allows and scrolled inside beyond that, the page under it kept
    still - see openFormPopup. */
 .form-popup { display: flex; max-height: 100%; width: min(720px, 100%); }
-.form-popup > form.card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+
+/* The forms that create and correct a project, an account or a role stand in
+   their window and nowhere else since 2026-12-01: the button on the card
+   listing them opens them, where the form stood above the list and pushed it
+   half off the screen. */
+.popup-form { display: none; }
+.form-popup > .popup-form { display: block; }
+.form-popup > .card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+
+/* A short question - the second factor's code, a time for the clock - in a
+   window as wide as what it asks; and the role's switches in the columns they
+   are laid out in, three on a laptop. */
+.form-popup.narrow { width: min(520px, 100%); }
+.form-popup.wide { width: min(1100px, 100%); }
+
+/* The way to save or give up stays in sight while a long form scrolls inside
+   its window, on the window's own glass: on a telephone the project form's
+   buttons were scrolled out of reach under its fields. Narrow windows only - a
+   wide one's forms fit, but for the role's switches, under which the buttons
+   stand where a role was always saved from. */
+@media (max-width: 900px) {
+  .form-popup > form.card > .row:has(> button[type="submit"]) {
+    background: var(--glass-pinned);
+    bottom: -18px;
+    margin-inline: -18px;
+    padding: 12px 18px;
+    position: sticky;
+    z-index: 1;
+  }
+}
 body:has(.form-overlay) { overflow: hidden; }
 
 /* An export that asks first - everything, or the page on screen: a small menu of
@@ -1684,13 +1772,16 @@ body:has(.form-overlay) { overflow: hidden; }
 /* Clear of the footer the sign-in screen raises, by its own measured height. */
 body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-height, 56px) + 16px); }
 
+/* Glass, as every card is - the maintainer's choice on 2026-12-01 - where it was
+   a white card on a shadow of its own. */
 .toast-note {
   align-items: flex-start;
   animation: toast-in 180ms ease-out;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08);
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  box-shadow: var(--float);
   display: flex;
   gap: 10px;
   overflow: hidden;
@@ -1711,12 +1802,17 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   from { opacity: 0; transform: translateY(12px) scale(.98); }
 }
 
-/* A shape as well as a colour: a tick for done, a mark for wrong. */
+/* A shape as well as a colour: a tick for done, a mark for wrong - on a ring of
+   its own colour. */
 .toast-icon {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 50%;
+  box-sizing: content-box;
   fill: none;
   flex: none;
   height: 20px;
   margin-top: 1px;
+  padding: 3px;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1738,17 +1834,6 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 /* Long values - a path, a URL, a token - have to wrap rather than run out of
  * the box, which is what an unbroken token used to do. */
 .toast-text { overflow-wrap: anywhere; }
-
-/* How often the same news came while it was up. */
-.toast-count {
-  background: var(--bg);
-  border-radius: 999px;
-  color: var(--muted);
-  flex: none;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 1px 7px;
-}
 
 .toast-close {
   background: none;
@@ -1776,14 +1861,14 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 .toast-close:hover,
 .toast-close:focus-visible { background: var(--bg); color: var(--text); }
 
-/* The time left, running down along the foot; held while it is being read. */
+/* The time left, running down along the foot in the neon; held while it is
+   being read. */
 .toast-timer {
   animation: toast-timer linear forwards;
-  background: currentColor;
+  background: var(--neon);
   bottom: 0;
-  height: 3px;
+  height: 2px;
   left: 0;
-  opacity: .4;
   position: absolute;
   transform-origin: left;
   width: 100%;
@@ -1878,16 +1963,38 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
    text put straight into it becomes an anonymous item of the same column.
    
    This holds for every banner, including the one an administrator writes. */
+/* A state worth knowing, as a card of glass floating under the bar, as wide as
+   the screen's cards, with a narrow edge in the colour of its kind - the
+   maintainer's choice on 2026-12-01 from three drawn side by side. It was an
+   amber strip across the whole window, which over the backdrop read as a band
+   drawn through the picture. */
 .banner {
-  background: color-mix(in srgb, #d68910 18%, var(--surface));
-  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  box-shadow: var(--float);
   display: grid;
   font-size: 14px;
   grid-template-columns: minmax(0, 76ch);
-  justify-content: center;
-  padding: 10px 20px;
+  justify-content: start;
+  margin: 10px auto 0;
+  max-width: calc(min(clamp(1080px, 56vw, 1440px), 100%) - 40px);
+  padding: 10px 20px 10px 24px;
+  position: relative;
   text-align: left;
   text-wrap: pretty;
+}
+
+.banner::before {
+  background: #d68910;
+  border-radius: 0 4px 4px 0;
+  bottom: 8px;
+  content: '';
+  left: 0;
+  position: absolute;
+  top: 8px;
+  width: 4px;
 }
 
 .banner[hidden] { display: none; }
@@ -1963,11 +2070,8 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 
 /* Maintenance is not the same kind of news as an announcement, so it does not
    look the same. Stronger, and it sits above the announcement banner. */
-.banner-warn {
-  background: color-mix(in srgb, var(--danger) 16%, var(--surface));
-  border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
-  font-weight: 500;
-}
+.banner-warn { font-weight: 500; }
+.banner-warn::before { background: var(--danger); }
 
 .row { display: flex; gap: var(--button-space); flex-wrap: wrap; }
 
@@ -2014,7 +2118,7 @@ button.secondary {
   backdrop-filter: blur(10px);
   background: var(--glass);
   border: 1px solid var(--glass-line);
-  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
+  box-shadow: var(--button-float), inset 0 1px 0 var(--sheen);
   color: var(--text);
 }
 
@@ -2266,6 +2370,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 .login-fields > .login-error,
 .login-actions { margin-left: calc(var(--login-words) + 14px); }
+
+/* A line under the fields, as every row of buttons stands: the column's gap is
+   the button space, and the rest is margin, which a flex column adds to its gap
+   rather than collapsing with it. */
+.login-fields > .login-actions { margin-block: calc(var(--line-space) - 12px); }
+.login-fields > .login-actions:last-child { margin-bottom: 0; }
 
 /* The primary action at the right-hand end, under the end of the fields, and
  * the passkey beside it. Reversed rather than written the other way round in the
@@ -2950,42 +3060,27 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
  *
  * Only until the script runs, which then moves the footer into the screen - see
  * placeFooter, and the rules after this one. Raised for as long as the screen is
- * up, the footer took a short window's bottom third from the form for good. */
+ * up, the footer took a short window's bottom third from the form for good. The
+ * pages' pill, floating its own margin above the window's edge, as it does once
+ * it is inside the screen. */
 body:has(#login-screen:not([hidden])) > .site-footer {
-  background: var(--bg);
-  border-radius: 0;
-  border-width: 1px 0 0;
-  box-shadow: none;
-  inset: auto 0 0;
-  margin: 0;
-  max-width: none;
-  width: auto;
+  bottom: 12px;
+  left: 0;
+  margin: 0 auto;
   position: fixed;
+  right: 0;
   z-index: 31;
 }
 
-/* Inside the sign-in screen, after the form: across the screen's whole width, the
- * screen's padding taken back at the sides and the bottom. The screen then covers
- * the window, and the footer scrolls with what it holds. On a ground of its own,
- * mostly the page's, so it reads over whatever part of the backdrop is behind it. */
-.login-screen:has(> .site-footer) { inset: 0; }
+/* Inside the sign-in screen, after the form. The screen then covers the window,
+ * and the footer scrolls with what it holds; the screen's padding under it is
+ * the 12 pixels the pages' footer floats above the window's edge. */
+.login-screen:has(> .site-footer) { inset: 0; padding-bottom: 12px; }
 
-/* A strip rather than the pages' pill: on the screen everybody sees first it
-   runs across the whole screen under the form, as it always has. */
-.login-screen > .site-footer::before,
-body:has(#login-screen:not([hidden])) > .site-footer::before { display: none; }
-
-.login-screen > .site-footer {
-  align-self: stretch;
-  backdrop-filter: blur(6px);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  border-radius: 0;
-  border-width: 1px 0 0;
-  box-shadow: none;
-  margin: 0 -20px -20px;
-  max-width: none;
-  width: auto;
-}
+/* The pages' own pill under its line of light, as the maintainer asked on
+   2026-12-01: on the screen everybody sees first it was a strip across the whole
+   screen, so the look changed at the moment somebody signed in. */
+.login-screen > .site-footer { margin: 20px auto 0; }
 
 /* Centred in the room above the footer, which is what pushes the footer to the
  * bottom of a window with room to spare. */
@@ -3690,7 +3785,7 @@ a.tab:hover {
    the switches. They sit above the legend rather than below it: pressing view
    jumps to the rights, and the way out of a role that is only being shown has
    to be where the eye lands rather than a screen further down. */
-#form-role .row { margin-top: var(--button-space); }
+#form-role .row { margin-top: var(--line-space); }
 
 /* A field that cannot be typed into should not look like one that can.
    The rights of a shipped role are visibly fixed - the boxes are greyed and
@@ -4034,8 +4129,11 @@ input[readonly]:focus, textarea[readonly]:focus {
 .glance-when { color: var(--muted); font-size: 12px; }
 
 /* At the foot of its tile, so the links of a row of tiles stand on one line, and
-   with its own padding moved out, so its words line up with the figure above. */
-.glance-tile > button.link { margin: auto 0 0 -6px; }
+   with its own padding moved out, so its words line up with the figure above.
+   Padded so that its words stand at least a line under what is above them, with
+   the tile's gap, as the link to the Android app does - the measure since
+   2026-12-01. */
+.glance-tile > button.link { margin: auto 0 0 -6px; padding: 6px; }
 
 /* Big enough to hit with a thumb.
 

@@ -64,4 +64,16 @@ func TestANewTokenIsShownOverTheScreen(t *testing.T) {
 		t.Errorf("after Done the window is open %v and the value %q is still in the document",
 			p.visible("#token-secret"), p.text("#token-secret-value"))
 	}
+
+	// A press beside the window is a way out as well, since 2026-12-01, and it
+	// forgets the value as Done does.
+	p.run("make another", chromedp.SendKeys(`#form-token input[name="name"]`, "Tablet", chromedp.ByQuery),
+		p.click(`#form-token button[type="submit"]`),
+		chromedp.WaitVisible("#token-secret", chromedp.ByID),
+		chromedp.MouseClickXY(8, 400))
+	p.waitGone("#token-secret")
+
+	if value := p.text("#token-secret-value"); value != "" {
+		t.Errorf("a press beside the window closed it with the value %q still in the document", value)
+	}
 }

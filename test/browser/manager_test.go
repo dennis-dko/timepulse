@@ -137,7 +137,7 @@ func TestTheTeamRightsAreOfferedOnlyWhileTheInstallationHasManagers(t *testing.T
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open Roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list", chromedp.ByID))
 	p.waitForNode(`#permission-list input[value="timesheets:read:own"]`)
 

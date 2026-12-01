@@ -61,7 +61,7 @@ func TestANewProjectStartsTodayAndHasNoEnd(t *testing.T) {
 	p.becomeWorker()
 
 	p.run("open the projects", p.click(`.tab[data-view="projects"]`),
-		chromedp.WaitVisible("#form-project", chromedp.ByID))
+		p.startCreating("project"))
 
 	start := p.value(`#form-project input[name="startDate"]`)
 	end := p.value(`#form-project input[name="endDate"]`)
@@ -115,7 +115,7 @@ func TestAProjectCanBeCorrectedAndItsOptionalFieldsEmptied(t *testing.T) {
 	p.becomeWorker()
 
 	p.run("make one", p.click(`.tab[data-view="projects"]`),
-		chromedp.WaitVisible("#form-project", chromedp.ByID),
+		p.startCreating("project"),
 		chromedp.SetValue(`#form-project input[name="name"]`, "Dachsanierung",
 			chromedp.ByQuery),
 		chromedp.SetValue(`#form-project input[name="endDate"]`, "2027-03-31",

@@ -64,7 +64,7 @@ func TestAWorkingDayIsRecordedBesideTheHoursBookedOnIt(t *testing.T) {
 	p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
 		WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))
 
-	p.run("export the month", p.click("#workday-pdf"))
+	p.run("export the month", p.exportAs("#workday-pdf", "all"))
 
 	document, err := os.ReadFile(waitForDownload(t, into, ".pdf"))
 	if err != nil {

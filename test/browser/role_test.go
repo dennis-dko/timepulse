@@ -101,7 +101,7 @@ func TestTheRightsAreShownInWordsWithALegend(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list", chromedp.ByID))
 
 	// The list is a container in the markup and its rows arrive with the answer
@@ -281,7 +281,7 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 
 		return {
 			air: box.top - rights.bottom,
-			space: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--button-space')),
+			space: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--line-space')),
 			// Earlier in the document than the legend, which is what puts them
 			// where the eye lands after the jump.
 			beforeLegend: Boolean(
@@ -295,11 +295,12 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 			"than the rights this jumped to")
 	}
 
-	// Clear of the switches by the space every button keeps from what is around
-	// it - the maintainer's rule since 2026-11-25, where this asked for at least
-	// 16 pixels and the stylesheet gave 22.
+	// Clear of the switches by the line every button keeps from what is around
+	// it - the maintainer's rule since 2026-12-01, and the button space from
+	// 2026-11-25 before that, where this asked for at least 16 pixels and the
+	// stylesheet gave 22.
 	if layout.Space == 0 || layout.Air < layout.Space-1 || layout.Air > layout.Space+1 {
-		t.Errorf("the buttons sit %.0fpx under the switches, want the button space of %.0fpx", layout.Air, layout.Space)
+		t.Errorf("the buttons sit %.0fpx under the switches, want the line of %.0fpx", layout.Air, layout.Space)
 	}
 
 	// The buttons at the end of the form are off the bottom of the window after
@@ -371,7 +372,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible("#form-role", chromedp.ByID))
+		p.startCreating("role"))
 	p.settled()
 
 	const name = "Schichtleitung"
@@ -435,7 +436,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.settled()
 
 	p.run("open Roles again", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible("#form-role", chromedp.ByID))
+		p.startCreating("role"))
 
 	if got := p.value(`#form-role input[name="name"]`); got != name {
 		t.Errorf("the role is called %q after a reload; %q was typed", got, name)
@@ -519,7 +520,7 @@ func TestEveryRightKeepsItsIdentifierBesideItsName(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list .perm-switch", chromedp.ByQuery))
 
 	for _, width := range []int64{1600, 1280, 1024} {
@@ -550,6 +551,10 @@ func TestTheLegendsRightsStandInRows(t *testing.T) {
 	p.readyAdmin()
 	p.run("open the roles", chromedp.Evaluate(`switchView('roles')`, nil))
 	p.atRest()
+
+	// In the role's window, where the legend stands since 2026-12-01: read while
+	// the form was not on the screen, every entry stood at nought and in one row.
+	p.run("open a new role", p.startCreating("role"))
 
 	var tops []float64
 

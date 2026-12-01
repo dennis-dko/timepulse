@@ -1319,9 +1319,13 @@ function duringARestart() {
  * and goes at once when it is closed. The line along its foot runs down for the
  * time it stays, so how long that is can be seen.
  *
- * The same sentence again while it is still up is counted on it rather than
- * stacked under it: a loop of failures used to fill the corner with one
+ * The same sentence again while it is still up takes its place rather than
+ * being stacked under it: a loop of failures used to fill the corner with one
  * sentence four times, which reads as four different things having gone wrong.
+ * Nor is it counted. A "×3" beside the answer to a button pressed three times
+ * made a tally out of one piece of news, and the maintainer asked on 2026-12-01
+ * that the repeat overwrite the notice instead - its detail with it, so what is
+ * shown is what happened last.
  */
 function toast(message, kind = 'ok', detail = '') {
   const stack = $('#toast');
@@ -1331,7 +1335,7 @@ function toast(message, kind = 'ok', detail = '') {
     && other.dataset.kind === kind && !other.classList.contains('leaving'));
 
   if (twin) {
-    twin.bumpToast?.();
+    twin.renewToast?.(detail);
 
     return;
   }
@@ -1350,8 +1354,6 @@ function toast(message, kind = 'ok', detail = '') {
   // time the person who can use it is asked.
   if (detail) body.append(detailDisclosure(detail));
 
-  const count = el('span', { class: 'toast-count', hidden: true });
-
   const dismiss = el('button', {
     class: 'toast-close',
     type: 'button',
@@ -1362,7 +1364,7 @@ function toast(message, kind = 'ok', detail = '') {
   const timer = el('span', { class: 'toast-timer', 'aria-hidden': 'true' });
 
   note.append(spriteIcon(kind === 'error' ? 'icon-toast-error' : 'icon-toast-ok', 'toast-icon'),
-    body, count, dismiss, timer);
+    body, dismiss, timer);
   stack.append(note);
 
   // Stacked rather than replaced. A single slot meant two failures in a row
@@ -1419,13 +1421,11 @@ function toast(message, kind = 'ok', detail = '') {
     run();
   }
 
-  // The same news again: counted here, and given its full time again.
-  note.bumpToast = () => {
-    const seen = Number(note.dataset.count ?? '1') + 1;
-
-    note.dataset.count = String(seen);
-    count.hidden = false;
-    count.textContent = `×${seen}`;
+  // The same news again: its detail in place of the last one's, and its full
+  // time again.
+  note.renewToast = (again) => {
+    body.querySelector('details')?.remove();
+    if (again) body.append(detailDisclosure(again));
 
     clearTimeout(pending);
     remaining = linger;
@@ -5973,8 +5973,17 @@ function openFormPopup(form, giveUp) {
   if (!form || formPopups.has(form)) return;
 
   const place = document.createComment(`the place of ${form.id}`);
-  const title = form.querySelector('h2[id]');
-  const holder = el('div', { class: 'form-popup', role: 'dialog', 'aria-modal': 'true' });
+  const title = form.querySelector('h2[id], h3[id]');
+
+  // As wide as what it asks: a form says so with data-popup, narrow for a short
+  // question and wide for the role's columns of switches.
+  const size = form.dataset.popup ? ` ${form.dataset.popup}` : '';
+  const holder = el('div', { class: `form-popup${size}`, role: 'dialog', 'aria-modal': 'true' });
+
+  // A card in the window, as every form there is: the clock's corrections stand
+  // inside the stopwatch's card and are no card of their own.
+  const madeACard = !form.classList.contains('card');
+  if (madeACard) form.classList.add('card');
   const overlay = el('div', { class: 'overlay form-overlay' }, holder);
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
@@ -5983,12 +5992,36 @@ function openFormPopup(form, giveUp) {
     if (e.key === 'Escape') giveUp();
   };
 
+  // Not once something has been typed into it, which a press that missed the
+  // form would throw away; Escape is a deliberate key, and stays as it was.
+  pressBeside(overlay, () => {
+    if (!beingEdited(form)) giveUp();
+  });
+
   form.before(place);
   holder.append(form);
   document.body.append(overlay);
   document.addEventListener('keydown', onKey);
 
-  formPopups.set(form, { place, overlay, onKey, opener: document.activeElement });
+  formPopups.set(form, { place, overlay, onKey, madeACard, opener: document.activeElement });
+}
+
+/**
+ * pressBeside calls close for a press on the dimmed screen around a window, as
+ * the maintainer asked on 2026-12-01: a window closes with a press beside it as
+ * well as with its own way out. Only a press that began there too - one that
+ * began in a field and ended beside the window is a selection that overshot.
+ */
+function pressBeside(overlay, close) {
+  let began = null;
+
+  overlay.addEventListener('pointerdown', (e) => {
+    began = e.target;
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay && began === overlay) close();
+  });
 }
 
 /** closeFormPopup puts a form opened over the screen back in its place, and the focus where it was. */
@@ -6000,6 +6033,7 @@ function closeFormPopup(form) {
   document.removeEventListener('keydown', popup.onKey);
   popup.place.replaceWith(form);
   popup.overlay.remove();
+  if (popup.madeACard) form.classList.remove('card');
 
   if (popup.opener instanceof HTMLElement && popup.opener.isConnected && popup.opener.offsetParent !== null) {
     popup.opener.focus();
@@ -6008,6 +6042,29 @@ function closeFormPopup(form) {
 
 /** The forms open over the screen, each with its place, its overlay and what had the focus. */
 const formPopups = new Map();
+
+/**
+ * startCreating opens a form that creates a record, empty, over the screen,
+ * from the button on the card listing the records - asked for by the
+ * maintainer on 2026-12-01 from pictures of both: the form stood above the list
+ * and pushed it half off the screen. Its way out says Cancel rather than "cancel
+ * editing", because nothing is being edited yet.
+ */
+function startCreating(form, reset, cancel) {
+  if (!form) return;
+
+  // A new record somebody had begun - a draft brought back after a reload -
+  // opens as it was left rather than emptied.
+  if (!beingEdited(form) || form.elements.id?.value) reset();
+
+  if (cancel) {
+    swapTheLabel(cancel, 'action.cancel', 'Cancel');
+    cancel.hidden = false;
+  }
+
+  openFormPopup(form, reset);
+  form.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
+}
 
 /** Opens an existing account in the form above the table. */
 function editUser(user) {
@@ -6022,6 +6079,7 @@ function editUser(user) {
 
   swapTheLabel($('#user-form-title'), 'user.edit', 'Edit user');
   swapTheLabel($('#user-submit'), 'action.save', 'Save');
+  swapTheLabel($('#user-cancel'), 'action.cancelEdit', 'cancel editing');
   $('#user-cancel').hidden = false;
 
   openFormPopup(form, resetUserForm);
@@ -6281,6 +6339,13 @@ function editRole(role) {
       : t('role.edit', 'Edit role {0}').replace('{0}', roleTitle(role.name));
   });
 
+  // A shipped role is only read, so its window closes with Done, as the other
+  // windows that change nothing do, rather than offering to give up a change
+  // nobody can make.
+  $('#role-done').hidden = !shipped;
+  swapTheLabel($('#role-reset'), 'action.cancelEdit', 'cancel editing');
+  $('#role-reset').hidden = shipped;
+
   // Over the screen, the rights just under the name, which is what somebody
   // pressed the button for: the form stood a long way down a screen that starts
   // with the table of roles, and opening a role scrolled down to them.
@@ -6303,6 +6368,7 @@ function resetRoleForm() {
   // and stops being drawn from a role that is no longer open.
   stopRedrawing('roleFormTitle');
   swapTheLabel($('#role-form-title'), 'role.create', 'Create role');
+  $('#role-done').hidden = true;
   closeFormPopup(form);
 }
 
@@ -6458,6 +6524,7 @@ function editProject(project) {
 
   swapTheLabel($('#project-form-title'), 'project.edit', 'Edit project');
   swapTheLabel($('#project-submit'), 'action.save', 'Save');
+  swapTheLabel($('#project-cancel'), 'action.cancelEdit', 'cancel editing');
   $('#project-cancel').hidden = false;
 
   openFormPopup(form, resetProjectForm);
@@ -8911,6 +8978,7 @@ function wireTokens() {
   });
 
   $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
+  pressBeside($('#token-secret'), forgetTheTokenValue);
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
@@ -9253,16 +9321,19 @@ function proposeTheClocksStart(form) {
 }
 
 /** The working time as the screen shows it, for the document. */
-async function workDayDocument() {
+async function workDayDocument(scope = 'all') {
+  const table = $('#table-workdays');
+
   return {
     title: t('work.title', 'Working time'),
     colours: screenColours(),
-    subtitle: $('#calendar-title').textContent.trim(),
+    subtitle: [$('#calendar-title').textContent.trim(), scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
     sections: [{
       heading: t('work.title', 'Working time'),
       caption: t('work.documentCaption',
         'A record kept by its owner for themselves: when each day began and finished, its breaks, and the hours booked on it.'),
-      table: tableAsFigures($('#table-workdays')),
+      table: tableAsFigures(table, scope),
     }],
     // In the tone of the sentence that says the same under the table.
     summary: [
@@ -9277,15 +9348,24 @@ function wireWorkDays() {
   if (!form) return;
 
   // The month on screen as a workbook of figures, for payroll or one's own
-  // books - the one shown, not whatever the arrows land on next.
-  $('#workday-xlsx')?.addEventListener('click', () => mutate(() => {
-    const span = new URLSearchParams();
+  // books - the one shown, not whatever the arrows land on next. The page on
+  // screen is the screen's own workbook of that page: it is not a file anything
+  // reads back, so it needs no second way of asking the server.
+  const workbook = $('#workday-xlsx');
 
-    if (workDays?.from) span.set('from', workDays.from);
-    if (workDays?.to) span.set('to', workDays.to);
+  if (workbook) {
+    wireExportScope(workbook, (scope) => (scope === 'page'
+      ? exportEvaluation(workbook, t('work.filename', 'working-time'), () => workDayDocument(scope),
+        downloadWorkbook)
+      : mutate(() => {
+        const span = new URLSearchParams();
 
-    return downloadSheet(`/me/workdays/export?${span}`, t('work.filename', 'working-time'));
-  }, null, null));
+        if (workDays?.from) span.set('from', workDays.from);
+        if (workDays?.to) span.set('to', workDays.to);
+
+        return downloadSheet(`/me/workdays/export?${span}`, t('work.filename', 'working-time'));
+      }, null, null)));
+  }
 
   form.elements.date.addEventListener('change', () => proposeTheClocksStart(form));
 
@@ -10204,12 +10284,27 @@ const CHANGES_IN_A_DOCUMENT = 2000;
  * the oldest first - and says so above the table rather than ending where the
  * room did as though that were where the log ended.
  */
-async function changesDocument() {
+async function changesDocument(scope = 'all') {
   const entries = [];
   const oldestFirst = changeFilters().get('order') === 'asc';
   let total = 0;
 
-  while (entries.length < CHANGES_IN_A_DOCUMENT) {
+  // The page on screen is one request for exactly its window, as the time
+  // entries' is.
+  if (scope === 'page') {
+    const params = changeFilters();
+    const { offset, limit } = pageWindow($('#table-changes'));
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+
+    const page = await api(`/admin/changes?${params}`);
+
+    total = page?.totalCount ?? 0;
+    entries.push(...(page?.entries ?? []));
+  }
+
+  while (scope !== 'page' && entries.length < CHANGES_IN_A_DOCUMENT) {
     const params = changeFilters();
 
     params.set('offset', String(entries.length));
@@ -10232,10 +10327,12 @@ async function changesDocument() {
   return {
     title: t('changes.title', 'Changes to the installation'),
     colours: screenColours(),
-    subtitle: narrowed.length ? narrowed.join(' · ') : t('changes.everything', 'Every change'),
+    subtitle: [narrowed.length ? narrowed.join(' · ') : t('changes.everything', 'Every change'),
+      scope === 'page' ? pageNote($('#table-changes')) : ''].filter(Boolean).join(' · '),
     sections: [{
       heading: t('changes.title', 'Changes to the installation'),
-      caption: total > entries.length
+      // Only of everything: a page further back is not the newest of anything.
+      caption: scope !== 'page' && total > entries.length
         ? fillIn(oldestFirst
           ? t('changes.documentOldest', 'The oldest {0} of {1} changes; the search and the area narrow it further.')
           : t('changes.documentNewest', 'The newest {0} of {1} changes; the search and the area narrow it further.'),
@@ -12157,6 +12254,7 @@ function renderTOTPState() {
   $('#totp-begin').hidden = enabled;
   $('#totp-disable').hidden = !enabled;
   $('#totp-confirm').hidden = true;
+  $('#totp-cancel').hidden = true;
   $('#totp-setup').hidden = true;
 
   // The code encodes the secret, so it must not survive the enrolment it belongs
@@ -12168,6 +12266,9 @@ function renderTOTPState() {
   $('#totp-uri').textContent = '';
   // Disabling also needs a current code, so the field stays visible for it.
   showCodeField($('#totp-code-field'), enabled);
+
+  // And the setup is over, however it ended: its window goes with it.
+  closeFormPopup($('#totp-card'));
 }
 
 function wireTOTP() {
@@ -12189,8 +12290,17 @@ function wireTOTP() {
     $('#totp-setup').hidden = false;
     showCodeField($('#totp-code-field'), true);
     $('#totp-confirm').hidden = false;
+    $('#totp-cancel').hidden = false;
     $('#totp-begin').hidden = true;
+
+    // In a window of its own, as a new token's value is: a code to scan once,
+    // which then has nothing left to say on the card - asked for by the
+    // maintainer on 2026-12-01.
+    openFormPopup($('#totp-card'), renderTOTPState);
+    $('#totp-code').focus();
   }, null, null));
+
+  $('#totp-cancel').addEventListener('click', renderTOTPState);
 
   // Reached only once the browser has held the code to its rule. Which of the two
   // is meant is the account's to say rather than the button's: Enter in the field
@@ -12436,13 +12546,14 @@ const TOUR_STEPS = [
       + 'absences ask less.'),
   },
   {
-    target: '#form-project',
+    target: '#project-new',
     view: 'projects',
     permission: 'projects:write',
     title: () => t('tour.projects.title', 'Your projects'),
     text: () => t('tour.projects.text',
       'Somewhere to put your hours, and yours alone: only you see them and only you book '
-      + 'on them. Two people on the same job keep a project each.'),
+      + 'on them. Two people on the same job keep a project each. "+ New project" opens the '
+      + 'form for one in a window.'),
   },
   {
     target: '#table-projects',
@@ -12481,13 +12592,13 @@ const TOUR_STEPS = [
       + 'currency. Not an invoice: the number, the tax and the customer are yours to write.'),
   },
   {
-    target: '#form-user',
+    target: '#user-new',
     view: 'users',
     permission: 'users:write',
     title: () => t('tour.users.title', 'The people who work here'),
     text: () => t('tour.users.text',
-      'Add an account and give it a role. It starts on the instance default, and its owner '
-      + 'changes their own working times from My account.'),
+      'Add an account and give it a role, in the window "+ New user" opens. It starts on the '
+      + 'instance default, and its owner changes their own working times from My account.'),
   },
   {
     target: '#table-users',
@@ -12500,13 +12611,14 @@ const TOUR_STEPS = [
       + 'it cannot be deleted and its role cannot be moved, because it is the way back in.'),
   },
   {
-    target: '#form-role',
+    target: '#role-new',
     view: 'roles',
     permission: 'roles:write',
     title: () => t('tour.roles.title', 'Roles decide what is possible'),
     text: () => t('tour.roles.text',
       'A role is a set of rights, and each one is enforced by real code rather than by a '
-      + 'hidden button. Tick what the role may do; every account holding it changes with it.'),
+      + 'hidden button. "+ New role" opens one to tick what it may do; every account holding a '
+      + 'role changes with it.'),
   },
   {
     target: '#settings-tabs',
@@ -16840,9 +16952,12 @@ function importRowClass(kind) {
  * that importing a file again writes nothing twice; one repeating an earlier
  * row of the file starts unticked. A refused row cannot be ticked, but keeps
  * the tick it was given: a time entry refused because a day is full comes back
- * ticked once unticking another row has made room. The import is sent the other
- * side - the rows left out - and the old rule, one refused row refusing the
- * whole file, is what a client that sends none still gets.
+ * ticked once unticking another row has made room. A row that cannot be ticked
+ * shows no box at all rather than a greyed one, at the maintainer's request on
+ * 2026-12-01: a box nobody can tick offers nothing, and its row already says
+ * why. The import is sent the other side - the rows left out - and the old
+ * rule, one refused row refusing the whole file, is what a client that sends
+ * none still gets.
  *
  * changed is called whenever a tick changes.
  */
@@ -16864,6 +16979,7 @@ function importChoice(result, changed) {
 
       all.checked = open.length > 0 && open.every(({ box }) => box.checked);
       all.disabled = open.length === 0;
+      all.hidden = all.disabled;
     }
   };
 
@@ -16887,6 +17003,7 @@ function importChoice(result, changed) {
       const kind = importKind(row);
 
       box.disabled = !importable(kind);
+      box.hidden = box.disabled;
 
       box.addEventListener('change', () => {
         if (box.checked) chosen.add(row.row);
@@ -16943,6 +17060,7 @@ function importChoice(result, changed) {
         shown.line.className = importRowClass(shown.kind);
         drawImportSaid(shown.said, row);
         shown.box.disabled = !importable(shown.kind);
+        shown.box.hidden = shown.box.disabled;
       }
 
       settle();
@@ -16954,11 +17072,28 @@ function importChoice(result, changed) {
     /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
     leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
 
-    /** What is chosen, for the line over the table. */
+    /**
+     * What is chosen, for the line over the table - counted against the rows
+     * that can be imported, and said differently where none can be or none is
+     * ticked: "0 of 2" over a file whose rows all change nothing read as though
+     * the ticks had gone wrong. Labels rather than verbs, so that the sentence
+     * reads the same for one row and for many.
+     */
     summary() {
       if (drawn.size === 0) return '';
 
-      return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size]);
+      const open = [...drawn.values()].filter(({ box }) => !box.disabled).length;
+
+      if (open === 0) {
+        return t('import.nothingImportable', 'No row of this file can be imported; the table says why for each.');
+      }
+
+      if (picked() === 0) return t('import.noneChosen', 'Nothing chosen to import yet: tick what should be imported.');
+
+      if (open === drawn.size) return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), open]);
+
+      return fillIn(t('import.chosenOf', 'Chosen to import: {0} · can be imported: {1} of {2}'),
+        [picked(), open, drawn.size]);
     },
 
     /** How many rows of each kind the file has, each in its colour: the key to the rows' colours. */
@@ -17058,6 +17193,7 @@ function wireImportDialog(dialog) {
   if (!dialog) return;
 
   dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
+  pressBeside(dialog, () => closeImportDialog(dialog));
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
@@ -17609,20 +17745,24 @@ async function exportEvaluation(button, name, build, download = downloadDocument
   }
 }
 
-/** The report screen: the chart as chosen, the table, and the total. */
-async function reportDocument() {
+/**
+ * The report screen: the chart as chosen, the table, and the total - of the page
+ * on screen, the table's page, which the line under the title then names.
+ */
+async function reportDocument(scope = 'all') {
   const total = $('#report-total').textContent.trim();
+  const table = $('#table-report');
 
   return {
     title: t('report.title', 'Report'),
     colours: screenColours(),
-    subtitle: [coverageOf(evaluatedPeriod.report), periodOf(evaluatedPeriod.report)]
-      .filter(Boolean).join(' · '),
+    subtitle: [coverageOf(evaluatedPeriod.report), periodOf(evaluatedPeriod.report),
+      scope === 'page' ? pageNote(table) : ''].filter(Boolean).join(' · '),
     sections: [{
       heading: t('report.result', 'Result'),
       caption: $('#report-chart-caption').textContent.trim(),
       chart: await chartAsPicture($('#report-chart')),
-      table: tableAsFigures($('#table-report')),
+      table: tableAsFigures(table, scope),
     }],
     summary: total
       ? [{ label: t('stats.total', 'Total'), value: total, tone: toneOf($('#report-total')) }]
@@ -17637,12 +17777,15 @@ let statementShown = null;
  * The statement of work: the table, and a total per currency as the figures
  * under it - the table's foot is not a row of figures a document reads.
  */
-async function statementDocument() {
+async function statementDocument(scope = 'all') {
+  const table = $('#table-statement');
+
   return {
     title: t('statement.title', 'Statement of work'),
     colours: screenColours(),
-    subtitle: periodOf(evaluatedPeriod.statement),
-    sections: [{ table: tableAsFigures($('#table-statement')) }],
+    subtitle: [periodOf(evaluatedPeriod.statement), scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
+    sections: [{ table: tableAsFigures(table, scope) }],
     summary: (statementShown?.totals ?? []).map((total) => ({
       label: fillIn(t('statement.total', 'Total in {0}'), [total.currency]),
       value: fmtMoney(total.amount, total.currency),
@@ -17731,15 +17874,16 @@ async function yearDocument() {
  * year's, narrowed to a reason or searched where somebody did that, which the
  * subtitle then says.
  */
-async function absenceDocument() {
+async function absenceDocument(scope = 'all') {
   const table = $('#table-absences');
   const pager = pagers.get(table);
 
   return {
     title: t('absence.title', 'Days away'),
     colours: screenColours(),
-    subtitle: [todayISO().slice(0, 4), pager?.choice, pager?.query].filter(Boolean).join(' · '),
-    sections: [{ table: tableAsFigures(table) }],
+    subtitle: [todayISO().slice(0, 4), pager?.choice, pager?.query,
+      scope === 'page' ? pageNote(table) : ''].filter(Boolean).join(' · '),
+    sections: [{ table: tableAsFigures(table, scope) }],
   };
 }
 
@@ -17803,6 +17947,7 @@ async function entriesDocument(scope = 'all') {
       periodOf({ from, to }) || (from ? fmtDate(from) : '') || (to ? fmtDate(to) : ''),
       project?.value ? project.selectedOptions[0].textContent.trim() : '',
       search ? fillIn(t('changes.searchedFor', 'search: {0}'), [search]) : '',
+      scope === 'page' ? pageNote($('#table-timesheets')) : '',
     ].filter(Boolean).join(' · '),
     sections: [{
       caption: total > entries.length
@@ -17830,15 +17975,18 @@ async function entriesDocument(scope = 'all') {
 }
 
 /** The overtime screen: the day-by-day table and the balance. */
-async function overtimeDocument() {
+async function overtimeDocument(scope = 'all') {
+  const table = $('#table-overtime');
+
   return {
     title: t('nav.overtime', 'Overtime'),
     colours: screenColours(),
-    subtitle: periodOf(evaluatedPeriod.overtime),
+    subtitle: [periodOf(evaluatedPeriod.overtime), scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
     sections: [{
       heading: t('ot.balance', 'Balance'),
       caption: $('#overtime-meta').textContent.trim(),
-      table: tableAsFigures($('#table-overtime')),
+      table: tableAsFigures(table, scope),
     }],
     summary: [{
       label: t('ot.balance', 'Balance'),
@@ -17863,6 +18011,21 @@ function wireDocumentExport(selector, name, build, download = downloadDocument) 
 }
 
 /**
+ * wireScopedDocumentExport is wireDocumentExport for a screen whose table shows a
+ * page at a time: pressing it asks first, everything or the page on screen, and
+ * the builder is told which. Asked for by the maintainer on 2026-12-01 for every
+ * export after the cards that import had it. The statistics, the year and the
+ * leave do not ask, because none of them has a table that pages, and the two
+ * choices would be the same file.
+ */
+function wireScopedDocumentExport(selector, name, build, download = downloadDocument) {
+  const button = $(selector);
+  if (!button) return;
+
+  wireExportScope(button, (scope) => exportEvaluation(button, name(), () => build(scope), download));
+}
+
+/**
  * Wires each of them.
  *
  * The keys are written out at each call rather than gathered into a table above
@@ -17871,17 +18034,17 @@ function wireDocumentExport(selector, name, build, download = downloadDocument) 
  * t('...') and cannot follow a key through a variable.
  */
 function wireDocumentExports() {
-  wireDocumentExport('#report-pdf', () => t('report.filename', 'report'), reportDocument);
+  wireScopedDocumentExport('#report-pdf', () => t('report.filename', 'report'), reportDocument);
   wireDocumentExport('#statistics-pdf', () => t('stats.filename', 'statistics'),
     statisticsDocument);
-  wireDocumentExport('#overtime-pdf', () => t('ot.filename', 'overtime'), overtimeDocument);
-  wireDocumentExport('#workday-pdf', () => t('work.filename', 'working-time'), workDayDocument);
-  wireDocumentExport('#statement-pdf', () => t('statement.filename', 'statement-of-work'),
+  wireScopedDocumentExport('#overtime-pdf', () => t('ot.filename', 'overtime'), overtimeDocument);
+  wireScopedDocumentExport('#workday-pdf', () => t('work.filename', 'working-time'), workDayDocument);
+  wireScopedDocumentExport('#statement-pdf', () => t('statement.filename', 'statement-of-work'),
     statementDocument);
-  wireDocumentExport('#changes-pdf', () => t('changes.filename', 'changes-to-the-installation'),
+  wireScopedDocumentExport('#changes-pdf', () => t('changes.filename', 'changes-to-the-installation'),
     changesDocument);
   wireDocumentExport('#vacation-pdf', () => t('vacation.filename', 'leave'), vacationDocument);
-  wireDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
+  wireScopedDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
   wireDocumentExport('#year-pdf', () => t('year.filename', 'year'), yearDocument);
   const entriesPdf = $('#wb-pdf');
 
@@ -17893,17 +18056,17 @@ function wireDocumentExports() {
   // The same screens as workbooks, from the same builders but one: the
   // statistics are charts, which have no cells, so their workbook is built from
   // the figures the charts are drawn from.
-  wireDocumentExport('#report-xlsx', () => t('report.filename', 'report'), reportDocument,
+  wireScopedDocumentExport('#report-xlsx', () => t('report.filename', 'report'), reportDocument,
     downloadWorkbook);
   wireDocumentExport('#statistics-xlsx', () => t('stats.filename', 'statistics'),
     statisticsWorkbook, downloadWorkbook);
-  wireDocumentExport('#overtime-xlsx', () => t('ot.filename', 'overtime'), overtimeDocument,
+  wireScopedDocumentExport('#overtime-xlsx', () => t('ot.filename', 'overtime'), overtimeDocument,
     downloadWorkbook);
-  wireDocumentExport('#changes-xlsx', () => t('changes.filename', 'changes-to-the-installation'),
+  wireScopedDocumentExport('#changes-xlsx', () => t('changes.filename', 'changes-to-the-installation'),
     changesDocument, downloadWorkbook);
   wireDocumentExport('#vacation-xlsx', () => t('vacation.filename', 'leave'), vacationDocument,
     downloadWorkbook);
-  wireDocumentExport('#absence-xlsx', () => t('absence.filename', 'days-away'), absenceDocument,
+  wireScopedDocumentExport('#absence-xlsx', () => t('absence.filename', 'days-away'), absenceDocument,
     downloadWorkbook);
   wireDocumentExport('#year-xlsx', () => t('year.filename', 'year'), yearDocument, downloadWorkbook);
 }
@@ -18203,9 +18366,26 @@ async function sheetDocument(spec, scope = 'all') {
   return {
     title: spec.title(),
     colours: screenColours(),
-    subtitle: [pager?.choice, pager?.query].filter(Boolean).join(' · '),
+    subtitle: [pager?.choice, pager?.query, scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
     sections: [{ table: tableAsFigures(table, scope) }],
   };
+}
+
+/**
+ * pageNote is which page of a table a document of its page holds, in the words of
+ * the pager under the table. A document of the page leaves the rest out on
+ * purpose, and says so rather than looking like the whole list - and says nothing
+ * where the table has one page, because then the page is all of it.
+ */
+function pageNote(table) {
+  const pager = table ? pagers.get(table) : null;
+  if (!pager || !pagesAtAll(pager)) return '';
+
+  const pages = Math.max(1, Math.ceil((pager.server ? pager.total
+    : matchingRows(table, pager).length) / pager.size));
+
+  return pages > 1 ? fillIn(t('pager.page', 'Page {0} of {1}'), [pager.page + 1, pages]) : '';
 }
 
 /**
@@ -18228,7 +18408,9 @@ function recordsOnPage(table) {
  * is looking at is as often what they want to hand on as the whole of it.
  * Pressing the export opens a small menu under it; choosing closes it and
  * exports, and so do a press anywhere else and Escape, without exporting.
- * run is given 'all' or 'page'.
+ * Choosing gives the focus back to the export: the chosen item goes with the
+ * menu, and a focused element that goes leaves the focus on the page, where the
+ * export could not hold it while the file is made. run is given 'all' or 'page'.
  */
 function wireExportScope(button, run) {
   const menu = el('div', { class: 'export-menu', role: 'menu' },
@@ -18262,7 +18444,10 @@ function wireExportScope(button, run) {
     const item = e.target.closest('[data-scope]');
     if (!item) return;
 
+    const focusedHere = menu.contains(document.activeElement);
+
     show(false);
+    if (focusedHere) button.focus();
     run(item.dataset.scope);
   });
 
@@ -18532,13 +18717,12 @@ const TIMER_FORMS = ['start', 'end', 'switch'];
  * takes it out of whatever they were typing.
  */
 function openTimerForm(which, { focus = true } = {}) {
-  for (const name of TIMER_FORMS) {
-    const form = $(`#form-timer-${name}`);
-    if (form) form.hidden = name !== which;
-  }
+  closeTimerForms();
 
   const form = $(`#form-timer-${which}`);
   if (!form || !runningTimer) return;
+
+  form.hidden = false;
 
   if (which === 'start') {
     const { date, time } = wallClock(runningTimer.startedAt);
@@ -18559,7 +18743,12 @@ function openTimerForm(which, { focus = true } = {}) {
     form.reset();
   }
 
+  // In a window over the screen where somebody asked for it, since 2026-12-01.
+  // The end form that opens by itself for a forgotten clock stays in the card:
+  // a window opening of its own accord would cover whatever screen somebody is
+  // on, and the banner already says where to go.
   if (focus) {
+    openFormPopup(form, closeTimerForms);
     (which === 'switch' ? form.elements.projectId : form.elements.time).focus();
   }
 }
@@ -18567,7 +18756,10 @@ function openTimerForm(which, { focus = true } = {}) {
 function closeTimerForms() {
   for (const name of TIMER_FORMS) {
     const form = $(`#form-timer-${name}`);
-    if (form) form.hidden = true;
+    if (!form) continue;
+
+    closeFormPopup(form);
+    form.hidden = true;
   }
 }
 
@@ -21332,14 +21524,16 @@ function wireForms() {
   });
 
   $('#role-reset').addEventListener('click', resetRoleForm);
+  $('#role-done').addEventListener('click', resetRoleForm);
 
-  // The same thing, offered where a shipped role is being read rather than at
-  // the end of a form that is a screen further down.
-  $('#role-start-new')?.addEventListener('click', () => {
-    resetRoleForm();
-    $('#form-role .perms')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    $('#form-role').elements.name.focus();
-  });
+  // Each list's card opens the form that adds to it.
+  $('#project-new')?.addEventListener('click', () => startCreating($('#form-project'), resetProjectForm, $('#project-cancel')));
+  $('#user-new')?.addEventListener('click', () => startCreating($('#form-user'), resetUserForm, $('#user-cancel')));
+  $('#role-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
+
+  // The same thing, offered where a shipped role is being read: the window
+  // stays, and holds a new role instead.
+  $('#role-start-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
 
   $('#form-project').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -21614,10 +21808,16 @@ function wireForms() {
     }, null, null);
   });
 
-  // The same statement as a workbook - the one shown, not what the boxes say now.
-  $('#statement-xlsx').addEventListener('click', () => mutate(() => downloadSheet(
-    `/reports/statement/export?${forSubject(evaluatedPeriod.statement ?? {})}`,
-    t('statement.filename', 'statement-of-work')), null, null));
+  // The same statement as a workbook - the one shown, not what the boxes say now -
+  // and its page on screen as the screen's own workbook, as the working time's.
+  const statementBook = $('#statement-xlsx');
+
+  wireExportScope(statementBook, (scope) => (scope === 'page'
+    ? exportEvaluation(statementBook, t('statement.filename', 'statement-of-work'),
+      () => statementDocument(scope), downloadWorkbook)
+    : mutate(() => downloadSheet(
+      `/reports/statement/export?${forSubject(evaluatedPeriod.statement ?? {})}`,
+      t('statement.filename', 'statement-of-work')), null, null)));
 
   $('#form-overtime').addEventListener('submit', (e) => {
     e.preventDefault();

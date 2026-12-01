@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,8 +51,23 @@ import androidx.core.net.toUri
  */
 @Composable
 fun App(model: AppModel) {
-    val dark = isSystemInDarkTheme()
+    val dark = darkByTheClock()
     val tones = if (dark) Tones.dark else Tones.light
+
+    // The bar of the phone's clock and battery over the app, in icons that read
+    // on the app's own ground: the activity set them by the phone's dark mode,
+    // which the evening's dark backdrop no longer follows.
+    val window = androidx.activity.compose.LocalActivity.current?.window
+    val host = androidx.compose.ui.platform.LocalView.current
+
+    androidx.compose.runtime.SideEffect {
+        if (window != null) {
+            androidx.core.view.WindowCompat.getInsetsController(window, host).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
 
     // Material's own pieces - a field's cursor, a progress bar - in the web
     // interface's colours too.

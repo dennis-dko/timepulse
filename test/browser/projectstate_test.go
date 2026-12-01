@@ -24,11 +24,15 @@ func TestAProjectsStatusCanBeChangedBackInItsForm(t *testing.T) {
 	p.readyWorker()
 
 	p.run("open Projects", p.click(`.tab[data-view="projects"]`),
-		chromedp.WaitVisible("#form-project", chromedp.ByID))
+		p.startCreating("project"))
 
 	if p.visible(field) {
 		t.Error("a project being made is offered a status, which it starts in as active")
 	}
+
+	// Closed again, since it stands over the list the project is opened from.
+	p.run("close it", p.click("#project-cancel"))
+	p.waitGone("#form-project")
 
 	var archived bool
 

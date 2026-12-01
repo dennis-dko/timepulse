@@ -39,7 +39,7 @@ func TestAStatementLineWithNoRateYetIsInItsDocument(t *testing.T) {
 
 	before := p.documentsAsked()
 
-	p.run("export the statement of nothing", p.click("#statement-pdf"))
+	p.run("export the statement of nothing", p.exportAs("#statement-pdf", "all"))
 
 	if rows := p.documentAsked(before, "#statement-pdf").table(t, 0).Rows; len(rows) != 0 {
 		t.Errorf("a statement with no billable hours holds the rows %q, want none: the line "+
@@ -63,7 +63,7 @@ func TestAStatementLineWithNoRateYetIsInItsDocument(t *testing.T) {
 
 	before = p.documentsAsked()
 
-	p.run("export the statement", p.click("#statement-pdf"))
+	p.run("export the statement", p.exportAs("#statement-pdf", "all"))
 
 	table := p.documentAsked(before, "#statement-pdf").table(t, 0)
 
@@ -95,7 +95,7 @@ func TestEachLimitADayWentPastIsItsOwnSentenceInTheDocument(t *testing.T) {
 
 	before := p.documentsAsked()
 
-	p.run("export the month", p.click("#workday-pdf"))
+	p.run("export the month", p.exportAs("#workday-pdf", "all"))
 
 	table := p.documentAsked(before, "#workday-pdf").table(t, 0)
 
@@ -153,7 +153,7 @@ func TestTheOvertimeDocumentIsInTheColoursOfItsScreen(t *testing.T) {
 	p.catchDocuments()
 	before := p.documentsAsked()
 
-	p.run("export the balance", p.click("#overtime-pdf"))
+	p.run("export the balance", p.exportAs("#overtime-pdf", "all"))
 
 	asked := p.documentAsked(before, "#overtime-pdf")
 
@@ -185,7 +185,7 @@ func TestTheOvertimeDocumentIsInTheColoursOfItsScreen(t *testing.T) {
 
 	before = p.documentsAsked()
 
-	p.run("export the empty week", p.click("#overtime-pdf"))
+	p.run("export the empty week", p.exportAs("#overtime-pdf", "all"))
 
 	if summary := p.documentAsked(before, "#overtime-pdf").Summary; len(summary) != 1 || summary[0].Tone != "muted" {
 		t.Errorf("the empty week's summary is %+v, want its balance of nothing in the screen's grey", summary)
@@ -222,7 +222,7 @@ func TestTheReportAndStatisticsTotalsAreInTheColourOfTheirScreen(t *testing.T) {
 
 	before := p.documentsAsked()
 
-	p.run("export the report", p.click("#report-pdf"))
+	p.run("export the report", p.exportAs("#report-pdf", "all"))
 
 	if summary := p.documentAsked(before, "#report-pdf").Summary; len(summary) != 1 || summary[0].Tone != "muted" {
 		t.Errorf("the report's summary is %+v, want its total in the screen's grey", summary)
@@ -260,7 +260,7 @@ func TestTheWorkingTimeDocumentIsInTheColoursOfItsScreen(t *testing.T) {
 	p.catchDocuments()
 	before := p.documentsAsked()
 
-	p.run("export the month", p.click("#workday-pdf"))
+	p.run("export the month", p.exportAs("#workday-pdf", "all"))
 
 	quiet := []string{"muted", "muted", "muted", "muted", "muted", "muted", "muted"}
 	want := [][]string{

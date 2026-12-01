@@ -18,6 +18,7 @@ What the application does, and the rules it keeps while doing it.
 | Live log | The process log, filterable and searchable, for the built-in administrator |
 | Administration log | Who created, changed or deleted an account or a role, saved a setting, switched maintenance mode, made or downloaded a backup or restarted the application, kept across restarts and readable under *Settings* by whoever administers - searched by the name of whoever made a change or had it made to them, or by what it was, narrowed to the accounts, the roles, the settings, the installation or the directory, read newest or oldest first and paged, all over every change it holds - and leaves as a PDF or an .xlsx of what it was narrowed to, for an audit |
 | Long lists | A table of more than ten rows shows a page at a time - ten, 25, 50 or 100, kept per account in the browser - with a search over its rows, a filter where its rows sort into kinds (a role, a project's status, an absence's reason, a template's project), sorting by any column heading - days and figures as days and figures, in the reader's own way of writing them - and scrolls inside its card with its headings in view. Ticking rows acts on the page on screen, and a document made from a table holds every row the search let through, not just that page |
+| Windows | Creating and correcting a project, an account or a role, correcting a time entry, a new token's value, the second factor's setup and the stopwatch's corrections open in a window over the screen - creating from a *+ New ...* button on the card that lists the records. The window's own way out, Escape or a press beside it closes it; a press beside it not once something has been typed, which it would throw away. A shipped role, which nothing can change, closes with *Done* |
 | Backups | The whole installation in one file sealed with `BACKUP_PASSPHRASE`, made under *Settings* now and downloaded, or on a schedule and kept on the server, the oldest going past the number set; restored through the installer into an empty database of any of the three dialects |
 | A way back in | `timepulse-web recover` on the server gives the built-in administrator a one-time password and takes its second factor off; an administrator removes a lost second factor from anybody else's account |
 | Managers | Switched on under *Settings*, off as shipped: a manager looks after the time and projects of the accounts an administrator assigned to them, choosing whose under *Whose time*. Whoever is looked after sees who under *My account* and the manager's name on every entry they booked or changed; a manager learns that a day was away, never why, and never sees anybody's working times |
@@ -335,11 +336,16 @@ a semicolon quietly becomes two columns — none of it recoverable once somebody
 saved over the file.
 
 The export follows the filters on screen and the same scoping the entry list uses,
-so it can never show more than the screen did. On every card that also imports - the
-time entries, projects, accounts and roles - pressing an export, as a PDF or as a
-workbook, opens a small menu: *Everything*, every page of what the filters let
-through, or *Current page*, the rows the table is showing - decided by the maintainer
-on 2026-11-30.
+so it can never show more than the screen did. Every export of a list, as a PDF or
+as a workbook, opens a small menu when pressed: *Everything*, every page of what the
+filters let through, or *Current page*, the rows the table is showing - decided by
+the maintainer on 2026-11-30 for the cards that also import, and on 2026-12-01 for
+every other export. A document of a page says which page it is, in the words of the
+pager under the table. The cards that import ask the server for the page, so that
+the file is one an import reads back; the working time and the statement of work,
+whose workbooks the server writes, hand on a page as the screen's own workbook of
+it. The statistics, the year and the leave have no table that pages, and
+*everything about you* is everything by law, so those export without asking.
 
 The import is **two steps, and writes what is ticked**:
 

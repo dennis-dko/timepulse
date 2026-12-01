@@ -19,7 +19,7 @@ func TestAStatementOfWorkChargesABillableProjectAtItsRate(t *testing.T) {
 	p.readyWorker()
 
 	p.run("open Projects", p.click(`.tab[data-view="projects"]`),
-		chromedp.WaitVisible("#form-project", chromedp.ByID))
+		p.startCreating("project"))
 	p.run("make a billable project",
 		chromedp.SendKeys(`#form-project input[name="name"]`, "Consulting", chromedp.ByQuery),
 		p.click(`#form-project label.switch .switch-track`),

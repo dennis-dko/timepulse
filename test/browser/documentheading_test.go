@@ -51,7 +51,7 @@ func TestAnEvaluationDocumentIsHeadedWithThePeriodItsFiguresAreFor(t *testing.T)
 		p.run("set the boxes to April and export", chromedp.Evaluate(`
 			setDateField(document.querySelector('`+screen.from+`'), '2026-04-01');
 			setDateField(document.querySelector('`+screen.to+`'), '2026-04-30')`, nil),
-			p.click(screen.button))
+			p.export(screen.button))
 
 		subtitle := p.subtitleAsked(before, screen.button)
 
@@ -131,7 +131,7 @@ func TestAReportDocumentNamesWhatItsFiguresCover(t *testing.T) {
 
 		p.run("pick the next and export", chromedp.Evaluate(
 			`document.querySelector('#form-report [name="projectId"]').value = '`+scope.next+`'`, nil),
-			p.click("#report-pdf"))
+			p.exportAs("#report-pdf", "all"))
 
 		subtitle := p.subtitleAsked(before, "#report-pdf")
 

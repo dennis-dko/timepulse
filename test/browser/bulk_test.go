@@ -202,7 +202,7 @@ func TestARowThatCannotBeDeletedHasNoCheckboxButKeepsItsPlace(t *testing.T) {
 	// may not - the built-in administrator. With only the administrator there would
 	// be nothing deletable at all and no column, which is a different case.
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
@@ -249,7 +249,7 @@ func TestTheRoleDropdownExplainsEachRole(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the people screen", p.click(`.tab[data-view="users"]`),
+	p.run("open the people screen", p.click(`.tab[data-view="users"]`), p.startCreating("user"),
 		chromedp.WaitVisible(`#form-user select[name="role"]`, chromedp.ByQuery))
 
 	// Value and label together, because they are deliberately different things: the
