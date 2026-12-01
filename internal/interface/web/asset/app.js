@@ -18228,7 +18228,9 @@ function recordsOnPage(table) {
  * is looking at is as often what they want to hand on as the whole of it.
  * Pressing the export opens a small menu under it; choosing closes it and
  * exports, and so do a press anywhere else and Escape, without exporting.
- * run is given 'all' or 'page'.
+ * Choosing gives the focus back to the export: the chosen item goes with the
+ * menu, and a focused element that goes leaves the focus on the page, where the
+ * export could not hold it while the file is made. run is given 'all' or 'page'.
  */
 function wireExportScope(button, run) {
   const menu = el('div', { class: 'export-menu', role: 'menu' },
@@ -18262,7 +18264,10 @@ function wireExportScope(button, run) {
     const item = e.target.closest('[data-scope]');
     if (!item) return;
 
+    const focusedHere = menu.contains(document.activeElement);
+
     show(false);
+    if (focusedHere) button.focus();
     run(item.dataset.scope);
   });
 
