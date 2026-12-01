@@ -8898,10 +8898,22 @@ function wireTokens() {
       if (created.qr) qr.src = created.qr;
       $('#token-qr-hint').hidden = !created.qr;
 
+      // Over the screen, the way out taking the focus: the value exists once, in
+      // this answer, and the code beside it is held up to a telephone - a window
+      // of its own rather than a block between the form and the list of tokens,
+      // asked for by the maintainer on 2026-12-01. Done forgets both, as leaving
+      // the screen and signing out always have.
       $('#token-secret').hidden = false;
+      $('#token-secret-done').focus();
       e.target.reset();
       await loadTokens();
     }, null, null);
+  });
+
+  $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
   });
 }
 

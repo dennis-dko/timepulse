@@ -1988,15 +1988,24 @@
           </div>
           <button type="submit" data-i18n="token.create">Create token</button>
         </form>
-        <div id="token-secret" hidden>
-          <p class="muted plus" data-i18n="token.copyNow">Copy it now — this value is never shown again:</p>
-          <pre class="secret" id="token-secret-value"></pre>
-          <div id="token-address" hidden>
-            <p class="muted" data-i18n="token.address">The address of this installation, which goes with it:</p>
-            <pre class="value" id="token-address-value"></pre>
+        <!-- A new token's value, over the screen: it exists once, in the answer
+             that made it, and an app scans the code beside it. Done forgets
+             both; see wireTokens. -->
+        <div id="token-secret" class="overlay token-overlay" hidden>
+          <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="token-secret-title">
+            <h2 id="token-secret-title" data-i18n="token.made">Your new token</h2>
+            <p class="muted plus" data-i18n="token.copyNow">Copy it now — this value is never shown again:</p>
+            <pre class="secret" id="token-secret-value"></pre>
+            <div id="token-address" hidden>
+              <p class="muted" data-i18n="token.address">The address of this installation, which goes with it:</p>
+              <pre class="value" id="token-address-value"></pre>
+            </div>
+            <p class="muted" id="token-qr-hint" data-i18n="token.qrHint" hidden>An app scans this code instead: it holds the address of this installation and the token.</p>
+            <img id="token-qr" class="qr" alt="" hidden>
+            <div class="row">
+              <button type="button" id="token-secret-done" data-i18n="token.done">Done</button>
+            </div>
           </div>
-          <p class="muted" id="token-qr-hint" data-i18n="token.qrHint" hidden>An app scans this code instead: it holds the address of this installation and the token.</p>
-          <img id="token-qr" class="qr" alt="" hidden>
         </div>
         <div class="table-wrap">
           <table id="table-tokens">
