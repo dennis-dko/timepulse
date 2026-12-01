@@ -5954,6 +5954,61 @@ async function removeSecondFactor(user) {
     fillIn(t('msg.secondFactorRemoved', 'Second factor removed for {0}'), [user.name]), refreshAll);
 }
 
+/**
+ * Opens a form that corrects a record over the screen, and puts it back in its
+ * place once the correction is saved or given up.
+ *
+ * Asked for by the maintainer on 2026-12-01, after the import's window: popups
+ * like it wherever they make sense. A correction opened from a list is where -
+ * the form stood elsewhere on its screen, the time entries' on another tab, so
+ * correcting a row took somebody away from the list they were working through,
+ * and back to the top of it afterwards. The same element moves, every handler
+ * with it, so it is still one form with two jobs; creating stays in the screen,
+ * where the form is the work itself. An overlay like every question the
+ * application asks, under the notices, so a refusal is read where it happens;
+ * Escape gives the correction up as the form's own cancel does. The form's reset
+ * is what puts it back, so a save, a cancel and a sign-out all close it.
+ */
+function openFormPopup(form, giveUp) {
+  if (!form || formPopups.has(form)) return;
+
+  const place = document.createComment(`the place of ${form.id}`);
+  const title = form.querySelector('h2[id]');
+  const holder = el('div', { class: 'form-popup', role: 'dialog', 'aria-modal': 'true' });
+  const overlay = el('div', { class: 'overlay form-overlay' }, holder);
+
+  if (title) holder.setAttribute('aria-labelledby', title.id);
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') giveUp();
+  };
+
+  form.before(place);
+  holder.append(form);
+  document.body.append(overlay);
+  document.addEventListener('keydown', onKey);
+
+  formPopups.set(form, { place, overlay, onKey, opener: document.activeElement });
+}
+
+/** closeFormPopup puts a form opened over the screen back in its place, and the focus where it was. */
+function closeFormPopup(form) {
+  const popup = formPopups.get(form);
+  if (!popup) return;
+
+  formPopups.delete(form);
+  document.removeEventListener('keydown', popup.onKey);
+  popup.place.replaceWith(form);
+  popup.overlay.remove();
+
+  if (popup.opener instanceof HTMLElement && popup.opener.isConnected && popup.opener.offsetParent !== null) {
+    popup.opener.focus();
+  }
+}
+
+/** The forms open over the screen, each with its place, its overlay and what had the focus. */
+const formPopups = new Map();
+
 /** Opens an existing account in the form above the table. */
 function editUser(user) {
   const form = $('#form-user');
@@ -5969,8 +6024,7 @@ function editUser(user) {
   swapTheLabel($('#user-submit'), 'action.save', 'Save');
   $('#user-cancel').hidden = false;
 
-  switchView('users');
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, resetUserForm);
   form.elements.name.focus();
 }
 
@@ -5987,6 +6041,7 @@ function resetUserForm() {
   swapTheLabel($('#user-form-title'), 'user.create', 'Add user');
   swapTheLabel($('#user-submit'), 'action.create', 'Create');
   $('#user-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -6226,22 +6281,10 @@ function editRole(role) {
       : t('role.edit', 'Edit role {0}').replace('{0}', roleTitle(role.name));
   });
 
-  switchView('roles');
-
-  // Straight to the rights, which is what somebody pressed the button for.
-  //
-  // The form is a long way down a screen that starts with the table of roles,
-  // and the legend under the rights made it longer still - so opening a role
-  // used to leave the reader at the top of the table they were already looking
-  // at, with the thing they asked for somewhere below the fold.
-  //
-  // On the next frame, because the view is only just unhidden and an element in
-  // a hidden one has nowhere to be scrolled to. The offset for the sticky bar is
-  // the page's own: html carries scroll-padding-top, which every scroll into
-  // view respects.
-  requestAnimationFrame(() => {
-    $('#form-role .perms')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  });
+  // Over the screen, the rights just under the name, which is what somebody
+  // pressed the button for: the form stood a long way down a screen that starts
+  // with the table of roles, and opening a role scrolled down to them.
+  openFormPopup(form, resetRoleForm);
 }
 
 function resetRoleForm() {
@@ -6260,6 +6303,7 @@ function resetRoleForm() {
   // and stops being drawn from a role that is no longer open.
   stopRedrawing('roleFormTitle');
   swapTheLabel($('#role-form-title'), 'role.create', 'Create role');
+  closeFormPopup(form);
 }
 
 async function loadProjects() {
@@ -6416,8 +6460,7 @@ function editProject(project) {
   swapTheLabel($('#project-submit'), 'action.save', 'Save');
   $('#project-cancel').hidden = false;
 
-  switchView('projects');
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, resetProjectForm);
   form.elements.name.focus();
 }
 
@@ -6532,6 +6575,7 @@ function resetProjectForm() {
   swapTheLabel($('#project-form-title'), 'project.create', 'Create project');
   swapTheLabel($('#project-submit'), 'action.create', 'Create');
   $('#project-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -6579,9 +6623,10 @@ function editTimesheet(entry, { backTo } = {}) {
   swapTheLabel($('#timesheet-submit'), 'action.save', 'Save');
   $('#timesheet-cancel').hidden = false;
 
-  switchView('timesheets');
-  openTheTabOf(form);
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, () => {
+    resetTimesheetForm();
+    returnFromCorrection();
+  });
   form.elements.durationHours.focus();
 }
 
@@ -6642,6 +6687,7 @@ function resetTimesheetForm() {
   swapTheLabel($('#timesheet-form-title'), 'ts.book', 'Book time');
   swapTheLabel($('#timesheet-submit'), 'action.book', 'Book');
   $('#timesheet-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** The templates this account has kept, as they were last loaded. */
@@ -8852,10 +8898,22 @@ function wireTokens() {
       if (created.qr) qr.src = created.qr;
       $('#token-qr-hint').hidden = !created.qr;
 
+      // Over the screen, the way out taking the focus: the value exists once, in
+      // this answer, and the code beside it is held up to a telephone - a window
+      // of its own rather than a block between the form and the list of tokens,
+      // asked for by the maintainer on 2026-12-01. Done forgets both, as leaving
+      // the screen and signing out always have.
       $('#token-secret').hidden = false;
+      $('#token-secret-done').focus();
       e.target.reset();
       await loadTokens();
     }, null, null);
+  });
+
+  $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
   });
 }
 

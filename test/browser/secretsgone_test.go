@@ -71,7 +71,11 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 			}
 		}
 
-		p.run("sign out "+round, pressSignOut(),
+		// Through doLogout, which is what the way out calls, rather than by
+		// pressing it: a new token's value stands in a window of its own over the
+		// screen, and the session has to end while it is still there for this to
+		// ask anything about it.
+		p.run("sign out "+round, chromedp.Evaluate(`doLogout(); true`, nil),
 			chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 		for id, value := range filled("after signing out " + round) {
