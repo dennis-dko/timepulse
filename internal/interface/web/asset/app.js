@@ -514,6 +514,7 @@ const FIELD_NAMES = {
   role: 'Role',
   schedule: 'Schedule',
   skip: 'Rows left out',
+  ids: 'Records on the page',
   sort: 'Sorted by',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
@@ -5865,7 +5866,7 @@ async function loadUsers() {
       roleCell.textContent = roleTitle(u.role) || '–';
     }
 
-    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '' },
+    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
       el('td', { class: 'text', text: u.name }),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
@@ -5953,6 +5954,61 @@ async function removeSecondFactor(user) {
     fillIn(t('msg.secondFactorRemoved', 'Second factor removed for {0}'), [user.name]), refreshAll);
 }
 
+/**
+ * Opens a form that corrects a record over the screen, and puts it back in its
+ * place once the correction is saved or given up.
+ *
+ * Asked for by the maintainer on 2026-12-01, after the import's window: popups
+ * like it wherever they make sense. A correction opened from a list is where -
+ * the form stood elsewhere on its screen, the time entries' on another tab, so
+ * correcting a row took somebody away from the list they were working through,
+ * and back to the top of it afterwards. The same element moves, every handler
+ * with it, so it is still one form with two jobs; creating stays in the screen,
+ * where the form is the work itself. An overlay like every question the
+ * application asks, under the notices, so a refusal is read where it happens;
+ * Escape gives the correction up as the form's own cancel does. The form's reset
+ * is what puts it back, so a save, a cancel and a sign-out all close it.
+ */
+function openFormPopup(form, giveUp) {
+  if (!form || formPopups.has(form)) return;
+
+  const place = document.createComment(`the place of ${form.id}`);
+  const title = form.querySelector('h2[id]');
+  const holder = el('div', { class: 'form-popup', role: 'dialog', 'aria-modal': 'true' });
+  const overlay = el('div', { class: 'overlay form-overlay' }, holder);
+
+  if (title) holder.setAttribute('aria-labelledby', title.id);
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') giveUp();
+  };
+
+  form.before(place);
+  holder.append(form);
+  document.body.append(overlay);
+  document.addEventListener('keydown', onKey);
+
+  formPopups.set(form, { place, overlay, onKey, opener: document.activeElement });
+}
+
+/** closeFormPopup puts a form opened over the screen back in its place, and the focus where it was. */
+function closeFormPopup(form) {
+  const popup = formPopups.get(form);
+  if (!popup) return;
+
+  formPopups.delete(form);
+  document.removeEventListener('keydown', popup.onKey);
+  popup.place.replaceWith(form);
+  popup.overlay.remove();
+
+  if (popup.opener instanceof HTMLElement && popup.opener.isConnected && popup.opener.offsetParent !== null) {
+    popup.opener.focus();
+  }
+}
+
+/** The forms open over the screen, each with its place, its overlay and what had the focus. */
+const formPopups = new Map();
+
 /** Opens an existing account in the form above the table. */
 function editUser(user) {
   const form = $('#form-user');
@@ -5968,8 +6024,7 @@ function editUser(user) {
   swapTheLabel($('#user-submit'), 'action.save', 'Save');
   $('#user-cancel').hidden = false;
 
-  switchView('users');
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, resetUserForm);
   form.elements.name.focus();
 }
 
@@ -5986,6 +6041,7 @@ function resetUserForm() {
   swapTheLabel($('#user-form-title'), 'user.create', 'Add user');
   swapTheLabel($('#user-submit'), 'action.create', 'Create');
   $('#user-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -6075,7 +6131,7 @@ async function loadRoles() {
       }));
     }
 
-    return el('tr', {},
+    return el('tr', { 'data-record': String(role.id) },
       // The title, and the identifier under it for the three that have both: the
       // identifier is what the API takes and what the directory configuration stores,
       // so the screen that administers roles is the one place it has to stay visible.
@@ -6225,22 +6281,10 @@ function editRole(role) {
       : t('role.edit', 'Edit role {0}').replace('{0}', roleTitle(role.name));
   });
 
-  switchView('roles');
-
-  // Straight to the rights, which is what somebody pressed the button for.
-  //
-  // The form is a long way down a screen that starts with the table of roles,
-  // and the legend under the rights made it longer still - so opening a role
-  // used to leave the reader at the top of the table they were already looking
-  // at, with the thing they asked for somewhere below the fold.
-  //
-  // On the next frame, because the view is only just unhidden and an element in
-  // a hidden one has nowhere to be scrolled to. The offset for the sticky bar is
-  // the page's own: html carries scroll-padding-top, which every scroll into
-  // view respects.
-  requestAnimationFrame(() => {
-    $('#form-role .perms')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  });
+  // Over the screen, the rights just under the name, which is what somebody
+  // pressed the button for: the form stood a long way down a screen that starts
+  // with the table of roles, and opening a role scrolled down to them.
+  openFormPopup(form, resetRoleForm);
 }
 
 function resetRoleForm() {
@@ -6259,6 +6303,7 @@ function resetRoleForm() {
   // and stops being drawn from a role that is no longer open.
   stopRedrawing('roleFormTitle');
   swapTheLabel($('#role-form-title'), 'role.create', 'Create role');
+  closeFormPopup(form);
 }
 
 async function loadProjects() {
@@ -6369,7 +6414,7 @@ async function loadProjects() {
     if (p.billable) name.append(rateLine(p));
     // No "this one is yours" shade: they all are, and a table shaded from top to
     // bottom says nothing that an unshaded one does not.
-    return el('tr', {},
+    return el('tr', { 'data-record': String(p.id) },
       name,
       // A project needs no period, so the column stays quiet when there is none:
       // it is one person's way of organising their hours, not a plan.
@@ -6415,8 +6460,7 @@ function editProject(project) {
   swapTheLabel($('#project-submit'), 'action.save', 'Save');
   $('#project-cancel').hidden = false;
 
-  switchView('projects');
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, resetProjectForm);
   form.elements.name.focus();
 }
 
@@ -6531,6 +6575,7 @@ function resetProjectForm() {
   swapTheLabel($('#project-form-title'), 'project.create', 'Create project');
   swapTheLabel($('#project-submit'), 'action.create', 'Create');
   $('#project-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -6578,9 +6623,10 @@ function editTimesheet(entry, { backTo } = {}) {
   swapTheLabel($('#timesheet-submit'), 'action.save', 'Save');
   $('#timesheet-cancel').hidden = false;
 
-  switchView('timesheets');
-  openTheTabOf(form);
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, () => {
+    resetTimesheetForm();
+    returnFromCorrection();
+  });
   form.elements.durationHours.focus();
 }
 
@@ -6641,6 +6687,7 @@ function resetTimesheetForm() {
   swapTheLabel($('#timesheet-form-title'), 'ts.book', 'Book time');
   swapTheLabel($('#timesheet-submit'), 'action.book', 'Book');
   $('#timesheet-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** The templates this account has kept, as they were last loaded. */
@@ -8851,10 +8898,22 @@ function wireTokens() {
       if (created.qr) qr.src = created.qr;
       $('#token-qr-hint').hidden = !created.qr;
 
+      // Over the screen, the way out taking the focus: the value exists once, in
+      // this answer, and the code beside it is held up to a telephone - a window
+      // of its own rather than a block between the form and the list of tokens,
+      // asked for by the maintainer on 2026-12-01. Done forgets both, as leaving
+      // the screen and signing out always have.
       $('#token-secret').hidden = false;
+      $('#token-secret-done').focus();
       e.target.reset();
       await loadTokens();
     }, null, null);
+  });
+
+  $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
   });
 }
 
@@ -9528,14 +9587,12 @@ function drawBranding(branding) {
   // conversation, and guessing it from a container tag is not an answer.
   const versionEl = $('#footer-version');
   if (versionEl) {
-    // The platform beside the version, as "v1.0 (windows)". The same version is
-    // published for four of them and they do not all behave alike - restarting
-    // from the interface works on Linux and cannot on Windows - so the version
-    // alone does not say what somebody is looking at.
+    // The version alone. The operating system stood beside it, as "v1.0
+    // (windows)", until the maintainer asked on 2026-11-30 for it to go - from
+    // the footer and from the branding answer it was read from.
     const version = branding.version || '';
-    const platform = branding.os || '';
 
-    versionEl.textContent = version && platform ? `${version} (${platform})` : version;
+    versionEl.textContent = version;
     versionEl.title = version
       ? t('footer.versionTitle', 'Running version of this installation')
       : '';
@@ -12272,9 +12329,10 @@ const TOUR_STEPS = [
     permission: 'timesheets:read:own',
     title: () => t('tour.sheet.title', 'In and out'),
     text: () => t('tour.sheet.text',
-      'What the filters show leaves as a PDF or a spreadsheet, every page of it. An import '
-      + 'shows what it would change before it changes anything. Every card keeps its exports '
-      + 'and imports in its last row.'),
+      'What the filters show leaves as a PDF or a spreadsheet - every page of it, or the page '
+      + 'on screen, chosen from the export\'s menu. Checking an import\'s data opens a window that '
+      + 'shows what each row would do, in colour, before anything changes. Every card keeps its '
+      + 'exports and imports in its last row.'),
   },
   {
     target: '#templates-card',
@@ -12758,8 +12816,9 @@ const TOUR_STEPS = [
     view: null,
     title: () => t('tour.theme.title', 'Appearance and language'),
     text: () => t('tour.theme.text',
-      'Light or dark - automatic follows the time of day. The language follows your browser '
-      + 'until you choose one. That is everything; enjoy.'),
+      'Behind your name, at every width: light or dark - automatic follows the time of day -, '
+      + 'the language, which follows your browser until you choose one, and signing out. That is '
+      + 'everything; enjoy.'),
   },
 ];
 
@@ -12874,12 +12933,12 @@ function placeTour(node) {
  * Opens the bar's fold when the step points inside it, and puts it back when
  * the step does not.
  *
- * On a screen too narrow to hold it the bar keeps its own things behind the
- * burger: the navigation, and beside it the appearance picker, the language and
- * the way out. An element in there has no box at all, and placeTour rings a
- * box - so the step about the navigation ringed twelve pixels in the top left
- * corner of a 390px screen while the bubble beside it explained what those
- * twelve pixels were for.
+ * The bar keeps some of its own things folded away: the appearance picker, the
+ * language and the way out behind the account's name, and on a screen too
+ * narrow to hold it the navigation behind the burger. An element in there has
+ * no box at all, and placeTour rings a box - so the step about the navigation
+ * ringed twelve pixels in the top left corner of a 390px screen while the
+ * bubble beside it explained what those twelve pixels were for.
  *
  * Only when the target has no box of its own. The rest of the bar - the title,
  * the account - is on screen at every width, and unfolding the whole navigation
@@ -12903,9 +12962,7 @@ function showWhatTheStepPointsAt(node) {
 
   if (node.getBoundingClientRect().height > 0) return;
 
-  // What is behind the account's name opens from the name on a wide screen and
-  // is in the drawer on a narrow one.
-  if (window.innerWidth > 900 && $('#account')?.contains(node)) showAccountMenu(true);
+  if ($('#account')?.contains(node)) showAccountMenu(true);
   else showNavigationMenu(true);
 }
 
@@ -16481,8 +16538,27 @@ function timesheetFilterQuery() {
  * set Content-Disposition - GoFr owns the response headers. Naming it here is
  * better anyway, because this is where the period being looked at is known.
  */
-async function exportWorkbook() {
-  await downloadSheet(`/timesheets/export${timesheetFilterQuery()}`,
+async function exportWorkbook(scope = 'all') {
+  const params = timesheetFilterParams();
+
+  // The page on screen: the listing's own window, in the listing's own order.
+  if (scope === 'page') {
+    const table = $('#table-timesheets');
+    const sort = serverSort(table);
+    const { offset, limit } = pageWindow(table);
+
+    if (sort) {
+      params.set('sort', sort.sort);
+      params.set('order', sort.order);
+    }
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+  }
+
+  const query = params.toString();
+
+  await downloadSheet(`/timesheets/export${query ? `?${query}` : ''}`,
     t('wb.filename', 'time-entries'));
 }
 
@@ -16688,26 +16764,81 @@ function rowProblem(row) {
  *
  * The server says it of every row it could write: that it would create
  * something, change something or change nothing - and of a time entry, which
- * has no name to be matched by, that it is recorded already.
+ * has no name to be matched by, that it is recorded already, or that an
+ * earlier row of the same file says it too. Each has a colour of its own,
+ * which the row's edge and the line over the table carry as well.
  */
 const IMPORT_STATES = {
   new: () => t('import.state.new', 'new'),
   changes: () => t('import.state.changes', 'changes'),
+  duplicate: () => t('import.state.duplicate', 'repeated in the file'),
   unchanged: () => t('import.state.unchanged', 'unchanged'),
   exists: () => t('import.state.exists', 'already recorded'),
+  refused: () => t('import.state.refused', 'cannot be imported'),
 };
+
+/** The kinds of row in the order the line over the table counts them. */
+const IMPORT_KINDS = ['new', 'changes', 'duplicate', 'unchanged', 'exists', 'refused'];
+
+/**
+ * What a row of a checked file is: the first of refused, recorded already,
+ * changing nothing, repeating an earlier row of the file, changing something
+ * and creating something that is true of it.
+ */
+function importKind(row) {
+  if (row.problem) return 'refused';
+  if (row.state === 'exists' || row.state === 'unchanged') return row.state;
+  if (row.sameAs) return 'duplicate';
+
+  return row.state || 'new';
+}
+
+/**
+ * Whether a row of a kind can be ticked.
+ *
+ * Not a refused one, which cannot be written, and not one that would write
+ * nothing new: an entry recorded already would be recorded twice, and a row
+ * that changes nothing has nothing to import. The maintainer asked on
+ * 2026-11-30 for both to be shown and not imported. A row repeating an earlier
+ * one can be ticked, because two identical entries can be two meetings - it
+ * only starts unticked.
+ */
+function importable(kind) {
+  return kind !== 'refused' && kind !== 'exists' && kind !== 'unchanged';
+}
 
 /** What a row's last cell says: why it is refused, or what writing it would do. */
 function importRowSays(row) {
-  return rowProblem(row) || IMPORT_STATES[row.state]?.() || '✓';
+  const kind = importKind(row);
+
+  if (kind === 'refused') return rowProblem(row);
+  if (kind === 'duplicate') return fillIn(t('import.repeats', 'repeats row {0} of the file'), [row.sameAs]);
+
+  return IMPORT_STATES[kind]();
+}
+
+/** drawImportSaid fills a row's last cell: a refusal as its sentence, anything else as a mark in its colour. */
+function drawImportSaid(cell, row) {
+  const kind = importKind(row);
+
+  cell.className = kind === 'refused' ? 'minus' : 'import-said';
+  cell.replaceChildren(kind === 'refused'
+    ? importRowSays(row)
+    : el('span', { class: `import-state state-${kind}`, text: importRowSays(row) }));
+}
+
+/** importRowClass is the class of a row of the preview: its kind, and rejected where it is refused. */
+function importRowClass(kind) {
+  return kind === 'refused' ? 'rejected state-refused' : `state-${kind}`;
 }
 
 /**
  * Which rows of a checked file are to be written, and the tick boxes saying so.
  *
- * A row starts ticked if writing it would do something. One that would change
- * nothing, or record an entry a second time, starts unticked, so that importing
- * a file again writes nothing twice. A refused row cannot be ticked, but keeps
+ * A row starts ticked if writing it would do something new. One that would
+ * change nothing, or record an entry a second time, cannot be ticked at all, so
+ * that importing a file again writes nothing twice; one repeating an earlier
+ * row of the file starts unticked. A refused row cannot be ticked, but keeps
  * the tick it was given: a time entry refused because a day is full comes back
  * ticked once unticking another row has made room. The import is sent the other
  * side - the rows left out - and the old rule, one refused row refusing the
@@ -16716,8 +16847,11 @@ function importRowSays(row) {
  * changed is called whenever a tick changes.
  */
 function importChoice(result, changed) {
+  // By what the row would do rather than by whether it can be ticked now: a
+  // refused entry still says it would be new, and keeps that tick for when the
+  // day has room for it.
   const chosen = new Set((result?.rows ?? [])
-    .filter((row) => row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem))
+    .filter((row) => (row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem)) && !row.sameAs)
     .map((row) => row.row));
   const drawn = new Map();
   let all = null;
@@ -16750,7 +16884,9 @@ function importChoice(result, changed) {
         'aria-label': fillIn(t('import.pick', 'Import row {0}'), [row.row]),
       });
 
-      box.disabled = Boolean(row.problem);
+      const kind = importKind(row);
+
+      box.disabled = !importable(kind);
 
       box.addEventListener('change', () => {
         if (box.checked) chosen.add(row.row);
@@ -16760,14 +16896,16 @@ function importChoice(result, changed) {
         changed();
       });
 
-      const said = el('td', { class: row.problem ? 'minus' : 'muted', text: importRowSays(row) });
+      const said = el('td');
+
+      drawImportSaid(said, row);
 
       // In a label, as a table's selection is: the room around the box is what
       // a finger hits.
-      const line = el('tr', { class: row.problem ? 'rejected' : '' },
+      const line = el('tr', { class: importRowClass(kind) },
         el('td', { class: 'pick' }, el('label', { class: 'pick-hit' }, box)), ...cells, said);
 
-      drawn.set(row.row, { line, box, said });
+      drawn.set(row.row, { line, box, said, kind });
 
       return line;
     },
@@ -16801,10 +16939,10 @@ function importChoice(result, changed) {
         const shown = drawn.get(row.row);
         if (!shown) continue;
 
-        shown.line.className = row.problem ? 'rejected' : '';
-        shown.said.className = row.problem ? 'minus' : 'muted';
-        shown.said.textContent = importRowSays(row);
-        shown.box.disabled = Boolean(row.problem);
+        shown.kind = importKind(row);
+        shown.line.className = importRowClass(shown.kind);
+        drawImportSaid(shown.said, row);
+        shown.box.disabled = !importable(shown.kind);
       }
 
       settle();
@@ -16816,16 +16954,23 @@ function importChoice(result, changed) {
     /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
     leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
 
-    /** What is chosen, and how many rows cannot be imported, for the line over the table. */
+    /** What is chosen, for the line over the table. */
     summary() {
       if (drawn.size === 0) return '';
 
-      const refused = [...drawn.values()].filter(({ box }) => box.disabled).length;
-      const said = [fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size])];
+      return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size]);
+    },
 
-      if (refused > 0) said.push(fillIn(t('import.refused', 'Cannot be imported: {0}'), [refused]));
+    /** How many rows of each kind the file has, each in its colour: the key to the rows' colours. */
+    legend() {
+      const counts = new Map();
 
-      return said.join(' · ');
+      for (const { kind } of drawn.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+
+      return IMPORT_KINDS.filter((kind) => counts.has(kind)).map((kind) => el('span', {
+        class: `import-state state-${kind}`,
+        text: `${counts.get(kind)} ${IMPORT_STATES[kind]()}`,
+      }));
     },
   };
 }
@@ -16868,9 +17013,61 @@ function recheckWorkbook(check) {
   }, WORKBOOK_RECHECK_MS);
 }
 
+/**
+ * Opens the check of a file over the screen: what the file would do, the rows to
+ * tick, and the import itself.
+ *
+ * Asked for by the maintainer on 2026-11-30: the check stood under the card's
+ * buttons, as long as the file was, on a card that already holds the list the
+ * file is going into. An overlay like every question this application asks, in
+ * the card it belongs to - a card is no frame for anything fixed, because its
+ * glass is drawn on a layer of its own - and under the notices, so a refusal is
+ * read where it happens. The way back takes the focus, not the import: a stray
+ * Enter should not write a file.
+ */
+function openImportDialog(dialog, fileName) {
+  if (!dialog) return;
+
+  const name = dialog.querySelector('.import-file');
+  if (name) name.textContent = fileName ?? '';
+
+  if (dialog.hidden) importDialogOpeners.set(dialog, document.activeElement);
+
+  dialog.hidden = false;
+  dialog.querySelector('.import-close')?.focus();
+}
+
+/** closeImportDialog puts the check away and gives the focus back to what opened it. */
+function closeImportDialog(dialog) {
+  if (!dialog || dialog.hidden) return;
+
+  dialog.hidden = true;
+
+  const opener = importDialogOpeners.get(dialog);
+  if (opener instanceof HTMLElement && opener.isConnected && opener.offsetParent !== null) opener.focus();
+}
+
+/** What had the focus when each check was opened, to be given it back. */
+const importDialogOpeners = new WeakMap();
+
+/**
+ * wireImportDialog closes a check by its own way back and by Escape. The file
+ * stays chosen, so pressing the check again opens it again.
+ */
+function wireImportDialog(dialog) {
+  if (!dialog) return;
+
+  dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
+  });
+}
+
 /** Says what is chosen in the time entries' file, and offers the import while anything is. */
 function showWorkbookChoice(check) {
   $('#wb-summary').textContent = check.choice.summary();
+  $('#wb-legend').replaceChildren(...check.choice.legend());
   $('#wb-import').hidden = check.choice.picked() === 0;
 }
 
@@ -16923,7 +17120,10 @@ function resetWorkbookCard() {
   $('#wb-clear').hidden = true;
   $('#wb-preview-wrap').hidden = true;
   $('#wb-summary').textContent = '';
+  $('#wb-chosen').textContent = '';
+  $('#wb-legend').replaceChildren();
   $('#table-workbook tbody').replaceChildren();
+  closeImportDialog($('#wb-dialog'));
 }
 
 /**
@@ -16944,8 +17144,8 @@ function wireFileButtons() {
 function wireWorkbook() {
   if (!$('#wb-file')) return;
 
-  $('#wb-export').addEventListener('click', () => mutate(
-    exportWorkbook, t('wb.exported', 'Export saved'), null));
+  wireExportScope($('#wb-export'), (scope) => mutate(
+    () => exportWorkbook(scope), t('wb.exported', 'Export saved'), null));
 
   $('#wb-file').addEventListener('change', () => {
     const chosen = Boolean($('#wb-file').files?.length);
@@ -16961,10 +17161,15 @@ function wireWorkbook() {
     $('#wb-clear').hidden = !chosen;
     $('#wb-import').hidden = true;
     $('#wb-preview-wrap').hidden = true;
-    $('#wb-summary').textContent = chosen
-      ? t('wb.chosen', 'Check the file to see what it would do.')
+    $('#wb-legend').replaceChildren();
+    $('#wb-summary').textContent = '';
+    $('#wb-chosen').textContent = chosen
+      ? t('wb.chosen', 'Check the data to see what the file would do.')
       : '';
+    closeImportDialog($('#wb-dialog'));
   });
+
+  wireImportDialog($('#wb-dialog'));
 
   // Through redrawable, because the preview's columns and its refusals are
   // translated and the file it describes is not going to be sent again on a
@@ -16981,6 +17186,7 @@ function wireWorkbook() {
 
       workbookCheck = check;
       redrawable('workbookPreview', () => renderWorkbookPreview(check));
+      openImportDialog($('#wb-dialog'), $('#wb-file').files?.[0]?.name);
 
       // This check counted every row against its day, as an import that chooses
       // nothing would. The rows that start unticked take no room, so the days are
@@ -17244,7 +17450,7 @@ function toneOf(figure) {
  * Columns of buttons and of tick boxes are dropped. They are the two things on a
  * table that are not figures, and neither means anything on paper.
  */
-function tableAsFigures(table) {
+function tableAsFigures(table, scope = 'all') {
   if (!table) return null;
 
   const headings = [...table.querySelectorAll('thead th')];
@@ -17259,11 +17465,12 @@ function tableAsFigures(table) {
   // Every row the reader narrowed the table to, not the page of it on screen:
   // a long table shows a page at a time, and a document cut off at the page
   // somebody happened to be on would be missing the rest without saying so.
+  // Unless the page is what was asked for, by name, from an export's menu.
   // They are put into the table while they are read, and the page put back
   // after, within this one task, so nothing is drawn in between: whether a
   // cell's parts stand one under another is the stylesheet's answer, and it
   // gives none for a row outside the document.
-  const every = pagedRows(table);
+  const every = scope === 'page' ? null : pagedRows(table);
   const tbody = table.tBodies[0];
   const page = every ? [...tbody.children] : null;
 
@@ -17545,7 +17752,7 @@ const ENTRIES_IN_A_DOCUMENT = 2000;
  * shows a page at a time and the server holds the rest, so they are asked for
  * here, in the order the list is sorted in.
  */
-async function entriesDocument() {
+async function entriesDocument(scope = 'all') {
   const params = timesheetFilterParams();
   const sort = serverSort($('#table-timesheets'));
 
@@ -17557,7 +17764,20 @@ async function entriesDocument() {
   const entries = [];
   let total = 0;
 
-  while (entries.length < ENTRIES_IN_A_DOCUMENT) {
+  // The page on screen is one request for exactly its window.
+  if (scope === 'page') {
+    const { offset, limit } = pageWindow($('#table-timesheets'));
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+
+    const page = await api(`/timesheets?${params}`);
+
+    entries.push(...(page?.items ?? []));
+    total = entries.length;
+  }
+
+  while (scope !== 'page' && entries.length < ENTRIES_IN_A_DOCUMENT) {
     params.set('offset', String(entries.length));
     params.set('limit', String(Math.min(500, ENTRIES_IN_A_DOCUMENT - entries.length)));
 
@@ -17663,7 +17883,12 @@ function wireDocumentExports() {
   wireDocumentExport('#vacation-pdf', () => t('vacation.filename', 'leave'), vacationDocument);
   wireDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
   wireDocumentExport('#year-pdf', () => t('year.filename', 'year'), yearDocument);
-  wireDocumentExport('#wb-pdf', () => t('wb.filename', 'time-entries'), entriesDocument);
+  const entriesPdf = $('#wb-pdf');
+
+  if (entriesPdf) {
+    wireExportScope(entriesPdf, (scope) => exportEvaluation(
+      entriesPdf, t('wb.filename', 'time-entries'), () => entriesDocument(scope)));
+  }
 
   // The same screens as workbooks, from the same builders but one: the
   // statistics are charts, which have no cells, so their workbook is built from
@@ -17754,7 +17979,9 @@ function addExportsAndImport(spec) {
   const card = $(spec.table)?.closest('.card');
   if (!card) return;
 
-  const summary = el('p', { class: 'muted' });
+  const summary = el('p', { class: 'muted import-summary' });
+  const chosenLine = el('p', { class: 'muted import-chosen' });
+  const legend = el('div', { class: 'import-legend' });
   const headRow = el('tr');
   const body = el('tbody');
 
@@ -17769,10 +17996,29 @@ function addExportsAndImport(spec) {
 
   const check = el('button', {
     type: 'button', class: 'secondary',
-    'data-i18n': 'wb.preview', text: 'Check the file',
+    'data-i18n': 'wb.preview', text: 'Check the data',
   });
 
   const write = el('button', { type: 'button', 'data-i18n': 'wb.import', text: 'Import' });
+
+  // The check, over the screen; see openImportDialog.
+  const dialog = el('div', { class: 'overlay import-overlay' },
+    el('div', {
+      class: 'overlay-card import-card', role: 'dialog', 'aria-modal': 'true',
+      'aria-label': t('import.title', 'What the file would do'),
+    },
+    el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
+    el('p', { class: 'muted import-file' }),
+    summary,
+    legend,
+    wrap,
+    el('div', { class: 'row import-actions' }, write, el('button', {
+      type: 'button', class: 'secondary import-close',
+      'data-i18n': 'action.cancel', text: t('action.cancel', 'Cancel'),
+    }))));
+
+  dialog.hidden = true;
+  wireImportDialog(dialog);
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',
@@ -17789,8 +18035,11 @@ function addExportsAndImport(spec) {
 
     wrap.hidden = true;
     summary.textContent = '';
+    chosenLine.textContent = '';
+    legend.replaceChildren();
     headRow.replaceChildren();
     body.replaceChildren();
+    closeImportDialog(dialog);
   };
 
   // What is ticked in the file last checked; see importChoice.
@@ -17858,6 +18107,7 @@ function addExportsAndImport(spec) {
   // file with nothing ticked is offering a refusal.
   const showChoice = () => {
     summary.textContent = choice.summary();
+    legend.replaceChildren(...choice.legend());
     write.hidden = choice.picked() === 0;
   };
 
@@ -17866,15 +18116,9 @@ function addExportsAndImport(spec) {
     'data-i18n': 'action.exportPdf', text: 'Export as PDF',
   });
 
-  pdfButton.addEventListener('click', () => exportEvaluation(
-    pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec)));
-
   const exportButton = el('button', {
     type: 'button', class: 'secondary',
     'data-i18n': 'wb.export', text: 'Export as .xlsx',
-    onclick: () => mutate(
-      () => downloadSheet(`${spec.path}/export`, t(`sheet.${spec.key}.file`, spec.key)),
-      t('wb.exported', 'Export saved'), null),
   });
 
   const picker = el('button', {
@@ -17897,7 +18141,9 @@ function addExportsAndImport(spec) {
     cancel.hidden = !chosen;
     write.hidden = true;
     wrap.hidden = true;
-    summary.textContent = chosen ? t('wb.chosen', 'Check the file to see what it would do.') : '';
+    summary.textContent = '';
+    chosenLine.textContent = chosen ? t('wb.chosen', 'Check the data to see what the file would do.') : '';
+    closeImportDialog(dialog);
   });
 
   // Keyed per card, so the three cards this builds keep three previews rather
@@ -17907,6 +18153,7 @@ function addExportsAndImport(spec) {
     (result) => {
       choice = importChoice(result, () => showChoice());
       redrawable(`sheetPreview:${spec.key}`, () => preview(result));
+      openImportDialog(dialog, file.files?.[0]?.name);
     }));
 
   write.addEventListener('click', () => mutate(() => send(false, choice?.leftOut()),
@@ -17927,9 +18174,18 @@ function addExportsAndImport(spec) {
       'data-i18n': `sheet.${spec.key}.text`,
       text: SHEET_TEXTS[spec.key],
     }),
-    summary,
-    wrap,
-    el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, write, cancel));
+    chosenLine,
+    dialog,
+    el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, cancel));
+
+  wireExportScope(pdfButton, (scope) => exportEvaluation(
+    pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec, scope)));
+
+  wireExportScope(exportButton, (scope) => mutate(() => {
+    const only = scope === 'page' ? `?ids=${recordsOnPage($(spec.table))}` : '';
+
+    return downloadSheet(`${spec.path}/export${only}`, t(`sheet.${spec.key}.file`, spec.key));
+  }, t('wb.exported', 'Export saved'), null));
 }
 
 /**
@@ -17940,7 +18196,7 @@ function addExportsAndImport(spec) {
  * documents are, so the words and the order are the reader's. The workbook beside
  * it is the server's, because it is the file an import reads back.
  */
-async function sheetDocument(spec) {
+async function sheetDocument(spec, scope = 'all') {
   const table = $(spec.table);
   const pager = pagers.get(table);
 
@@ -17948,8 +18204,78 @@ async function sheetDocument(spec) {
     title: spec.title(),
     colours: screenColours(),
     subtitle: [pager?.choice, pager?.query].filter(Boolean).join(' · '),
-    sections: [{ table: tableAsFigures(table) }],
+    sections: [{ table: tableAsFigures(table, scope) }],
   };
+}
+
+/**
+ * The ids of the records on the page of a table somebody has on screen, as an
+ * export's ids parameter: the rows the table is showing, each carrying its
+ * record in data-record.
+ */
+function recordsOnPage(table) {
+  return [...(table?.tBodies[0]?.rows ?? [])]
+    .map((row) => row.dataset.record)
+    .filter(Boolean)
+    .join(',');
+}
+
+/**
+ * Gives an export the choice of everything or the page on screen.
+ *
+ * Asked for by the maintainer on 2026-11-30, for every card that imports and
+ * exports: a list can run to many pages, and the page somebody has narrowed and
+ * is looking at is as often what they want to hand on as the whole of it.
+ * Pressing the export opens a small menu under it; choosing closes it and
+ * exports, and so do a press anywhere else and Escape, without exporting.
+ * run is given 'all' or 'page'.
+ */
+function wireExportScope(button, run) {
+  const menu = el('div', { class: 'export-menu', role: 'menu' },
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'all',
+      'data-i18n': 'export.all', text: t('export.all', 'Everything'),
+    }),
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'page',
+      'data-i18n': 'export.page', text: t('export.page', 'Current page'),
+    }));
+  const holder = el('span', { class: 'export-scope' });
+
+  menu.hidden = true;
+  button.replaceWith(holder);
+  holder.append(button, menu);
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+
+  const show = (open) => {
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    show(menu.hidden);
+  });
+
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-scope]');
+    if (!item) return;
+
+    show(false);
+    run(item.dataset.scope);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !holder.contains(e.target)) show(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+
+    show(false);
+    button.focus();
+  });
 }
 
 /**
@@ -17964,18 +18290,22 @@ const SHEET_TEXTS = {
   projects: 'The PDF holds the list as this screen shows it. The .xlsx file holds your '
     + 'projects, and an import matches its rows by name: a name that already exists is '
     + 'updated, a new one is created. An empty cell leaves that value alone, so nothing '
-    + 'is lost by a column somebody deleted.',
+    + 'is lost by a column somebody deleted. A row that would change nothing is shown and '
+    + 'not imported, and one naming a project an earlier row names is refused.',
   roles: 'The PDF holds the list as this screen shows it. The .xlsx file holds every role '
     + 'with a column per permission, holding yes or no - which is the grid you want when '
     + 'the question is what four roles may do. An import matches rows by name, creates a '
     + 'role that is not there yet, and refuses a heading naming a right this application '
-    + 'does not enforce. A system role can be described differently and nothing else.',
+    + 'does not enforce. A system role can be described differently and nothing else. A '
+    + 'row that would change nothing is shown and not imported, and one naming a role an '
+    + 'earlier row names is refused.',
   users: 'The PDF holds the list as this screen shows it. The .xlsx file holds every '
     + 'account: name, email, role, and whether its password lives in the directory. An '
     + 'import changes the name and the role, matched on the email address, and does not '
     + 'create accounts - a new one needs a password, which does not belong in a '
     + 'spreadsheet. Working times and time zones are not in it: they belong to whoever '
-    + 'they are about, who sets them under My account.',
+    + 'they are about, who sets them under My account. A row that would change nothing is '
+    + 'shown and not imported, and one naming an account an earlier row names is refused.',
 };
 
 function wireSheetCards() {
@@ -20269,8 +20599,7 @@ function wireNavigationMenu() {
     showNavigationMenu(!navigationMenuIsOpen());
   });
 
-  // Choosing a point is the point of opening it. The account's controls share
-  // the drawer while it is open, and using one of them leaves it open.
+  // Choosing a point is the point of opening it.
   tabs.addEventListener('click', (e) => {
     if (e.target.closest('.tab')) showNavigationMenu(false);
   });
@@ -20321,16 +20650,10 @@ function showNavigationMenu(open) {
   const toggle = $('#nav-toggle');
   if (!bar || !toggle) return;
 
-  // The appearance, the language and the way out go into the drawer under the
-  // points while it is open, and back beside the account's name when it closes,
-  // so one drawer holds everything the burger folds away. Moved only when they
-  // are not where they belong: every widening of the window closes the menu, and
-  // re-appending them there each time took them out of the document and put
-  // them back, which leaves anything holding on to them holding a removed node.
-  const controls = $('#topbar-controls');
-  const where = open && window.innerWidth <= 900 ? $('#tabs') : $('#account');
-
-  if (controls && where && controls.parentElement !== where) where.append(controls);
+  // One of the two at a time: the account's controls open under the name, over
+  // the top of the drawer, and a drawer left open beneath them is a second menu
+  // somebody has to close.
+  if (open) showAccountMenu(false);
 
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
@@ -20344,11 +20667,15 @@ function navigationMenuIsOpen() {
 /**
  * The account's name opens the appearance, the language and the way out.
  *
- * On a wide screen they stand under the name, closed by the same three things
- * that close the drawer: a press anywhere else, Escape, and leaving for a width
- * where they live in the drawer. Choosing one of them leaves them open, because
- * somebody changing the language may change the appearance next. On a narrow
- * screen they are in the drawer, so the name opens that instead.
+ * They stand under the name at every width, closed by the same things that
+ * close the drawer: a press anywhere else and Escape. Choosing one of them
+ * leaves them open, because somebody changing the language may change the
+ * appearance next.
+ *
+ * On a telephone they shared the burger's drawer, under the places to go, and
+ * the name opened that drawer too. The maintainer asked for them apart on
+ * 2026-11-30, after the drawer had cut them off: an account with ten places to
+ * go filled it, and the controls broke into a second column past its edge.
  */
 function wireAccountMenu() {
   const account = $('#account');
@@ -20357,13 +20684,6 @@ function wireAccountMenu() {
 
   who.addEventListener('click', (e) => {
     e.stopPropagation();
-
-    if (window.innerWidth <= 900) {
-      showNavigationMenu(!navigationMenuIsOpen());
-
-      return;
-    }
-
     showAccountMenu(!accountMenuIsOpen());
   });
 
@@ -20379,14 +20699,12 @@ function wireAccountMenu() {
     showAccountMenu(false);
     who.focus();
   });
-
-  window.addEventListener('resize', () => {
-    if (window.innerWidth <= 900) showAccountMenu(false);
-  });
 }
 
 /** showAccountMenu opens or closes what is behind the account's name, and says which. */
 function showAccountMenu(open) {
+  if (open) showNavigationMenu(false);
+
   $('#account')?.classList.toggle('open', open);
   $('#who')?.setAttribute('aria-expanded', String(open));
 }

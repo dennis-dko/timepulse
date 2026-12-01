@@ -150,6 +150,13 @@ type PlannedRow struct {
 	// State is RowNew, or RowExists for an entry recorded already as the row
 	// describes it; empty for a row whose person or project could not be found.
 	State string
+
+	// SameAs is the earlier row of the same file that says exactly what this one
+	// says, and zero where no row does. Said rather than refused: an entry has no
+	// name to be matched by, and two identical ones can be two meetings, so the
+	// file may mean both - but somebody importing it should see that it says it
+	// twice.
+	SameAs int
 }
 
 // Writable reports whether this row would be written.
@@ -177,6 +184,11 @@ type fileState struct {
 	// have refused one entry at a time. Only the rows to be written are added: a
 	// row left out still learns whether it would fit, and takes no room.
 	planned map[string]float64
+
+	// firstOf is the first row of the file to say each entry, by entryKey, so a
+	// later row saying it again can name it. Only rows that can be written are
+	// counted: a row repeating one that was refused is judged on its own.
+	firstOf map[string]int
 
 	// recorded counts the entries already in the database by what they say, so
 	// that a row saying the same is known for one - once for every entry it
@@ -232,7 +244,7 @@ func (s *WorkbookService) Plan(
 		return nil, err
 	}
 
-	state := &fileState{planned: map[string]float64{}, recorded: recorded, choice: choice}
+	state := &fileState{planned: map[string]float64{}, recorded: recorded, choice: choice, firstOf: map[string]int{}}
 
 	for _, row := range rows {
 		plan.Rows = append(plan.Rows,
@@ -350,10 +362,15 @@ func (s *WorkbookService) planRow(
 	}
 
 	out.State = RowNew
+	same := entryKey(target.ID, row.Date, out.ProjectID, row.Hours, out.Description)
 
-	if same := entryKey(target.ID, row.Date, out.ProjectID, row.Hours, out.Description); state.recorded[same] > 0 {
+	if state.recorded[same] > 0 {
 		state.recorded[same]--
 		out.State = RowExists
+	}
+
+	if first, twice := state.firstOf[same]; twice {
+		out.SameAs = first
 	}
 
 	// The rules the API enforces, called rather than restated.
@@ -373,6 +390,10 @@ func (s *WorkbookService) planRow(
 
 	if state.choice.keeps(row.Number) {
 		state.planned[key] += row.Hours
+	}
+
+	if out.SameAs == 0 {
+		state.firstOf[same] = row.Number
 	}
 
 	return out

@@ -88,8 +88,10 @@ func TestATokenValueDoesNotOutliveTheScreen(t *testing.T) {
 			address, p.visible("#token-address-value"), origin)
 	}
 
-	// The half the comment claims.
-	p.run("go somewhere else", p.click(`.tab[data-view="timesheets"]`),
+	// The half the comment claims. By switchView rather than by the bar, which
+	// the token's window covers: a screen changed under it - by the tour, or a
+	// link into the page - is what is left to ask about.
+	p.run("go somewhere else", chromedp.Evaluate(`switchView('timesheets')`, nil),
 		chromedp.WaitVisible("#form-timesheet", chromedp.ByID))
 
 	awayValue, awayShown, awayCode := read("after navigating away")
@@ -143,7 +145,9 @@ func TestARevokedTokensValueLeavesTheCard(t *testing.T) {
 		chromedp.WaitVisible("#token-secret", chromedp.ByID))
 	p.waitForText("#table-tokens tbody", "Mistake")
 
-	p.run("revoke it", p.click(`#table-tokens tbody button.danger`))
+	// Pressed from the page while the token's window is still open over it, so
+	// the revoking has a value on screen to take away.
+	p.run("revoke it", chromedp.Evaluate(`document.querySelector('#table-tokens tbody button.danger').click()`, nil))
 	p.waitShown(".confirm-card")
 	p.run("confirm", p.click(".confirm-card button.confirm-proceed"))
 	p.waitForText("#table-tokens tbody", "No tokens yet")

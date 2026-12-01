@@ -344,9 +344,11 @@ func fieldNames(t *testing.T) map[string]string {
 // rejectedFields collects the field names that reach apperror.InvalidFields.
 //
 // Read out of the source rather than listed here, so a field added to a validation
-// cannot quietly arrive without a name. Both shapes are covered: the names passed
-// straight to InvalidFields, and the ones collected in a slice first, which is what
-// the validations with several fields do.
+// cannot quietly arrive without a name. Three shapes are covered: the names passed
+// straight to InvalidFields, the ones collected in a slice first, which is what the
+// validations with several fields do, and the ones handed to parseUint, which
+// refuses a number that is not one with the name it was given - an export's ids
+// went that way once CodeQL asked for them to be read at the width of a uint.
 func rejectedFields(t *testing.T) map[string]struct{} {
 	t.Helper()
 
@@ -356,6 +358,7 @@ func rejectedFields(t *testing.T) map[string]struct{} {
 	patterns := []*regexp.Regexp{
 		regexp.MustCompile(`InvalidFields\(([^)]*)\)`),
 		regexp.MustCompile(`append\((?:invalid|fields), ([^)]*)\)`),
+		regexp.MustCompile(`parseUint\([^,]+,\s*([^)]*)\)`),
 	}
 	literal := regexp.MustCompile(`"([a-zA-Z][a-zA-Z0-9]*)"`)
 

@@ -40,6 +40,7 @@ func (s *ProjectWorkbookService) Export(
 	ctx context.Context,
 	language string,
 	viewerID uint,
+	only RecordSet,
 ) ([]byte, error) {
 	listed, err := s.projects.ListProjects(ctx, query.ListProjectsQuery{ViewerID: viewerID})
 	if err != nil {
@@ -49,6 +50,10 @@ func (s *ProjectWorkbookService) Export(
 	rows := make([]spreadsheet.ProjectRow, 0, len(listed.Result))
 
 	for _, project := range listed.Result {
+		if !only.keeps(project.ID) {
+			continue
+		}
+
 		row := spreadsheet.ProjectRow{
 			Name:      project.Name,
 			StartDate: project.StartDate,
@@ -144,6 +149,10 @@ func (s *ProjectWorkbookService) PlanProjects(
 	plan := &ProjectPlan{mayArchive: mayArchive}
 	plan.Columns = spreadsheet.ProjectColumns(language)
 
+	// The first row to name each project, by the name it is matched on; see
+	// repeatedRow.
+	inFile := map[string]int{}
+
 	// The rows the file itself could not be read for belong in the preview: they
 	// are rows of somebody's file, and leaving them out would show 62 rows for a
 	// file that has 64.
@@ -178,6 +187,14 @@ func (s *ProjectWorkbookService) PlanProjects(
 
 			continue
 		}
+
+		if first, twice := inFile[strings.ToLower(row.Name)]; twice {
+			plan.add(problemRow(row.Number, cells, repeatedRow(row.Name, first)))
+
+			continue
+		}
+
+		inFile[strings.ToLower(row.Name)] = row.Number
 
 		plan.writable = append(plan.writable, planned)
 

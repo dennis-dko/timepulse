@@ -258,8 +258,8 @@ open. The address and the token can be typed in instead.
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-menu.png" alt="The web interface's menu opened in the app as a drawer beside the dimmed page: the tabs, and under them the appearance, the language and signing out">
-      <p><b>Its menu.</b> The tabs, the appearance, the language and the way out.</p>
+      <img src="doc/image/app-menu.png" alt="The web interface's menu opened in the app as a drawer beside the dimmed page, holding the places to go">
+      <p><b>Its menu.</b> The places to go; the appearance, the language and the way out open from the name.</p>
     </td>
   </tr>
 </table>

@@ -29,28 +29,12 @@ func TestTheFooterShowsTheRunningVersion(t *testing.T) {
 		t.Fatal("the footer shows no version")
 	}
 
-	// And the platform beside it, as "v1.2.0 (linux)". The same version is
-	// published for four platforms and they do not all behave alike - restarting
-	// from the interface works here and cannot on Windows - so the version alone
-	// does not say what somebody is looking at.
-	//
-	// Against the platform this test is running on rather than a hard-coded
-	// "linux". CI is Linux and a developer's machine is whatever it is - asserting
-	// the former made the suite fail on Windows for saying something true, which
-	// trains whoever runs it locally to expect red and stop reading it.
-	if !strings.Contains(version, "(") || !strings.Contains(version, ")") {
-		t.Errorf("the footer shows %q, without the platform in brackets", version)
-	}
-
-	if want := "(" + runtime.GOOS + ")"; !strings.Contains(version, want) {
-		t.Errorf("the footer shows %q, want %s - the platform the application is "+
-			"actually running on", version, want)
-	}
-
-	// The version itself is still in front of it, rather than having been
-	// replaced by the platform.
-	if strings.HasPrefix(version, "(") {
-		t.Errorf("the footer shows only the platform: %q", version)
+	// The version alone. It had the platform beside it, as "v1.2.0 (linux)",
+	// until the maintainer asked on 2026-11-30 for the footer not to name the
+	// operating system. Against the platform this test is running on, so the
+	// case asks about the one that would be shown.
+	if strings.Contains(version, "(") || strings.Contains(version, runtime.GOOS) {
+		t.Errorf("the footer shows %q, which names the operating system beside the version", version)
 	}
 }
 
@@ -133,7 +117,8 @@ func TestTheFooterLinksToTheSource(t *testing.T) {
 // "My account" is a few short cards, and the footer followed them - which reads
 // as the page having stopped early, with a band of empty ground under it. And it
 // was as tall as whatever happened to be in it, so it was a different strip on
-// every screen.
+// every screen. Since 2026-11-30 it is a pill floating its own margin above the
+// window's edge, which is the one gap under it there is meant to be.
 func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 	t.Parallel()
 
@@ -144,17 +129,23 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 		Bottom float64 `json:"bottom"`
 		Height float64 `json:"height"`
 		Window float64 `json:"window"`
+		Float  float64 `json:"float"`
 	} {
 		var out struct {
 			Bottom float64 `json:"bottom"`
 			Height float64 `json:"height"`
 			Window float64 `json:"window"`
+			Float  float64 `json:"float"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const r = document.querySelector('#site-footer').getBoundingClientRect();
+			const footer = document.querySelector('#site-footer');
+			const r = footer.getBoundingClientRect();
 
-			return { bottom: r.bottom, height: r.height, window: window.innerHeight };
+			return {
+				bottom: r.bottom, height: r.height, window: window.innerHeight,
+				float: parseFloat(getComputedStyle(footer).marginBottom),
+			};
 		})())`, &out)
 
 		return out
@@ -175,9 +166,9 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 		t.Fatalf("the window is only %.0fpx tall, so this proves nothing", short.Window)
 	}
 
-	if short.Bottom < short.Window-2 {
+	if short.Bottom < short.Window-short.Float-2 {
 		t.Errorf("on a short screen the footer ends %.0fpx down a %.0fpx window, "+
-			"leaving empty ground under it", short.Bottom, short.Window)
+			"leaving more ground under it than its own %.0fpx", short.Bottom, short.Window, short.Float)
 	}
 
 	// And the same strip on a screen with plenty on it.

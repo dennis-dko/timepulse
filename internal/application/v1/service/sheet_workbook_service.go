@@ -28,6 +28,14 @@ const (
 	RowExists = "exists"
 )
 
+// RecordSet is the records an export is limited to, by id: the page of a table
+// somebody has on screen. Nil is no limit - every record the caller may see,
+// which is what an export always held.
+type RecordSet map[uint]bool
+
+// keeps reports whether the record with this id belongs in the export.
+func (r RecordSet) keeps(id uint) bool { return r == nil || r[id] }
+
 // RowChoice is which rows of a file the importer left out, by their line in it.
 //
 // The zero value is no choice at all, which is what every client gets that sends
@@ -90,6 +98,21 @@ type SheetRow struct {
 	// State is what writing the row would do - RowNew, RowChanges or
 	// RowUnchanged - and empty for a row that cannot be written.
 	State string
+}
+
+// repeatedRow is the complaint about a row naming what an earlier row of the
+// same file names.
+//
+// A project, a role and an account are matched by their name or address, so
+// the two cannot both be written. They used to be: two rows for a new project
+// were written as two projects of the same name, the second hidden behind the
+// first from every later import; a second row for an existing one overwrote
+// what the first had just written; and a second for a new role stopped the
+// import half-way, on the name being taken by the first. Each was previewed as
+// fine. The first row to name a thing is the one written, so the file says
+// what it means without depending on the order things are written in.
+func repeatedRow(name string, first int) error {
+	return spreadsheet.Problemf("duplicateInFile", "%q is already in row %d of this file", name, first)
 }
 
 // problemRow builds a rejected row from a complaint that names itself.

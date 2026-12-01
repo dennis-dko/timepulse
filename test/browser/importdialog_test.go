@@ -1,0 +1,140 @@
+//go:build browser
+
+package browser
+
+import (
+	"testing"
+	"time"
+
+	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
+)
+
+// TestCheckingAFileOpensItsCheckOverTheScreen holds the check of an import to
+// the window it opens in.
+//
+// Asked for by the maintainer on 2026-11-30: pressing "Daten prüfen" opens a
+// window over the screen holding what the file would do - the rows, their
+// ticks and the import itself - where the check used to stand under the card's
+// buttons, as long as the file. The way back takes the focus, Escape closes it
+// and leaves the file chosen, importing closes it, and a notice is drawn over
+// it rather than behind it.
+func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, time.August, 3, 0, 0, 0, 0, time.UTC)
+
+	book, err := spreadsheet.Write([]spreadsheet.Row{
+		{Date: day, Hours: 2, Description: "Planning"},
+		{Date: day, Hours: 1.5, Description: "Review"},
+	})
+	file := writeBook(t, "entries.xlsx", book, err)
+
+	p := open(t)
+	p.readyWorker()
+
+	p.run("check the file", p.click(`.tab[data-view="timesheets"]`),
+		p.click(`#timesheets-tabs [data-card-tab="entries"]`),
+		chromedp.WaitVisible("#wb-actions", chromedp.ByID),
+		chromedp.SetUploadFiles("#wb-file", []string{file}, chromedp.ByQuery),
+		p.click("#wb-preview"))
+	p.waitShown("#wb-dialog")
+
+	var shown struct {
+		Dialog  bool   `json:"dialog"`
+		Covers  bool   `json:"covers"`
+		Rows    int    `json:"rows"`
+		File    string `json:"file"`
+		Focused string `json:"focused"`
+		Import  bool   `json:"import"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const overlay = document.querySelector('#wb-dialog');
+		const r = overlay.getBoundingClientRect();
+		const card = overlay.querySelector('[role="dialog"]');
+
+		return {
+			dialog: Boolean(card) && card.getAttribute('aria-modal') === 'true',
+			covers: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight,
+			rows: overlay.querySelectorAll('#table-workbook tbody tr').length,
+			file: overlay.querySelector('.import-file').textContent.trim(),
+			focused: document.activeElement?.className ?? '',
+			import: overlay.querySelector('#wb-import').offsetParent !== null,
+		};
+	})())`, &shown)
+
+	if !shown.Dialog || !shown.Covers {
+		t.Errorf("the check is a modal dialog %v covering the window %v, want both", shown.Dialog, shown.Covers)
+	}
+
+	if shown.Rows != 2 || shown.File != "entries.xlsx" || !shown.Import {
+		t.Errorf("the check holds %d rows of %q with the import offered %v, want the file's 2 rows, its name and the import",
+			shown.Rows, shown.File, shown.Import)
+	}
+
+	if shown.Focused != "secondary import-close" {
+		t.Errorf("the focus is on %q when the check opens, want the way back", shown.Focused)
+	}
+
+	// A notice is drawn over the check, so a refusal is read where it happens.
+	var noticeOnTop bool
+
+	p.run("say something", chromedp.Evaluate(`toast('A notice over the check')`, nil))
+	// Asked of its cross, which takes a press: the rest of a notice lets presses
+	// through to what is under it, and so answers no question about what is on top.
+	p.evalJSON(`JSON.stringify((() => {
+		const cross = [...document.querySelectorAll('#toast .toast-close')].pop();
+		const r = cross.getBoundingClientRect();
+
+		return cross.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+	})())`, &noticeOnTop)
+
+	if !noticeOnTop {
+		t.Error("a notice is drawn behind the check")
+	}
+
+	// Escape closes it, and the file stays chosen for a second look.
+	p.run("close it", chromedp.KeyEvent("\u001b"))
+
+	if p.visible("#wb-dialog") || !p.visible("#wb-preview") {
+		t.Errorf("after Escape the check is open %v and the file can be checked again %v, want closed and yes",
+			p.visible("#wb-dialog"), p.visible("#wb-preview"))
+	}
+
+	p.run("check it again", p.click("#wb-preview"))
+	p.waitShown("#wb-dialog")
+	p.waitShown("#wb-import")
+	p.run("import", p.click("#wb-import"))
+	p.waitGone("#wb-dialog")
+
+	var count int
+
+	p.awaitJSON(`(async () => (await api('/timesheets?from=2026-08-03&to=2026-08-03'))?.items?.length ?? -1)()`, &count)
+
+	if count != 2 {
+		t.Errorf("the import wrote %d entries, want the file's 2", count)
+	}
+
+	// The tables' cards open theirs the same way, and close it by its way back.
+	projects, err := spreadsheet.WriteProjects("en", []spreadsheet.ProjectRow{
+		{Name: "Attic", StartDate: day},
+	})
+	projectFile := writeBook(t, "projects.xlsx", projects, err)
+
+	const card = `#view-projects .card:has(input[type="file"])`
+
+	p.run("check the projects", p.click(`.tab[data-view="projects"]`),
+		chromedp.WaitVisible(card, chromedp.ByQuery),
+		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{projectFile}, chromedp.ByQuery),
+		p.click(card+` button[data-i18n="wb.preview"]`))
+	p.waitShown(card + " .import-overlay")
+	p.waitForText(card+" .import-overlay table.import-preview tbody", "Attic")
+
+	p.run("go back", p.click(card+" .import-overlay .import-close"))
+
+	if p.visible(card + " .import-overlay") {
+		t.Error("the projects' check stayed open after its way back was pressed")
+	}
+}

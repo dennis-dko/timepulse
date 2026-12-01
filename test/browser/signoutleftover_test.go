@@ -63,11 +63,16 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 	p.run("press check", p.click("#wb-preview"))
 	p.waitForText("#table-workbook tbody", "A note of somebody else's")
 
+	// The check opens over the screen; closed, its verdict and the file stay behind
+	// for the sign-out to take away.
+	p.run("close the check", chromedp.KeyEvent("\u001b"))
+
 	p.run("check a file of projects", p.click(`.tab[data-view="projects"]`),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{projectsPath}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))
 	p.waitForText(card+" table.import-preview tbody", "A project of somebody else's")
+	p.run("close that check too", chromedp.KeyEvent("\u001b"))
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
@@ -199,13 +204,12 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	p.run("start correcting the account", p.click(`#table-users tbody button[data-action="edit"]`))
 
 	// A shipped role is opened to be looked at, through the same form and with
-	// its id in the same field.
-	p.run("open a role", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible(`#table-roles tbody td.actions button`, chromedp.ByQuery),
-		p.click(`#table-roles tbody td.actions button`))
+	// its id in the same field - by the page, because the account's correction
+	// stands over the screen and covers the way to the roles.
+	p.run("open a role", chromedp.Evaluate(`editRole(cache.roles[0]); true`, nil))
 
-	// Read from the forms rather than the screen: only one of the two tabs is
-	// showing.
+	// Read from the forms rather than the screen: one window stands over the
+	// other.
 	var correcting bool
 
 	p.run("confirm both forms are correcting", chromedp.Evaluate(`[['user', 'Add user'], ['role', 'Create role']]
@@ -216,7 +220,15 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		t.Fatal("this case starts from both forms correcting a record, and they are not")
 	}
 
-	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	// Through doLogout, which the way out calls: the corrections stand over the
+	// bar it is on. A session the server ends - expired, or taken back - reaches
+	// the same handBackTheScreen with the windows still open, which is why they
+	// have to close on the way out.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if overlays := p.count(".form-overlay"); overlays != 0 {
+		t.Errorf("%d correction window(s) still stand over the sign-in after signing out", overlays)
+	}
 
 	var left []string
 

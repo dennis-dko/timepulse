@@ -132,12 +132,12 @@
          fitTheBar decides and the stylesheet describes at .topbar. -->
     <div class="topbar-row">
       <span class="topbar-side">
-        <!-- The way to what the bar folds away on a screen too narrow to hold
-             it: the navigation, and the appearance, language and sign-out
-             beside it. Hidden above the breakpoint, where the navigation is on
-             the bar and the rest behind the account's name. -->
+        <!-- The way to the navigation on a screen too narrow to hold it on the
+             bar, and to nothing else: the appearance, the language and the way
+             out are behind the account's name at every width. Hidden above the
+             breakpoint, where the navigation is on the bar. -->
         <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false"
-                aria-controls="tabs topbar-controls" data-i18n-aria="nav.menu" aria-label="Menu">
+                aria-controls="tabs" data-i18n-aria="nav.menu" aria-label="Menu">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M4 7h16M4 12h16M4 17h16"/>
           </svg>
@@ -205,11 +205,11 @@
 
       <span class="topbar-side topbar-side-end">
         <!-- The account: its name, and behind the name the appearance, the
-             language and the way out, which open from it on a wide screen and go
-             into the drawer on a narrow one. Three controls beside a name made
-             the bar too wide to hold the navigation on the same line, and they
-             are chosen rarely; the name answers a question without being
-             pressed, so it is what stays in view. -->
+             language and the way out, which open under it when it is pressed,
+             at every width. Three controls beside a name made the bar too wide
+             to hold the navigation on the same line, and they are chosen
+             rarely; the name answers a question without being pressed, so it is
+             what stays in view. -->
         <div class="account" id="account">
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
@@ -845,8 +845,8 @@
         </div>
         <div class="form-actions">
           <button type="submit" data-i18n="action.book">Book</button>
+          <p class="quick-preview muted" id="quick-preview" role="status"></p>
         </div>
-        <p class="quick-preview muted" id="quick-preview" role="status"></p>
         <details class="quick-how">
           <summary data-i18n="quick.how">How to write it</summary>
           <ul class="muted">
@@ -927,32 +927,47 @@
             <tbody></tbody>
           </table>
         </div>
-        <p class="muted" data-i18n="wb.text">The exports hold what the filters above show, every page of it. An import creates entries; it never changes or replaces the ones that are already there, and a row recorded already starts unticked.</p>
-        <p class="muted" id="wb-summary"></p>
-        <div class="table-wrap" id="wb-preview-wrap" hidden>
-          <table id="table-workbook" class="import-preview">
-            <thead>
-              <tr>
-                <th class="pick"></th>
-                <th data-i18n="wb.row">Row</th>
-                <th data-i18n="field.date">Date</th>
-                <th data-i18n="field.user">User</th>
-                <th data-i18n="field.project">Project</th>
-                <th class="num" data-i18n="field.hours">Hours</th>
-                <th data-i18n="field.description">Description</th>
-                <th data-i18n="wb.outcome">Outcome</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+        <p class="muted" data-i18n="wb.text">The exports hold what the filters above show - every page of it, or the page on screen, as chosen from their menu. An import creates entries; it never changes or replaces the ones that are already there. A row recorded already is shown and not imported, and a row repeating an earlier one of the file starts unticked.</p>
+        <p class="muted import-chosen" id="wb-chosen"></p>
+        <!-- What the file would do, over the screen once its data are checked: the
+             rows with their ticks, and the import itself. Inside the card it
+             belongs to, so what the card holds stays together; see
+             openImportDialog. -->
+        <div class="overlay import-overlay" id="wb-dialog" hidden>
+          <div class="overlay-card import-card" role="dialog" aria-modal="true" aria-labelledby="wb-dialog-title">
+            <h2 id="wb-dialog-title" data-i18n="import.title">What the file would do</h2>
+            <p class="muted import-file" id="wb-dialog-file"></p>
+            <p class="muted import-summary" id="wb-summary"></p>
+            <div class="import-legend" id="wb-legend"></div>
+            <div class="table-wrap" id="wb-preview-wrap" hidden>
+              <table id="table-workbook" class="import-preview">
+                <thead>
+                  <tr>
+                    <th class="pick"></th>
+                    <th data-i18n="wb.row">Row</th>
+                    <th data-i18n="field.date">Date</th>
+                    <th data-i18n="field.user">User</th>
+                    <th data-i18n="field.project">Project</th>
+                    <th class="num" data-i18n="field.hours">Hours</th>
+                    <th data-i18n="field.description">Description</th>
+                    <th data-i18n="wb.outcome">Outcome</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="row import-actions">
+              <button type="button" id="wb-import" hidden data-i18n="wb.import">Import</button>
+              <button type="button" class="secondary import-close" data-i18n="action.cancel">Cancel</button>
+            </div>
+          </div>
         </div>
         <div class="file-actions" id="wb-actions">
           <button type="button" class="secondary" id="wb-pdf" data-i18n="action.exportPdf">Export as PDF</button>
           <button type="button" class="secondary" id="wb-export" data-i18n="wb.export">Export as .xlsx</button>
           <button type="button" class="secondary" id="wb-pick" data-file="wb-file" data-perm="timesheets:write:own" data-own-only data-i18n="wb.importFrom">Import from .xlsx…</button>
           <input type="file" id="wb-file" class="file-input" tabindex="-1" aria-hidden="true" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-          <button type="button" class="secondary" id="wb-preview" hidden data-i18n="wb.preview">Check the file</button>
-          <button type="button" id="wb-import" hidden data-i18n="wb.import">Import</button>
+          <button type="button" class="secondary" id="wb-preview" hidden data-i18n="wb.preview">Check the data</button>
           <button type="button" class="link" id="wb-clear" hidden data-i18n="wb.clear">cancel</button>
         </div>
       </div>
@@ -1973,15 +1988,24 @@
           </div>
           <button type="submit" data-i18n="token.create">Create token</button>
         </form>
-        <div id="token-secret" hidden>
-          <p class="muted plus" data-i18n="token.copyNow">Copy it now — this value is never shown again:</p>
-          <pre class="secret" id="token-secret-value"></pre>
-          <div id="token-address" hidden>
-            <p class="muted" data-i18n="token.address">The address of this installation, which goes with it:</p>
-            <pre class="value" id="token-address-value"></pre>
+        <!-- A new token's value, over the screen: it exists once, in the answer
+             that made it, and an app scans the code beside it. Done forgets
+             both; see wireTokens. -->
+        <div id="token-secret" class="overlay token-overlay" hidden>
+          <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="token-secret-title">
+            <h2 id="token-secret-title" data-i18n="token.made">Your new token</h2>
+            <p class="muted plus" data-i18n="token.copyNow">Copy it now — this value is never shown again:</p>
+            <pre class="secret" id="token-secret-value"></pre>
+            <div id="token-address" hidden>
+              <p class="muted" data-i18n="token.address">The address of this installation, which goes with it:</p>
+              <pre class="value" id="token-address-value"></pre>
+            </div>
+            <p class="muted" id="token-qr-hint" data-i18n="token.qrHint" hidden>An app scans this code instead: it holds the address of this installation and the token.</p>
+            <img id="token-qr" class="qr" alt="" hidden>
+            <div class="row">
+              <button type="button" id="token-secret-done" data-i18n="token.done">Done</button>
+            </div>
           </div>
-          <p class="muted" id="token-qr-hint" data-i18n="token.qrHint" hidden>An app scans this code instead: it holds the address of this installation and the token.</p>
-          <img id="token-qr" class="qr" alt="" hidden>
         </div>
         <div class="table-wrap">
           <table id="table-tokens">

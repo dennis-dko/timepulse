@@ -19,22 +19,40 @@
   --accent: #2f6feb;
   --accent-text: #ffffff;
   --danger: #c0392b;
+  --state-new: #157a43;
+  --state-repeat: #8a5a00;
+  --violet: #8b46ec;
+  --sheen: rgb(255 255 255 / 0.35);
+  --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --radius: 10px;
 
   /* What fields and the quieter buttons are drawn with. Mixed from the palette
      rather than set per theme, so the light and the dark one each have them
      without a line of their own and keep them when one of their colours
-     changes. A field is a tint of the text over the card it sits on, with no
-     border until the pointer is on it; a quiet button is a tint of the text
-     laid over whatever is behind it, so it reads on a card, a banner and the
-     page alike. */
-  --field-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
+     changes. A field is a tint of the text over the card it sits on, with a
+     fine line round it; a quiet button is a tint of the text laid over
+     whatever is behind it, so it reads on a card, a banner and the page alike. */
+  --field-bg: color-mix(in srgb, var(--text) 4%, var(--surface));
   --field-border: color-mix(in srgb, var(--border) 85%, var(--text));
   --field-border-hover: color-mix(in srgb, var(--border) 65%, var(--text));
   --quiet: color-mix(in srgb, var(--text) 7%, transparent);
   --quiet-hover: color-mix(in srgb, var(--text) 12%, transparent);
   --quiet-press: color-mix(in srgb, var(--text) 17%, transparent);
   --ring: color-mix(in srgb, var(--accent) 25%, transparent);
+
+  /* The look the maintainer chose on 2026-11-30 from a gallery of styles - glass
+     and floating surfaces in the colours of the clock and the pulse, with glass
+     cards. The neon is one gradient, from the clock's blue to the pulse's
+     violet, deep enough in both themes to carry white words. Glass is the
+     surface let partly through and softened by a blur, with a fine line round
+     it and a sheen along its top; the backdrop's clock ran straight through the
+     words of the tabs while they were a seven per cent tint. */
+  --neon: linear-gradient(135deg, #2c63e4, #8b46ec);
+  --neon-glow: color-mix(in srgb, #8b46ec 36%, transparent);
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-card: color-mix(in srgb, var(--surface) 80%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 12%, transparent);
 
   /* Controls as pills, as high as a finger needs, on a tint rather than inside a
      border: the direction the maintainer chose on 2026-11-19 from five drawn
@@ -47,6 +65,13 @@
      Before it a row of buttons stood 8, 10 or 12 pixels apart and 13 to 22
      below what it followed, depending on which rule happened to apply. */
   --button-space: 12px;
+
+  /* The space round a fold - above its line, under it and before what it
+     unfolds - a little less than the button space and the same at every width,
+     as the maintainer asked on 2026-11-30. It was the button space, and with an
+     empty line and a finger's padding added to it, how to write a booking stood
+     44 pixels under its button and 56 on a telephone. */
+  --fold-space: 8px;
 
   /* Log levels. Own variables rather than reusing --danger and --accent:
      a log line is read as a category, and four levels that all render as
@@ -82,6 +107,12 @@
     --accent: #5b8dfa;
     --accent-text: #0d1117;
     --danger: #e06c5c;
+    --state-new: #4cc38a;
+    --state-repeat: #d8a657;
+    --violet: #9a6cff;
+    --sheen: rgb(255 255 255 / 0.07);
+    --float: 0 4px 14px rgb(0 0 0 / 30%);
+    --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
     --log-warn: #d8a657;
     --log-error: #f07a6a;
     --log-debug: #8b949e;
@@ -108,6 +139,12 @@
   --accent: #5b8dfa;
   --accent-text: #0d1117;
   --danger: #e06c5c;
+  --state-new: #4cc38a;
+  --state-repeat: #d8a657;
+  --violet: #9a6cff;
+  --sheen: rgb(255 255 255 / 0.07);
+  --float: 0 4px 14px rgb(0 0 0 / 30%);
+  --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
   --log-warn: #d8a657;
   --log-error: #f07a6a;
   --log-debug: #8b949e;
@@ -133,6 +170,12 @@
   --accent: #2f6feb;
   --accent-text: #ffffff;
   --danger: #c0392b;
+  --state-new: #157a43;
+  --state-repeat: #8a5a00;
+  --violet: #8b46ec;
+  --sheen: rgb(255 255 255 / 0.35);
+  --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --log-warn: #9a6700;
   --log-error: #b3261e;
   --log-debug: #6a737d;
@@ -276,11 +319,10 @@ body {
 
 .topbar-side-end { justify-content: flex-end; }
 
-/* The appearance, the language and the way out: behind the account's name on a
-   wide screen, opening under it when the name is pressed, and in the drawer on
-   a narrow one - see showNavigationMenu. A column, each as wide as the widest,
-   because a select is as wide as its longest option, which is a translated
-   sentence. */
+/* The appearance, the language and the way out: behind the account's name,
+   opening under it when the name is pressed, at every width - see
+   wireAccountMenu. A column, each as wide as the widest, because a select is as
+   wide as its longest option, which is a translated sentence. */
 .topbar-controls {
   align-items: stretch;
   display: flex;
@@ -290,23 +332,22 @@ body {
 
 .account { position: relative; }
 
-@media (min-width: 901px) {
-  .account > .topbar-controls {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
-    display: none;
-    min-width: 240px;
-    padding: var(--button-space);
-    position: absolute;
-    right: 0;
-    top: calc(100% + 10px);
-    z-index: 10;
-  }
-
-  .account.open > .topbar-controls { display: flex; }
+.account > .topbar-controls {
+  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  display: none;
+  min-width: 240px;
+  padding: var(--button-space);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 10;
 }
+
+.account.open > .topbar-controls { display: flex; }
 
 /* The way out on one line. The automatic minimum above is the widest the
    selects' longest options and the button's longest word make it, so the button
@@ -520,29 +561,62 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   width: 16px;
 }
 
-.tab[aria-current="true"] .tab-icon { color: var(--accent-text); }
+.tab[aria-current="true"] .tab-icon { color: #fff; }
 
 .tab:hover { color: var(--text); }
 
 .tab[aria-current="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 4px 14px var(--neon-glow);
+  color: #fff;
 }
 
 /* Takes the room left over, which is what pushes the footer down on a screen
-   with little on it and leaves it after the content on a long one. */
-main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 100%; }
+   with little on it and leaves it after the content on a long one.
+
+   As wide as a laptop's window allows up to 1,080 pixels, and on a wider screen
+   56 per cent of it, up to 1,440. It was 1,080 at every width, which on the
+   maintainer's screen - 2,576 pixels across - left the cards in a strip down
+   the middle, and he asked on 2026-11-30 for them to be larger there. No
+   wider than that, because the backdrop's pulse and clock stand beside the
+   cards: on his screen 1,426 pixels lie between them, and a column of 1,680
+   covered both. Below 1,929 pixels 56 per cent is less than 1,080, so every
+   screen laid out at a laptop's or a desktop's width stays as it was. */
+main {
+  flex: 1 0 auto;
+  margin: 0 auto;
+  max-width: clamp(1080px, 56vw, 1440px);
+  padding: 20px;
+  width: 100%;
+}
 
 /* Lifted off the backdrop a little, as the design has them, so a card reads as
    standing over it rather than cut out of it. */
+/* Frosted glass: the backdrop shows through softened, and the words stand on a
+   ground calm enough to read. */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--glass-card);
+  border: 1px solid var(--glass-line);
   border-radius: var(--radius);
   box-shadow: 0 4px 20px rgb(4 10 24 / 10%);
   margin-bottom: 20px;
   padding: 18px;
+  position: relative;
+}
+
+/* The blur under a card's glass, on a layer of its own beneath the card, as the
+   bar's is. On the card itself it would make every card the frame of anything
+   fixed inside it - an import's check opens over the screen from inside its
+   card - and a layer of its own, which the next card would be drawn over. */
+.card::before {
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
 }
 
 .card h2 { font-size: 15px; margin: 0 0 var(--button-space); }
@@ -589,22 +663,24 @@ main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 
 .grid > label > textarea { margin-top: auto; }
 
 /* Every fold looks alike - in the muted colour, bold, at the size of the text,
-   with a pointer - and stands the button space from what is around it, as a
-   button does: above, below, and between its line and what it unfolds. At the
-   foot of a card the card's own padding is the space under it. One rule for all
-   of them, so the next fold is one of them without being remembered: the four
-   there were had come in three sizes, two colours and two weights. The size is
-   written out because a fold may sit in smaller text, as a refusal's does. */
+   with a pointer - and stands the fold space from what is around it: above,
+   below, and between its line and what it unfolds. At the foot of a card the
+   card's own padding is the space under it. One rule for all of them, so the
+   next fold is one of them without being remembered: the four there were had
+   come in three sizes, two colours and two weights. The size is written out
+   because a fold may sit in smaller text, as a refusal's does. Positioned for
+   the room a finger needs, which is drawn round the line on a touch screen. */
 summary {
   color: var(--muted);
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
+  position: relative;
 }
 
-details { margin-block: var(--button-space); }
+details { margin-block: var(--fold-space); }
 details:last-child { margin-bottom: 0; }
-details[open] > summary { margin-bottom: var(--button-space); }
+details[open] > summary { margin-bottom: var(--fold-space); }
 
 label {
   display: flex;
@@ -620,7 +696,7 @@ label {
    the same line. */
 input, select {
   background: var(--field-bg);
-  border: 1px solid transparent;
+  border: 1px solid var(--glass-line);
   border-radius: var(--pill);
   color: var(--text);
   font: inherit;
@@ -654,7 +730,7 @@ input:disabled, select:disabled {
  * second place to need it was written later and could not know.
  *
  * Drawn rather than left to the engine, so they are the pill fields' kind of
- * thing: a rounded box on the same tint, filled with the accent once chosen. */
+ * thing: a rounded box on the same tint, filled with the neon once chosen. */
 input[type="checkbox"], input[type="radio"] {
   appearance: none;
   background: var(--field-bg);
@@ -676,14 +752,14 @@ input[type="radio"] { border-radius: 50%; }
 input[type="checkbox"]:checked,
 input[type="checkbox"]:indeterminate,
 input[type="radio"]:checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--neon);
+  border-color: transparent;
 }
 
 /* The tick, the dash of a box that is partly chosen, and the dot. */
 input[type="checkbox"]::after {
-  border-bottom: 2px solid var(--accent-text);
-  border-left: 2px solid var(--accent-text);
+  border-bottom: 2px solid #fff;
+  border-left: 2px solid #fff;
   content: "";
   height: 5px;
   inset: 0;
@@ -704,7 +780,7 @@ input[type="checkbox"]:indeterminate::after {
 }
 
 input[type="radio"]::after {
-  background: var(--accent-text);
+  background: #fff;
   border-radius: 50%;
   content: "";
   height: 8px;
@@ -821,8 +897,8 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    that shows. */
 input:focus, select:focus {
   background: var(--surface);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--ring);
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
   outline: 2px solid transparent;
 }
 
@@ -849,10 +925,13 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
   padding: 0 22px;
 }
 
-/* The form's own answer, lifted off the card on a shadow of its own colour. */
+/* The form's own answer, in the neon, with a sheen along its top and lifted off
+   the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle,
   .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)) {
-  box-shadow: 0 4px 12px var(--ring);
+  background: var(--neon);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
+  color: #fff;
 }
 
 button:hover { filter: brightness(1.08); }
@@ -975,11 +1054,17 @@ button.danger:not(.link) {
 .timer-form h3 { font-size: 14px; margin: 0 0 10px; }
 
 /* A booking in one line: the line, its button in a row under it as the booking
-   form below has its own, what it will book under that, and how to write it
-   folded away. Beside the line, the button was the one on the tab to be looked
-   for at the right. The line saying what it will book keeps its height while
-   empty, so the card does not jump at the first letter. */
-.quick-preview { margin: 10px 0 0; min-height: 1.5em; }
+   form below has its own, what it will book beside the button, and how to write
+   it folded away. Beside the line, the button was the one on the tab to be
+   looked for at the right. Beside the button the line saying what it will book
+   is shorter than the row it stands in, so the card does not jump at the first
+   letter without an empty line kept free for it - which it was under the
+   button, and which put the fold 44 pixels under the button the eye measures
+   from. On a telephone a long one goes under the button rather than squeezing
+   it. */
+#form-quick .form-actions { flex-wrap: wrap; }
+
+.quick-preview { flex: 1 1 12em; margin: 0; min-width: 0; }
 
 /* What keeps a line from being booked, in the text's own colour and weight: it
    says what to add, and nothing has gone wrong yet. */
@@ -1461,6 +1546,94 @@ tbody tr.clickable:focus-visible {
 tbody tr.rejected td { background: color-mix(in srgb, var(--danger) 8%, transparent); }
 tbody tr.rejected td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
 
+/* What each row of a checked import would do, in a colour of its own: on the
+   row's edge, on the mark in its last cell and in the line over the table that
+   counts them. Green creates, the accent changes, amber repeats an earlier row
+   of the file, grey writes nothing new and cannot be ticked, red cannot be
+   written - asked for by the maintainer on 2026-11-30, who asked whether the
+   rows were marked in colour at all. A mark mixes its colour with the text's,
+   which keeps it readable on a light card and on a dark one. */
+.state-new { --state: var(--state-new); }
+.state-changes { --state: var(--accent); }
+.state-duplicate { --state: var(--state-repeat); }
+.state-unchanged, .state-exists { --state: var(--muted); }
+.state-refused { --state: var(--danger); }
+
+tbody tr[class*="state-"] td:first-child { box-shadow: inset 3px 0 0 var(--state); }
+tbody tr.state-duplicate td { background: color-mix(in srgb, var(--state-repeat) 8%, transparent); }
+tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
+
+.import-state {
+  background: color-mix(in srgb, var(--state) 14%, transparent);
+  border-radius: var(--pill);
+  color: color-mix(in srgb, var(--state) 78%, var(--text));
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+.import-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-block: var(--button-space); }
+
+/* A file's check, over the screen: as wide as its table needs, up to what the
+   window has, and the page under it kept still while it is open. Both classes,
+   because the overlay card's own width is written later and would win. */
+.overlay-card.import-card { max-width: min(1100px, 100%); }
+.import-card h2 { font-size: 17px; margin: 0; }
+.import-card .import-file { margin: -8px 0 0; overflow-wrap: anywhere; }
+.import-card .import-legend { margin-block: 0; }
+.import-actions { flex-wrap: wrap; }
+body:has(.import-overlay:not([hidden])) { overflow: hidden; }
+
+/* A form correcting a record, over the screen: as wide as a form reads, as tall
+   as the window allows and scrolled inside beyond that, the page under it kept
+   still - see openFormPopup. */
+.form-popup { display: flex; max-height: 100%; width: min(720px, 100%); }
+.form-popup > form.card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+body:has(.form-overlay) { overflow: hidden; }
+
+/* An export that asks first - everything, or the page on screen: a small menu of
+   glass under the button, centred on it so it reaches no further past either of
+   its edges, over whatever card follows. */
+.export-scope { display: inline-flex; position: relative; }
+
+.export-menu {
+  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  left: 50%;
+  min-width: 100%;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 12;
+}
+
+.export-menu > button.link {
+  border-radius: 10px;
+  color: var(--text);
+  min-height: 40px;
+  padding: 0 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.export-menu > button.link:hover,
+.export-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+/* No box at all while there is nothing to count. An empty flex box is still a
+   box the margins round it cannot collapse through, and it stood every card's
+   buttons 24 pixels under the card's text instead of 12. */
+.import-legend:empty { display: none; }
+
 .empty { color: var(--muted); font-style: italic; }
 
 .pill {
@@ -1835,25 +2008,32 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 /* Every answer that is not the form's own: a tint of the text rather than a box
    inside a border, which beside a field read as one more field. Darker under the
    pointer and darker still while it is pressed, so a click is seen to land. */
+/* The quieter buttons float as glass: let partly through, softened, a fine
+   line round them and a sheen along the top. */
 button.secondary {
-  background: var(--quiet);
+  backdrop-filter: blur(10px);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
   color: var(--text);
 }
 
 button.secondary:hover {
-  background: var(--quiet-hover);
+  background: color-mix(in srgb, var(--text) 8%, var(--glass));
   filter: none;
 }
 
-button.secondary:active { background: var(--quiet-press); }
+button.secondary:active { background: color-mix(in srgb, var(--text) 14%, var(--glass)); }
 
 /* The tabs of the long screens.
 
-   Pills on a tint of the text, the chosen one drawn in the text's own colour:
-   the navigation above is drawn in the accent, and tabs in the accent under it
-   would read as a second navigation rather than as the parts of this screen.
-   Wrapped rather than scrolled on a narrow window, so that no tab is ever out
-   of sight. Hidden by attribute, which a display rule would otherwise beat. */
+   Chips of glass, each floating on its own, and the chosen one in the neon -
+   the maintainer's choice on 2026-11-30, from a gallery in which the place in
+   the bar and the tab of the screen were both drawn so. They were pills on a
+   seven per cent tint of the text, and the backdrop's clock ran through their
+   words; frosted, it is a blur behind them. Wrapped rather than scrolled on a
+   narrow window, so that no tab is ever out of sight. Hidden by attribute,
+   which a display rule would otherwise beat. */
 .screen-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1863,20 +2043,25 @@ button.secondary:active { background: var(--quiet-press); }
 }
 
 .screen-tab {
-  background: var(--quiet);
+  backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
   color: var(--text);
   min-height: 40px;
   padding: 0 18px;
 }
 
 .screen-tab:hover {
-  background: var(--quiet-hover);
+  background: color-mix(in srgb, var(--text) 8%, var(--glass));
   filter: none;
 }
 
 .screen-tab[aria-selected="true"] {
-  background: var(--text);
-  color: var(--surface);
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 6px 18px var(--neon-glow), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  color: #fff;
 }
 
 .screen-tabs[hidden], .screen-tab[hidden] { display: none; }
@@ -1903,7 +2088,7 @@ button.secondary:active { background: var(--quiet-press); }
   gap: 8px;
 }
 
-.perm-grid input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.perm-grid input[type="checkbox"] { accent-color: var(--violet); margin: 0; }
 
 /* An overtime balance reads as a credit or a debt, so the sign is coloured. */
 .plus { color: #2e9e5b; font-weight: 600; }
@@ -2119,15 +2304,15 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 .login-submit::after { content: ""; }
 
-/* The button's two colours swapped, so it reads as part of the button in both
- * themes: white with a blue tick on light, dark on dark. Round, and as far from
- * the edge on every side, so it follows the pill's round end: as a square it
- * stood there as a box glued on, and read as a tick box. */
+/* The button's two colours swapped, so it reads as part of the button: white
+ * with the neon's blue tick, the colour of the button's words in both themes.
+ * Round, and as far from the edge on every side, so it follows the pill's round
+ * end: as a square it stood there as a box glued on, and read as a tick box. */
 .login-tick {
   align-items: center;
-  background: var(--accent-text);
+  background: #fff;
   border-radius: 50%;
-  color: var(--accent);
+  color: #2c63e4;
   display: flex;
   height: 40px;
   justify-content: center;
@@ -2615,22 +2800,32 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .logo-use figcaption { font-size: 12px; }
 
 
+/* A pill of glass floating at the foot of the page, under a line of light in the
+   backdrop's colours - the maintainer's choice on 2026-11-30. It was a strip
+   with a rule across its top and no ground of its own, which over the backdrop
+   read as a line drawn through the picture. */
 .site-footer {
   align-items: center;
-  border-top: 1px solid var(--border);
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--pill);
+  box-shadow: var(--float);
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
   font-size: 13px;
   gap: 12px;
   justify-content: center;
-  margin-top: 20px;
+  margin: 20px auto 12px;
+  max-width: 900px;
+  width: calc(100% - 36px);
   /* Room at both ends, so long branding text cannot run underneath the version
-     on the right or the source link on the left. The right needed widening when
-     the platform moved in beside the version - "v1.10.3 (windows)" is half again
-     as long as the version alone - and the left matches it rather than being
-     measured to the mark it holds: equal reservations are what leave the
-     branding text centred on the footer rather than on what is left of it. */
+     on the right or the source link on the left. The right was widened while the
+     platform stood beside the version - "v1.10.3 (windows)" - and kept when it
+     left, because the left matches it rather than being measured to the mark it
+     holds: equal reservations are what leave the branding text centred on the
+     footer rather than on what is left of it. */
   padding: 0 168px;
   position: relative;
 
@@ -2641,6 +2836,17 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
      stacks these and needs the room. */
   flex: none;
   min-height: 56px;
+}
+
+.site-footer::before {
+  background: var(--neon-line);
+  border-radius: 2px;
+  content: '';
+  height: 2px;
+  left: 28px;
+  position: absolute;
+  right: 28px;
+  top: -1px;
 }
 
 .site-footer a { color: var(--accent); text-decoration: none; }
@@ -2656,8 +2862,14 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   transform: translateY(-50%);
 }
 
+/* A small chip with an edge of neon. */
 #footer-version {
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--neon) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+  padding: 2px 10px;
   right: 20px;
 }
 
@@ -2700,10 +2912,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
    screen, leaving 284 for the line in the middle. */
 @media (max-width: 900px) {
   /* Stacked rather than in one line, so the one height above gives way. */
-  .site-footer { min-height: 0; padding: 16px 20px; }
+  /* One thing to a line, each centred and as wide as it is, so the version's
+     chip stays a chip: forced onto a line of its own by a basis of the whole
+     width, it was a band across the footer. */
+  .site-footer { border-radius: 18px; flex-direction: column; gap: 6px; min-height: 0; padding: 16px 20px; }
 
   #footer-version {
-    flex-basis: 100%;
     position: static;
     text-align: center;
     transform: none;
@@ -2739,8 +2953,13 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
  * up, the footer took a short window's bottom third from the form for good. */
 body:has(#login-screen:not([hidden])) > .site-footer {
   background: var(--bg);
+  border-radius: 0;
+  border-width: 1px 0 0;
+  box-shadow: none;
   inset: auto 0 0;
-  margin-top: 0;
+  margin: 0;
+  max-width: none;
+  width: auto;
   position: fixed;
   z-index: 31;
 }
@@ -2751,11 +2970,21 @@ body:has(#login-screen:not([hidden])) > .site-footer {
  * mostly the page's, so it reads over whatever part of the backdrop is behind it. */
 .login-screen:has(> .site-footer) { inset: 0; }
 
+/* A strip rather than the pages' pill: on the screen everybody sees first it
+   runs across the whole screen under the form, as it always has. */
+.login-screen > .site-footer::before,
+body:has(#login-screen:not([hidden])) > .site-footer::before { display: none; }
+
 .login-screen > .site-footer {
   align-self: stretch;
   backdrop-filter: blur(6px);
   background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-radius: 0;
+  border-width: 1px 0 0;
+  box-shadow: none;
   margin: 0 -20px -20px;
+  max-width: none;
+  width: auto;
 }
 
 /* Centred in the room above the footer, which is what pushes the footer to the
@@ -3171,7 +3400,7 @@ a.tab:hover {
   border-color: var(--accent);
 }
 
-.log-levels input { accent-color: var(--accent); margin: 0; }
+.log-levels input { accent-color: var(--violet); margin: 0; }
 
 .log-search { flex: 1 1 200px; min-width: 160px; }
 .log-delay { flex: 0 0 auto; width: 130px; }
@@ -3345,9 +3574,9 @@ a.tab:hover {
   }
 
   .nav-toggle[aria-expanded="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
+    background: var(--neon);
+    border-color: transparent;
+    color: #fff;
   }
 
   /* The points, folded away until asked for.
@@ -3374,12 +3603,14 @@ a.tab:hover {
      rather than the page under it. Above the page's own layers whether the bar
      stays at the top or goes with the page, as it does on a short window. */
   .topbar.nav-open #tabs {
-    background: var(--surface);
+    backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
     border-right: 1px solid var(--border);
     bottom: 0;
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
     display: flex;
     flex-direction: column;
+    flex-wrap: nowrap;
     gap: 2px;
     left: 0;
     overflow-y: auto;
@@ -3402,6 +3633,14 @@ a.tab:hover {
     z-index: 30;
   }
 
+  /* A column that scrolls rather than one that breaks. The drawer is a nav,
+     and every nav wraps: when the drawer was shorter than what it held, the
+     column broke into a second one past the drawer's edge, where it was cut
+     off - the appearance, the language and the way out, for an account with ten
+     places to go on a 360 by 640 telephone. And nothing in it shrinks to fit,
+     which squeezes the points instead of scrolling them. */
+  .topbar.nav-open #tabs > * { flex: none; }
+
   /* Nothing under the shade scrolls while the drawer is open. */
   body:has(.topbar.nav-open) { overflow: hidden; }
 
@@ -3410,37 +3649,22 @@ a.tab:hover {
     padding: 10px 12px;
   }
 
-  /* The appearance, the language and the way out, folded away with the points
-     and brought back with them.
+  /* Under the bar, from its left edge, rather than under the name: upright the
+     name starts its own line there, so the two are the same place, but on a
+     telephone on its side the name follows the title along one line, and a
+     column hung from it ran 47 pixels past a 568-pixel window. The bar is the
+     column's frame instead, which keeps it inside the window whatever the bar
+     holds. As wide as a telephone allows rather than as the longest option:
+     the appearance picker's reads "Automatic (by time of day)", and nothing
+     here decides how long that is in the next language. */
+  .account { position: static; }
 
-     They are what was left on the bar after the navigation was folded, and they
-     are the same problem: an appearance picker whose longest option reads
-     "Automatic (by time of day)", a language and a way out do not fit beside an
-     account's name on a telephone, so they wrapped into further lines of a bar
-     that is at the top of every screen and stays there. Measured on a 390px
-     screen before this: 229 pixels of a 760px window, near enough a third of
-     it, before a single line of anything anybody came to read.
-
-     Not the account's name, which stays. It is a line of text rather than a
-     control, and it answers a question - who this is signed in as - that
-     somebody should not have to press anything to ask. */
-  .topbar-controls { display: none; }
-
-  /* Unfolded, at the foot of the drawer under the points: showNavigationMenu
-     moves them in while it is open, so one drawer holds everything the burger
-     folds away. A column, each as wide as the drawer, because a select is as
-     wide as its longest option, which is a translated sentence: nothing here
-     decides how long that is in the next language. */
-  #tabs > .topbar-controls {
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: var(--button-space);
-    margin-top: auto;
-    padding-top: var(--button-space);
+  .account > .topbar-controls {
+    left: 20px;
+    right: auto;
+    top: calc(100% + 8px);
+    width: min(320px, calc(100% - 40px));
   }
-
-  #tabs > .topbar-controls > * { width: 100%; }
 
   /* Each group wraps rather than widening the bar: the burger, the mark and a
      logo on the left, the account's name on the right. */
@@ -3847,10 +4071,19 @@ input[readonly]:focus, textarea[readonly]:focus {
     min-height: var(--control);
   }
 
-  /* A summary is pressed to open what it heads, and was 20 pixels of text. A
-     line height and room around it rather than a flex box, which would take
-     away the triangle that says it opens. */
-  summary { line-height: 20px; padding-block: 12px; }
+  /* A summary is pressed to open what it heads, and is a line of text. The 44
+     pixels a finger needs are drawn round it by nothing rather than added to
+     it as padding, which put the fold 12 pixels further from what it follows on
+     a telephone than on a wide screen. Up only as far as the space above it, so
+     it never lies over a button there; the rest below the words. */
+  summary::after {
+    content: '';
+    height: 44px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: calc(-1 * var(--fold-space));
+  }
 
   /* A tile's handle as wide as it is high, because a finger aims at both. */
   .tile-grip, .tile-hide { min-width: 44px; }

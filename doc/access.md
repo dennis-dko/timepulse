@@ -160,7 +160,10 @@ because the bar was as wide as the row, the *window* scrolled in its place, so
 the page could be dragged sideways. Measured at 50px too wide on a 390px screen
 and 80px on a 360px one, on every screen in the application. Behind the burger
 they are a list, one per line, which says how many there are. It closes on
-choosing a point, on Escape, and on a press anywhere else.
+choosing a point, on Escape, and on a press anywhere else. The appearance, the
+language and the way out are not in it: they open from the account's name, on a
+telephone as on a wide screen - in one drawer with ten places to go they broke
+into a second column past its edge, where they were cut off.
 
 **The greeting shows this week** to somebody who books time: today's hours
 against today's target with a running clock counted in, the week's total, and a
@@ -447,7 +450,7 @@ administrator let back in by the recover command, which has no account to name
 and is shown as made on the server. Everybody holding `settings:manage` can read it, and nobody else.
 
 A change is recorded once it has gone through - a refused request changed
-nothing and is not there, and neither is *Check the file* before an import,
+nothing and is not there, and neither is *Check the data* before an import,
 which is the import's own request told not to write - by a middleware working
 from one table of routes, so no screen and no API client can change accounts,
 roles or settings past it.
