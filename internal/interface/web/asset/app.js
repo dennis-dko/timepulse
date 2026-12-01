@@ -16869,9 +16869,12 @@ function importRowClass(kind) {
  * that importing a file again writes nothing twice; one repeating an earlier
  * row of the file starts unticked. A refused row cannot be ticked, but keeps
  * the tick it was given: a time entry refused because a day is full comes back
- * ticked once unticking another row has made room. The import is sent the other
- * side - the rows left out - and the old rule, one refused row refusing the
- * whole file, is what a client that sends none still gets.
+ * ticked once unticking another row has made room. A row that cannot be ticked
+ * shows no box at all rather than a greyed one, at the maintainer's request on
+ * 2026-12-01: a box nobody can tick offers nothing, and its row already says
+ * why. The import is sent the other side - the rows left out - and the old
+ * rule, one refused row refusing the whole file, is what a client that sends
+ * none still gets.
  *
  * changed is called whenever a tick changes.
  */
@@ -16893,6 +16896,7 @@ function importChoice(result, changed) {
 
       all.checked = open.length > 0 && open.every(({ box }) => box.checked);
       all.disabled = open.length === 0;
+      all.hidden = all.disabled;
     }
   };
 
@@ -16916,6 +16920,7 @@ function importChoice(result, changed) {
       const kind = importKind(row);
 
       box.disabled = !importable(kind);
+      box.hidden = box.disabled;
 
       box.addEventListener('change', () => {
         if (box.checked) chosen.add(row.row);
@@ -16972,6 +16977,7 @@ function importChoice(result, changed) {
         shown.line.className = importRowClass(shown.kind);
         drawImportSaid(shown.said, row);
         shown.box.disabled = !importable(shown.kind);
+        shown.box.hidden = shown.box.disabled;
       }
 
       settle();
@@ -16983,11 +16989,28 @@ function importChoice(result, changed) {
     /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
     leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
 
-    /** What is chosen, for the line over the table. */
+    /**
+     * What is chosen, for the line over the table - counted against the rows
+     * that can be imported, and said differently where none can be or none is
+     * ticked: "0 of 2" over a file whose rows all change nothing read as though
+     * the ticks had gone wrong. Labels rather than verbs, so that the sentence
+     * reads the same for one row and for many.
+     */
     summary() {
       if (drawn.size === 0) return '';
 
-      return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), drawn.size]);
+      const open = [...drawn.values()].filter(({ box }) => !box.disabled).length;
+
+      if (open === 0) {
+        return t('import.nothingImportable', 'No row of this file can be imported; the table says why for each.');
+      }
+
+      if (picked() === 0) return t('import.noneChosen', 'Nothing chosen to import yet: tick what should be imported.');
+
+      if (open === drawn.size) return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), open]);
+
+      return fillIn(t('import.chosenOf', 'Chosen to import: {0} · can be imported: {1} of {2}'),
+        [picked(), open, drawn.size]);
     },
 
     /** How many rows of each kind the file has, each in its colour: the key to the rows' colours. */
