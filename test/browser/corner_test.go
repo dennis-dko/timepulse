@@ -187,25 +187,21 @@ func TestTheRestartNoticeCarriesItsLinkInsideTheSentence(t *testing.T) {
 		t.Error("the sentence is nothing but the link")
 	}
 
-	// Left-aligned text in a column that sits in the middle of the bar.
+	// Left-aligned text from the notice's own left edge, as every card's: since
+	// 2026-12-01 a notice is a card of glass under the bar, where it was a strip
+	// across the whole window with its column in the middle.
 	var laidOut struct {
-		Align   string  `json:"align"`
-		Left    float64 `json:"left"`
-		Right   float64 `json:"right"`
-		BarWide float64 `json:"barWide"`
+		Align string  `json:"align"`
+		Left  float64 `json:"left"`
 	}
 
 	p.evalJSON(`(() => {
 		const banner = document.querySelector('#restart-banner');
 		const text = document.querySelector('#restart-summary');
-		const bar = banner.getBoundingClientRect();
-		const box = text.getBoundingClientRect();
 
 		return JSON.stringify({
 			align: window.getComputedStyle(banner).textAlign,
-			left: box.left - bar.left,
-			right: bar.right - box.right,
-			barWide: bar.width,
+			left: text.getBoundingClientRect().left - banner.getBoundingClientRect().left,
 		});
 	})()`, &laidOut)
 
@@ -213,16 +209,8 @@ func TestTheRestartNoticeCarriesItsLinkInsideTheSentence(t *testing.T) {
 		t.Errorf("the notice is set %q rather than flush left", laidOut.Align)
 	}
 
-	// The column is centred: the space on each side of it is about equal. Only
-	// asked where the bar is wider than the column, which is the case the
-	// centring exists for.
-	if laidOut.BarWide > 900 {
-		gap := laidOut.Left - laidOut.Right
-
-		if gap < -40 || gap > 40 {
-			t.Errorf("the column is not centred in the bar: %.0f on the left, "+
-				"%.0f on the right", laidOut.Left, laidOut.Right)
-		}
+	if laidOut.Left > 40 {
+		t.Errorf("the sentence starts %.0fpx into the notice, want it at the notice's own left edge", laidOut.Left)
 	}
 }
 

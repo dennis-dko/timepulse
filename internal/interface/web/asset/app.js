@@ -1319,9 +1319,13 @@ function duringARestart() {
  * and goes at once when it is closed. The line along its foot runs down for the
  * time it stays, so how long that is can be seen.
  *
- * The same sentence again while it is still up is counted on it rather than
- * stacked under it: a loop of failures used to fill the corner with one
+ * The same sentence again while it is still up takes its place rather than
+ * being stacked under it: a loop of failures used to fill the corner with one
  * sentence four times, which reads as four different things having gone wrong.
+ * Nor is it counted. A "×3" beside the answer to a button pressed three times
+ * made a tally out of one piece of news, and the maintainer asked on 2026-12-01
+ * that the repeat overwrite the notice instead - its detail with it, so what is
+ * shown is what happened last.
  */
 function toast(message, kind = 'ok', detail = '') {
   const stack = $('#toast');
@@ -1331,7 +1335,7 @@ function toast(message, kind = 'ok', detail = '') {
     && other.dataset.kind === kind && !other.classList.contains('leaving'));
 
   if (twin) {
-    twin.bumpToast?.();
+    twin.renewToast?.(detail);
 
     return;
   }
@@ -1350,8 +1354,6 @@ function toast(message, kind = 'ok', detail = '') {
   // time the person who can use it is asked.
   if (detail) body.append(detailDisclosure(detail));
 
-  const count = el('span', { class: 'toast-count', hidden: true });
-
   const dismiss = el('button', {
     class: 'toast-close',
     type: 'button',
@@ -1362,7 +1364,7 @@ function toast(message, kind = 'ok', detail = '') {
   const timer = el('span', { class: 'toast-timer', 'aria-hidden': 'true' });
 
   note.append(spriteIcon(kind === 'error' ? 'icon-toast-error' : 'icon-toast-ok', 'toast-icon'),
-    body, count, dismiss, timer);
+    body, dismiss, timer);
   stack.append(note);
 
   // Stacked rather than replaced. A single slot meant two failures in a row
@@ -1419,13 +1421,11 @@ function toast(message, kind = 'ok', detail = '') {
     run();
   }
 
-  // The same news again: counted here, and given its full time again.
-  note.bumpToast = () => {
-    const seen = Number(note.dataset.count ?? '1') + 1;
-
-    note.dataset.count = String(seen);
-    count.hidden = false;
-    count.textContent = `×${seen}`;
+  // The same news again: its detail in place of the last one's, and its full
+  // time again.
+  note.renewToast = (again) => {
+    body.querySelector('details')?.remove();
+    if (again) body.append(detailDisclosure(again));
 
     clearTimeout(pending);
     remaining = linger;
