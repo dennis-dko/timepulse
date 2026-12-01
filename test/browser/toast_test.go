@@ -12,11 +12,12 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// A notice sits at the foot of the window; the same news again is counted on it
-// rather than stacked under it; it holds still while the pointer is over it and
-// goes once the pointer leaves and its time is up; it goes at once when it is
-// closed; and a press on its words reaches what it lies over.
-func TestANoticeIsCountedHeldAndSentAwayTheModernWay(t *testing.T) {
+// A notice sits at the foot of the window; the same news again takes its place,
+// uncounted, rather than being stacked under it; it holds still while the
+// pointer is over it and goes once the pointer leaves and its time is up; it
+// goes at once when it is closed; and a press on its words reaches what it lies
+// over.
+func TestANoticeIsReplacedHeldAndSentAwayTheModernWay(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -26,24 +27,44 @@ func TestANoticeIsCountedHeldAndSentAwayTheModernWay(t *testing.T) {
 		Bottom float64 `json:"bottom"`
 		Height float64 `json:"height"`
 		Notes  int     `json:"notes"`
-		Count  string  `json:"count"`
+		Said   string  `json:"said"`
 	}
 
 	p.awaitJSON(`(async () => {
 		toast('Saved', 'ok');
 		toast('Saved', 'ok');
 		toast('Saved', 'ok');
-		const box = document.querySelector('#toast .toast-note').getBoundingClientRect();
+		const note = document.querySelector('#toast .toast-note');
+		const box = note.getBoundingClientRect();
 		return {
 			bottom: box.bottom, height: window.innerHeight,
 			notes: document.querySelectorAll('#toast .toast-note').length,
-			count: document.querySelector('#toast .toast-count').textContent,
+			said: note.textContent.trim(),
 		};
 	})()`, &placed)
 
-	if placed.Notes != 1 || placed.Count != "×3" {
-		t.Errorf("three notices of the same news made %d note(s) counting %q, want one counting ×3", placed.Notes, placed.Count)
+	// Asked for by the maintainer on 2026-12-01: pressing "check for updates"
+	// three times is one piece of news, not a count of three.
+	if placed.Notes != 1 || placed.Said != "Saved" {
+		t.Errorf("three notices of the same news made %d note(s) saying %q, want one saying only %q",
+			placed.Notes, placed.Said, "Saved")
 	}
+
+	// Overwritten, not only renewed: the detail of the latest is the one shown.
+	var detail string
+
+	p.run("the same failure twice, with a different detail", chromedp.Evaluate(`(() => {
+		document.querySelector('#toast').replaceChildren();
+		toast('It failed', 'error', 'the first reason');
+		toast('It failed', 'error', 'the second reason');
+		return [...document.querySelectorAll('#toast .toast-note')].map((note) => note.querySelector('pre')?.textContent ?? '').join('|');
+	})()`, &detail))
+
+	if detail != "the second reason" {
+		t.Errorf("the same failure twice left the notices' details as %q, want one notice with the second reason", detail)
+	}
+
+	p.run("clear them", chromedp.Evaluate(`document.querySelector('#toast').replaceChildren()`, nil))
 
 	if gap := placed.Height - placed.Bottom; gap < 0 || gap > 40 {
 		t.Errorf("the notice ends %.0fpx above the foot of the window, want it at the foot", gap)

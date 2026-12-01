@@ -1739,17 +1739,6 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
  * the box, which is what an unbroken token used to do. */
 .toast-text { overflow-wrap: anywhere; }
 
-/* How often the same news came while it was up. */
-.toast-count {
-  background: var(--bg);
-  border-radius: 999px;
-  color: var(--muted);
-  flex: none;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 1px 7px;
-}
-
 .toast-close {
   background: none;
   border: none;
