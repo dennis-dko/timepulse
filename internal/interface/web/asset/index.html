@@ -783,8 +783,8 @@
         <!-- Three small forms, one per correction, each shown on its own. Forms
              rather than buttons because each asks for something before it acts,
              and Enter in a field should do what the button beside it does. -->
-        <form method="post" id="form-timer-start" class="form timer-form" hidden>
-          <h3 data-i18n="timer.adjustTitle">When did the work start?</h3>
+        <form method="post" id="form-timer-start" class="form timer-form" data-popup="narrow" hidden>
+          <h3 id="timer-start-title" data-i18n="timer.adjustTitle">When did the work start?</h3>
           <div class="grid">
             <label data-i18n="field.date">Date<input type="date" name="date" required></label>
             <label data-i18n="timer.time">Time<input type="time" name="time" required></label>
@@ -795,8 +795,8 @@
           </div>
         </form>
 
-        <form method="post" id="form-timer-end" class="form timer-form" hidden>
-          <h3 data-i18n="timer.endTitle">When did the work end?</h3>
+        <form method="post" id="form-timer-end" class="form timer-form" data-popup="narrow" hidden>
+          <h3 id="timer-end-title" data-i18n="timer.endTitle">When did the work end?</h3>
           <!-- Only for a clock past what one entry can hold, which is almost
                always one somebody forgot: then this form is the only way to book
                it, and it says why it is open. -->
@@ -811,8 +811,8 @@
           </div>
         </form>
 
-        <form method="post" id="form-timer-switch" class="form timer-form" hidden>
-          <h3 data-i18n="timer.switchTitle">Carry on with something else</h3>
+        <form method="post" id="form-timer-switch" class="form timer-form" data-popup="narrow" hidden>
+          <h3 id="timer-switch-title" data-i18n="timer.switchTitle">Carry on with something else</h3>
           <p class="muted" data-i18n="timer.switchHint">Books what has been measured so far, and keeps measuring from the same second for what comes next.</p>
           <div class="grid">
             <label data-i18n="field.projectOptional">Project (optional)
@@ -1828,8 +1828,8 @@
         <button type="submit" data-i18n="settings.changePassword">Change password</button>
       </form>
 
-      <div class="card" id="totp-card" data-tab="signin">
-        <h2 data-i18n="totp.title">Two-factor authentication</h2>
+      <div class="card" id="totp-card" data-tab="signin" data-popup="narrow">
+        <h2 id="totp-title" data-i18n="totp.title">Two-factor authentication</h2>
         <p class="muted" id="totp-state"></p>
         <div id="totp-setup" hidden>
           <p class="muted" data-i18n="totp.instructions">Scan this code with your authenticator app, or add the key by hand, and confirm the code it shows:</p>
@@ -1854,6 +1854,7 @@
             <button type="button" id="totp-begin" data-i18n="totp.enable">Enable</button>
             <button type="submit" id="totp-confirm" hidden data-i18n="totp.confirm">Confirm</button>
             <button type="submit" id="totp-disable" class="secondary" hidden data-i18n="totp.disable">Disable</button>
+            <button type="button" class="link" id="totp-cancel" hidden data-i18n="action.cancel">Cancel</button>
           </div>
         </form>
       </div>

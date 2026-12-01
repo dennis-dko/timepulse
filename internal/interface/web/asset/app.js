@@ -12225,6 +12225,7 @@ function renderTOTPState() {
   $('#totp-begin').hidden = enabled;
   $('#totp-disable').hidden = !enabled;
   $('#totp-confirm').hidden = true;
+  $('#totp-cancel').hidden = true;
   $('#totp-setup').hidden = true;
 
   // The code encodes the secret, so it must not survive the enrolment it belongs
@@ -12236,6 +12237,9 @@ function renderTOTPState() {
   $('#totp-uri').textContent = '';
   // Disabling also needs a current code, so the field stays visible for it.
   showCodeField($('#totp-code-field'), enabled);
+
+  // And the setup is over, however it ended: its window goes with it.
+  closeFormPopup($('#totp-card'));
 }
 
 function wireTOTP() {
@@ -12257,8 +12261,17 @@ function wireTOTP() {
     $('#totp-setup').hidden = false;
     showCodeField($('#totp-code-field'), true);
     $('#totp-confirm').hidden = false;
+    $('#totp-cancel').hidden = false;
     $('#totp-begin').hidden = true;
+
+    // In a window of its own, as a new token's value is: a code to scan once,
+    // which then has nothing left to say on the card - asked for by the
+    // maintainer on 2026-12-01.
+    openFormPopup($('#totp-card'), renderTOTPState);
+    $('#totp-code').focus();
   }, null, null));
+
+  $('#totp-cancel').addEventListener('click', renderTOTPState);
 
   // Reached only once the browser has held the code to its rule. Which of the two
   // is meant is the account's to say rather than the button's: Enter in the field
@@ -18603,13 +18616,12 @@ const TIMER_FORMS = ['start', 'end', 'switch'];
  * takes it out of whatever they were typing.
  */
 function openTimerForm(which, { focus = true } = {}) {
-  for (const name of TIMER_FORMS) {
-    const form = $(`#form-timer-${name}`);
-    if (form) form.hidden = name !== which;
-  }
+  closeTimerForms();
 
   const form = $(`#form-timer-${which}`);
   if (!form || !runningTimer) return;
+
+  form.hidden = false;
 
   if (which === 'start') {
     const { date, time } = wallClock(runningTimer.startedAt);
@@ -18630,7 +18642,12 @@ function openTimerForm(which, { focus = true } = {}) {
     form.reset();
   }
 
+  // In a window over the screen where somebody asked for it, since 2026-12-01.
+  // The end form that opens by itself for a forgotten clock stays in the card:
+  // a window opening of its own accord would cover whatever screen somebody is
+  // on, and the banner already says where to go.
   if (focus) {
+    openFormPopup(form, closeTimerForms);
     (which === 'switch' ? form.elements.projectId : form.elements.time).focus();
   }
 }
@@ -18638,7 +18655,10 @@ function openTimerForm(which, { focus = true } = {}) {
 function closeTimerForms() {
   for (const name of TIMER_FORMS) {
     const form = $(`#form-timer-${name}`);
-    if (form) form.hidden = true;
+    if (!form) continue;
+
+    closeFormPopup(form);
+    form.hidden = true;
   }
 }
 

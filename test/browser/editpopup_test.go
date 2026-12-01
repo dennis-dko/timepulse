@@ -217,6 +217,49 @@ func TestAShippedRoleClosesWithDoneOrAPressBesideIt(t *testing.T) {
 	p.waitGone("#form-role")
 }
 
+// The second factor's setup and the clock's corrections open in a window of
+// their own, and their way out closes it.
+//
+// Asked for by the maintainer on 2026-12-01, from pictures of both: the setup
+// unfolded its code inside the card among the others, and a correction of the
+// clock unfolded under the stopwatch's buttons, growing the card as it did.
+func TestTheSecondFactorAndTheClocksCorrectionsOpenInAWindow(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	p.showView("settings")
+	p.showTabOf("#totp-card")
+	p.run("set up a second factor", p.click("#totp-begin"))
+	p.waitShown("#totp-qr")
+
+	if where := p.whereFormStands("#totp-card"); !where.InPopup || !where.Modal {
+		t.Errorf("the second factor's setup stands %+v, want it in a window over the screen", where)
+	}
+
+	p.run("give it up", p.click("#totp-cancel"))
+	p.waitShown("#totp-begin")
+
+	if p.whereFormStands("#totp-card").InPopup || p.visible("#totp-qr") {
+		t.Error("giving the setup up left its window, or its code, on the screen")
+	}
+
+	p.showView("timesheets")
+	p.showTabOf("#timer-card")
+	p.run("start the clock", p.click("#timer-start"))
+	p.waitShown("#timer-adjust-open")
+	p.run("correct the start", p.click("#timer-adjust-open"))
+	p.waitShown("#form-timer-start")
+
+	if where := p.whereFormStands("#form-timer-start"); !where.InPopup || !where.Modal {
+		t.Errorf("correcting the clock's start stands %+v, want it in a window over the screen", where)
+	}
+
+	p.run("give it up", p.click("#timer-start-cancel"))
+	p.waitGone("#form-timer-start")
+}
+
 // A long form keeps its way to save and to give up in sight in its window.
 //
 // On a telephone the project form is taller than its window and scrolls inside
