@@ -27,10 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -59,13 +61,22 @@ data class Tones(
     val accent: Color,
     val accentText: Color,
     val danger: Color,
+    val violet: Color,
 ) {
     companion object {
-        val light = Tones(bg = Color(0xFFF5F6F8), surface = Color(0xFFFFFFFF), border = Color(0xFFDFE3E8), text = Color(0xFF1C2126), muted = Color(0xFF626D78), accent = Color(0xFF2F6FEB), accentText = Color(0xFFFFFFFF), danger = Color(0xFFC0392B))
-        val dark = Tones(bg = Color(0xFF14171A), surface = Color(0xFF1C2126), border = Color(0xFF2C333B), text = Color(0xFFE8EAED), muted = Color(0xFF98A2AD), accent = Color(0xFF5B8DFA), accentText = Color(0xFF0D1117), danger = Color(0xFFE06C5C))
+        val light = Tones(bg = Color(0xFFF5F6F8), surface = Color(0xFFFFFFFF), border = Color(0xFFDFE3E8), text = Color(0xFF1C2126), muted = Color(0xFF626D78), accent = Color(0xFF2F6FEB), accentText = Color(0xFFFFFFFF), danger = Color(0xFFC0392B), violet = Color(0xFF8B46EC))
+        val dark = Tones(bg = Color(0xFF14171A), surface = Color(0xFF1C2126), border = Color(0xFF2C333B), text = Color(0xFFE8EAED), muted = Color(0xFF98A2AD), accent = Color(0xFF5B8DFA), accentText = Color(0xFF0D1117), danger = Color(0xFFE06C5C), violet = Color(0xFF9A6CFF))
 
         /** band is the sign-in card's band, the same in light and dark. */
         val band = Color(0xFF2B3440)
+
+        /**
+         * neonFrom and neonTo are the ends of app.css's --neon, the clock's blue to
+         * the pulse's violet, the same in light and dark: the look the maintainer
+         * chose on 2026-11-30, which a test holds these to.
+         */
+        val neonFrom = Color(0xFF2C63E4)
+        val neonTo = Color(0xFF8B46EC)
     }
 }
 
@@ -197,7 +208,7 @@ fun Mark(size: Dp) {
 @Composable
 fun Field(label: String, value: String, onValueChange: (String) -> Unit, keyboard: KeyboardType, secret: Boolean = false) {
     val tones = LocalTones.current
-    val box = mixed(tones.text, tones.surface, 0.06f)
+    val box = mixed(tones.text, tones.surface, 0.04f)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = tones.muted, fontSize = 13.sp)
@@ -211,11 +222,11 @@ fun Field(label: String, value: String, onValueChange: (String) -> Unit, keyboar
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = tones.surface,
                 unfocusedContainerColor = box,
-                focusedBorderColor = tones.accent,
-                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = tones.violet,
+                unfocusedBorderColor = mixed(tones.text, tones.surface, 0.12f),
                 focusedTextColor = tones.text,
                 unfocusedTextColor = tones.text,
-                cursorColor = tones.accent,
+                cursorColor = tones.violet,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -224,25 +235,38 @@ fun Field(label: String, value: String, onValueChange: (String) -> Unit, keyboar
 
 /**
  * Action is a button as the web interface draws one: a pill 48 high, [primary]
- * filled with the accent, otherwise a tint of the text on the card with no
- * border, app.css's --quiet - with [icon] before its words where it has one.
+ * in the neon with white words and a glow of the pulse's violet beneath it,
+ * otherwise glass - on the card's own ground, with app.css's fine line round it
+ * and a shadow that floats it - with [icon] before its words where it has one.
+ * The look the maintainer chose on 2026-11-30 and asked for in the app on
+ * 2026-12-01; a button that cannot be pressed keeps it, faded.
  */
 @Composable
 fun Action(text: String, primary: Boolean, onClick: () -> Unit, enabled: Boolean = true, icon: (@Composable () -> Unit)? = null) {
     val tones = LocalTones.current
-    val ground = if (primary) tones.accent else mixed(tones.text, tones.surface, 0.07f)
+    val words = if (primary) Color.White else tones.text
+    val look = if (primary) {
+        Modifier
+            .shadow(if (enabled) 10.dp else 0.dp, pill, ambientColor = Tones.neonTo, spotColor = Tones.neonTo)
+            .background(Brush.linearGradient(listOf(Tones.neonFrom, Tones.neonTo)), pill)
+    } else {
+        Modifier
+            .shadow(if (enabled) 4.dp else 0.dp, pill, ambientColor = Color(0x14040A18), spotColor = Color(0x14040A18))
+            .background(tones.surface, pill)
+            .border(1.dp, mixed(tones.text, tones.surface, 0.12f), pill)
+    }
 
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = pill,
         colors = ButtonDefaults.buttonColors(
-            containerColor = ground,
-            contentColor = if (primary) tones.accentText else tones.text,
-            disabledContainerColor = mixed(ground, tones.surface, 0.45f),
-            disabledContentColor = mixed(if (primary) tones.accentText else tones.text, tones.surface, 0.6f),
+            containerColor = Color.Transparent,
+            contentColor = words,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = words,
         ),
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier.fillMaxWidth().height(48.dp).alpha(if (enabled) 1f else 0.55f).then(look),
     ) {
         if (icon != null) {
             icon()

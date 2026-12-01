@@ -49,6 +49,23 @@ func (h *WorkbookHandler) Export(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
+	// The page of the listing on screen, where one is asked for: the same window
+	// and the same order the listing was read with, so the file holds exactly the
+	// rows somebody was looking at. Without a limit it is everything the filters
+	// let through, as it always was - which is also what every client that sends
+	// none still gets.
+	if c.Param("limit") != "" {
+		filter.Limit, filter.Offset, err = pageOf(c)
+		if err != nil {
+			return nil, toHTTPError(err)
+		}
+	}
+
+	filter.Order, err = timesheetOrderOf(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	book, err := h.workbook.Export(c, filter, language(c))
 	if err != nil {
 		return nil, toHTTPError(err)

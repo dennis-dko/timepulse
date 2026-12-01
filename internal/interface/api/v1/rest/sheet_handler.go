@@ -120,7 +120,12 @@ func (h *SheetHandler) ExportProjects(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	book, err := h.projects.Export(c, language(c), h.authz.viewerID(principal))
+	only, err := recordsNamed(c.Param("ids"))
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	book, err := h.projects.Export(c, language(c), h.authz.viewerID(principal), only)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -182,7 +187,12 @@ func (h *SheetHandler) ExportUsers(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	book, err := h.users.Export(c, language(c))
+	only, err := recordsNamed(c.Param("ids"))
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	book, err := h.users.Export(c, language(c), only)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -245,7 +255,12 @@ func (h *SheetHandler) ExportRoles(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	book, err := h.roles.Export(c, language(c))
+	only, err := recordsNamed(c.Param("ids"))
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	book, err := h.roles.Export(c, language(c), only)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -392,6 +407,35 @@ func leftOut(field string) (service.RowChoice, error) {
 	}
 
 	return service.LeaveOut(numbers), nil
+}
+
+// recordsNamed reads the ids an export is limited to - the records on the page
+// of a table somebody has on screen - from a comma-separated list. Empty is no
+// limit, which is every record the caller may see, as an export always was; a
+// list that is not one is refused rather than read as no limit, because a file
+// of everything is not the page that was asked for.
+func recordsNamed(field string) (service.RecordSet, error) {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return nil, nil
+	}
+
+	parts := strings.Split(field, ",")
+	only := make(service.RecordSet, len(parts))
+
+	// Through parseUint, which reads at the width of a uint: read at sixty-four
+	// bits, an id past four billion wrapped into a different, valid-looking one
+	// on a thirty-two bit build, and the export held the wrong record.
+	for _, part := range parts {
+		id, err := parseUint(part, "ids")
+		if err != nil {
+			return nil, err
+		}
+
+		only[id] = true
+	}
+
+	return only, nil
 }
 
 // unreadableWorkbook is the answer to a file that is not a workbook of this kind

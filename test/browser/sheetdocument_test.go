@@ -42,7 +42,7 @@ func TestTheCardsThatLeftOnlyAsAWorkbookLeaveAsAPDFToo(t *testing.T) {
 		p.waitShown("#wb-pdf")
 
 		before := p.documentsAsked()
-		p.run("export the entries", p.click("#wb-pdf"))
+		p.run("export the entries", p.exportAs("#wb-pdf", "all"))
 
 		entries := p.documentAsked(before, "#wb-pdf")
 		table := entries.table(t, 0)
@@ -143,7 +143,7 @@ func (p *page) exportsItsTable(t *testing.T, view, table string) askedTable {
 	p.waitShown(card)
 
 	before := p.documentsAsked()
-	p.run("export the "+view, p.click(card+` [data-i18n="action.exportPdf"]`))
+	p.run("export the "+view, p.exportAs(card+` [data-i18n="action.exportPdf"]`, "all"))
 
 	asked := p.documentAsked(before, "the "+view+"' PDF").table(t, 0)
 

@@ -28,6 +28,14 @@ const (
 	RowExists = "exists"
 )
 
+// RecordSet is the records an export is limited to, by id: the page of a table
+// somebody has on screen. Nil is no limit - every record the caller may see,
+// which is what an export always held.
+type RecordSet map[uint]bool
+
+// keeps reports whether the record with this id belongs in the export.
+func (r RecordSet) keeps(id uint) bool { return r == nil || r[id] }
+
 // RowChoice is which rows of a file the importer left out, by their line in it.
 //
 // The zero value is no choice at all, which is what every client gets that sends

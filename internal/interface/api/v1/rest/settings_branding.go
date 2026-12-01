@@ -1,8 +1,6 @@
 package rest
 
 import (
-	"runtime"
-
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/timepulse/internal/domain/model"
@@ -64,6 +62,10 @@ type BrandingTextResponse struct {
 
 // InstanceResponse is the branding plus the build serving it.
 //
+// Not the platform the build runs on: that stood beside the version until the
+// maintainer asked on 2026-11-30 for it to go, from the footer and then from
+// this answer, which anybody may ask for without signing in.
+//
 // Embedded rather than nested, so the JSON stays the flat object the interface
 // already reads. It is the GET shape only: SaveBranding still binds
 // BrandingResponse, which is what keeps a PUT from carrying a version field
@@ -76,15 +78,6 @@ type InstanceResponse struct {
 	// of the branding: it is in the footer of a page anyone can reach, and a
 	// version number is not what keeps an installation safe.
 	Version string `json:"version"`
-
-	// OS is what this build runs on, shown beside the version as "v1.0 (windows)".
-	//
-	// The same version is published for four platforms and they do not all behave
-	// alike - restarting from the interface works on Linux and cannot on Windows -
-	// so "which version" is only half of what a support conversation needs. Public
-	// for the same reason the version is: it is on a page anyone can reach, and an
-	// installation that depends on nobody knowing its platform was not safe anyway.
-	OS string `json:"os"`
 }
 
 // Branding handles GET /api/v1/branding.
@@ -100,7 +93,6 @@ func (h *SettingsHandler) Branding(c *gofr.Context) (any, error) {
 	return InstanceResponse{
 		BrandingResponse: newBrandingResponse(branding),
 		Version:          h.version,
-		OS:               runtime.GOOS,
 	}, nil
 }
 
@@ -167,7 +159,6 @@ func (h *SettingsHandler) SaveBranding(c *gofr.Context) (any, error) {
 	return InstanceResponse{
 		BrandingResponse: newBrandingResponse(branding),
 		Version:          h.version,
-		OS:               runtime.GOOS,
 	}, nil
 }
 

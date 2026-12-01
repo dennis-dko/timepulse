@@ -29,28 +29,12 @@ func TestTheFooterShowsTheRunningVersion(t *testing.T) {
 		t.Fatal("the footer shows no version")
 	}
 
-	// And the platform beside it, as "v1.2.0 (linux)". The same version is
-	// published for four platforms and they do not all behave alike - restarting
-	// from the interface works here and cannot on Windows - so the version alone
-	// does not say what somebody is looking at.
-	//
-	// Against the platform this test is running on rather than a hard-coded
-	// "linux". CI is Linux and a developer's machine is whatever it is - asserting
-	// the former made the suite fail on Windows for saying something true, which
-	// trains whoever runs it locally to expect red and stop reading it.
-	if !strings.Contains(version, "(") || !strings.Contains(version, ")") {
-		t.Errorf("the footer shows %q, without the platform in brackets", version)
-	}
-
-	if want := "(" + runtime.GOOS + ")"; !strings.Contains(version, want) {
-		t.Errorf("the footer shows %q, want %s - the platform the application is "+
-			"actually running on", version, want)
-	}
-
-	// The version itself is still in front of it, rather than having been
-	// replaced by the platform.
-	if strings.HasPrefix(version, "(") {
-		t.Errorf("the footer shows only the platform: %q", version)
+	// The version alone. It had the platform beside it, as "v1.2.0 (linux)",
+	// until the maintainer asked on 2026-11-30 for the footer not to name the
+	// operating system. Against the platform this test is running on, so the
+	// case asks about the one that would be shown.
+	if strings.Contains(version, "(") || strings.Contains(version, runtime.GOOS) {
+		t.Errorf("the footer shows %q, which names the operating system beside the version", version)
 	}
 }
 

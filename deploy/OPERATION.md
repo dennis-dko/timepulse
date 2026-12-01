@@ -1338,7 +1338,7 @@ Which version a file is stays answerable three ways:
 
 On Windows, right-click → *Properties* → *Details*: the published binaries carry
 a version resource, so Explorer shows the new version after an update without
-being asked. And the footer of the interface names it beside the platform.
+being asked. And the footer of the interface names it.
 
 ### Going back
 

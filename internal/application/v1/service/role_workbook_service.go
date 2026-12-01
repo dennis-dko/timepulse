@@ -38,7 +38,7 @@ func NewRoleWorkbookService(
 }
 
 // Export writes the roles as a workbook, a column per right.
-func (s *RoleWorkbookService) Export(ctx context.Context, language string) ([]byte, error) {
+func (s *RoleWorkbookService) Export(ctx context.Context, language string, only RecordSet) ([]byte, error) {
 	all, err := s.roles.GetAll(ctx)
 	if err != nil {
 		return nil, err
@@ -47,6 +47,10 @@ func (s *RoleWorkbookService) Export(ctx context.Context, language string) ([]by
 	rows := make([]spreadsheet.RoleRow, 0, len(all))
 
 	for _, role := range all {
+		if !only.keeps(role.ID) {
+			continue
+		}
+
 		rows = append(rows, spreadsheet.RoleRow{
 			Name:        role.Name,
 			Description: role.Description,

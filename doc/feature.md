@@ -335,14 +335,20 @@ a semicolon quietly becomes two columns — none of it recoverable once somebody
 saved over the file.
 
 The export follows the filters on screen and the same scoping the entry list uses,
-so it can never show more than the screen did.
+so it can never show more than the screen did. On every card that also imports - the
+time entries, projects, accounts and roles - pressing an export, as a PDF or as a
+workbook, opens a small menu: *Everything*, every page of what the filters let
+through, or *Current page*, the rows the table is showing - decided by the maintainer
+on 2026-11-30.
 
 The import is **two steps, and writes what is ticked**:
 
-1. *Check the file* reads it and shows every row — what writing it would do, or why
-   it cannot be written, named by its line in the sheet so you know where to look.
-   It writes nothing.
-2. *Import* writes the rows that are ticked; time entries in one transaction.
+1. *Check the data* reads the file and opens a window over the screen showing every
+   row — what writing it would do, or why it cannot be written, named by its line in
+   the sheet so you know where to look. It writes nothing; closing the window leaves
+   the file chosen for a second look.
+2. *Import*, in that window, writes the rows that are ticked; time entries in one
+   transaction.
 
 Every row says what writing it would do, in a colour of its own on the row's edge and
 on a mark in its last cell, and a line over the table counts each kind. A project, a

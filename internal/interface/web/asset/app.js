@@ -514,6 +514,7 @@ const FIELD_NAMES = {
   role: 'Role',
   schedule: 'Schedule',
   skip: 'Rows left out',
+  ids: 'Records on the page',
   sort: 'Sorted by',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
@@ -5865,7 +5866,7 @@ async function loadUsers() {
       roleCell.textContent = roleTitle(u.role) || '–';
     }
 
-    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '' },
+    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
       el('td', { class: 'text', text: u.name }),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
@@ -6075,7 +6076,7 @@ async function loadRoles() {
       }));
     }
 
-    return el('tr', {},
+    return el('tr', { 'data-record': String(role.id) },
       // The title, and the identifier under it for the three that have both: the
       // identifier is what the API takes and what the directory configuration stores,
       // so the screen that administers roles is the one place it has to stay visible.
@@ -6369,7 +6370,7 @@ async function loadProjects() {
     if (p.billable) name.append(rateLine(p));
     // No "this one is yours" shade: they all are, and a table shaded from top to
     // bottom says nothing that an unshaded one does not.
-    return el('tr', {},
+    return el('tr', { 'data-record': String(p.id) },
       name,
       // A project needs no period, so the column stays quiet when there is none:
       // it is one person's way of organising their hours, not a plan.
@@ -9528,14 +9529,12 @@ function drawBranding(branding) {
   // conversation, and guessing it from a container tag is not an answer.
   const versionEl = $('#footer-version');
   if (versionEl) {
-    // The platform beside the version, as "v1.0 (windows)". The same version is
-    // published for four of them and they do not all behave alike - restarting
-    // from the interface works on Linux and cannot on Windows - so the version
-    // alone does not say what somebody is looking at.
+    // The version alone. The operating system stood beside it, as "v1.0
+    // (windows)", until the maintainer asked on 2026-11-30 for it to go - from
+    // the footer and from the branding answer it was read from.
     const version = branding.version || '';
-    const platform = branding.os || '';
 
-    versionEl.textContent = version && platform ? `${version} (${platform})` : version;
+    versionEl.textContent = version;
     versionEl.title = version
       ? t('footer.versionTitle', 'Running version of this installation')
       : '';
@@ -12272,9 +12271,10 @@ const TOUR_STEPS = [
     permission: 'timesheets:read:own',
     title: () => t('tour.sheet.title', 'In and out'),
     text: () => t('tour.sheet.text',
-      'What the filters show leaves as a PDF or a spreadsheet, every page of it. An import '
-      + 'shows what it would change before it changes anything. Every card keeps its exports '
-      + 'and imports in its last row.'),
+      'What the filters show leaves as a PDF or a spreadsheet - every page of it, or the page '
+      + 'on screen, chosen from the export\'s menu. Checking an import\'s data opens a window that '
+      + 'shows what each row would do, in colour, before anything changes. Every card keeps its '
+      + 'exports and imports in its last row.'),
   },
   {
     target: '#templates-card',
@@ -12758,8 +12758,9 @@ const TOUR_STEPS = [
     view: null,
     title: () => t('tour.theme.title', 'Appearance and language'),
     text: () => t('tour.theme.text',
-      'Light or dark - automatic follows the time of day. The language follows your browser '
-      + 'until you choose one. That is everything; enjoy.'),
+      'Behind your name, at every width: light or dark - automatic follows the time of day -, '
+      + 'the language, which follows your browser until you choose one, and signing out. That is '
+      + 'everything; enjoy.'),
   },
 ];
 
@@ -16479,8 +16480,27 @@ function timesheetFilterQuery() {
  * set Content-Disposition - GoFr owns the response headers. Naming it here is
  * better anyway, because this is where the period being looked at is known.
  */
-async function exportWorkbook() {
-  await downloadSheet(`/timesheets/export${timesheetFilterQuery()}`,
+async function exportWorkbook(scope = 'all') {
+  const params = timesheetFilterParams();
+
+  // The page on screen: the listing's own window, in the listing's own order.
+  if (scope === 'page') {
+    const table = $('#table-timesheets');
+    const sort = serverSort(table);
+    const { offset, limit } = pageWindow(table);
+
+    if (sort) {
+      params.set('sort', sort.sort);
+      params.set('order', sort.order);
+    }
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+  }
+
+  const query = params.toString();
+
+  await downloadSheet(`/timesheets/export${query ? `?${query}` : ''}`,
     t('wb.filename', 'time-entries'));
 }
 
@@ -16935,6 +16955,57 @@ function recheckWorkbook(check) {
   }, WORKBOOK_RECHECK_MS);
 }
 
+/**
+ * Opens the check of a file over the screen: what the file would do, the rows to
+ * tick, and the import itself.
+ *
+ * Asked for by the maintainer on 2026-11-30: the check stood under the card's
+ * buttons, as long as the file was, on a card that already holds the list the
+ * file is going into. An overlay like every question this application asks, in
+ * the card it belongs to - a card is no frame for anything fixed, because its
+ * glass is drawn on a layer of its own - and under the notices, so a refusal is
+ * read where it happens. The way back takes the focus, not the import: a stray
+ * Enter should not write a file.
+ */
+function openImportDialog(dialog, fileName) {
+  if (!dialog) return;
+
+  const name = dialog.querySelector('.import-file');
+  if (name) name.textContent = fileName ?? '';
+
+  if (dialog.hidden) importDialogOpeners.set(dialog, document.activeElement);
+
+  dialog.hidden = false;
+  dialog.querySelector('.import-close')?.focus();
+}
+
+/** closeImportDialog puts the check away and gives the focus back to what opened it. */
+function closeImportDialog(dialog) {
+  if (!dialog || dialog.hidden) return;
+
+  dialog.hidden = true;
+
+  const opener = importDialogOpeners.get(dialog);
+  if (opener instanceof HTMLElement && opener.isConnected && opener.offsetParent !== null) opener.focus();
+}
+
+/** What had the focus when each check was opened, to be given it back. */
+const importDialogOpeners = new WeakMap();
+
+/**
+ * wireImportDialog closes a check by its own way back and by Escape. The file
+ * stays chosen, so pressing the check again opens it again.
+ */
+function wireImportDialog(dialog) {
+  if (!dialog) return;
+
+  dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
+  });
+}
+
 /** Says what is chosen in the time entries' file, and offers the import while anything is. */
 function showWorkbookChoice(check) {
   $('#wb-summary').textContent = check.choice.summary();
@@ -16991,8 +17062,10 @@ function resetWorkbookCard() {
   $('#wb-clear').hidden = true;
   $('#wb-preview-wrap').hidden = true;
   $('#wb-summary').textContent = '';
+  $('#wb-chosen').textContent = '';
   $('#wb-legend').replaceChildren();
   $('#table-workbook tbody').replaceChildren();
+  closeImportDialog($('#wb-dialog'));
 }
 
 /**
@@ -17013,8 +17086,8 @@ function wireFileButtons() {
 function wireWorkbook() {
   if (!$('#wb-file')) return;
 
-  $('#wb-export').addEventListener('click', () => mutate(
-    exportWorkbook, t('wb.exported', 'Export saved'), null));
+  wireExportScope($('#wb-export'), (scope) => mutate(
+    () => exportWorkbook(scope), t('wb.exported', 'Export saved'), null));
 
   $('#wb-file').addEventListener('change', () => {
     const chosen = Boolean($('#wb-file').files?.length);
@@ -17031,10 +17104,14 @@ function wireWorkbook() {
     $('#wb-import').hidden = true;
     $('#wb-preview-wrap').hidden = true;
     $('#wb-legend').replaceChildren();
-    $('#wb-summary').textContent = chosen
-      ? t('wb.chosen', 'Check the file to see what it would do.')
+    $('#wb-summary').textContent = '';
+    $('#wb-chosen').textContent = chosen
+      ? t('wb.chosen', 'Check the data to see what the file would do.')
       : '';
+    closeImportDialog($('#wb-dialog'));
   });
+
+  wireImportDialog($('#wb-dialog'));
 
   // Through redrawable, because the preview's columns and its refusals are
   // translated and the file it describes is not going to be sent again on a
@@ -17051,6 +17128,7 @@ function wireWorkbook() {
 
       workbookCheck = check;
       redrawable('workbookPreview', () => renderWorkbookPreview(check));
+      openImportDialog($('#wb-dialog'), $('#wb-file').files?.[0]?.name);
 
       // This check counted every row against its day, as an import that chooses
       // nothing would. The rows that start unticked take no room, so the days are
@@ -17314,7 +17392,7 @@ function toneOf(figure) {
  * Columns of buttons and of tick boxes are dropped. They are the two things on a
  * table that are not figures, and neither means anything on paper.
  */
-function tableAsFigures(table) {
+function tableAsFigures(table, scope = 'all') {
   if (!table) return null;
 
   const headings = [...table.querySelectorAll('thead th')];
@@ -17329,11 +17407,12 @@ function tableAsFigures(table) {
   // Every row the reader narrowed the table to, not the page of it on screen:
   // a long table shows a page at a time, and a document cut off at the page
   // somebody happened to be on would be missing the rest without saying so.
+  // Unless the page is what was asked for, by name, from an export's menu.
   // They are put into the table while they are read, and the page put back
   // after, within this one task, so nothing is drawn in between: whether a
   // cell's parts stand one under another is the stylesheet's answer, and it
   // gives none for a row outside the document.
-  const every = pagedRows(table);
+  const every = scope === 'page' ? null : pagedRows(table);
   const tbody = table.tBodies[0];
   const page = every ? [...tbody.children] : null;
 
@@ -17615,7 +17694,7 @@ const ENTRIES_IN_A_DOCUMENT = 2000;
  * shows a page at a time and the server holds the rest, so they are asked for
  * here, in the order the list is sorted in.
  */
-async function entriesDocument() {
+async function entriesDocument(scope = 'all') {
   const params = timesheetFilterParams();
   const sort = serverSort($('#table-timesheets'));
 
@@ -17627,7 +17706,20 @@ async function entriesDocument() {
   const entries = [];
   let total = 0;
 
-  while (entries.length < ENTRIES_IN_A_DOCUMENT) {
+  // The page on screen is one request for exactly its window.
+  if (scope === 'page') {
+    const { offset, limit } = pageWindow($('#table-timesheets'));
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+
+    const page = await api(`/timesheets?${params}`);
+
+    entries.push(...(page?.items ?? []));
+    total = entries.length;
+  }
+
+  while (scope !== 'page' && entries.length < ENTRIES_IN_A_DOCUMENT) {
     params.set('offset', String(entries.length));
     params.set('limit', String(Math.min(500, ENTRIES_IN_A_DOCUMENT - entries.length)));
 
@@ -17733,7 +17825,12 @@ function wireDocumentExports() {
   wireDocumentExport('#vacation-pdf', () => t('vacation.filename', 'leave'), vacationDocument);
   wireDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
   wireDocumentExport('#year-pdf', () => t('year.filename', 'year'), yearDocument);
-  wireDocumentExport('#wb-pdf', () => t('wb.filename', 'time-entries'), entriesDocument);
+  const entriesPdf = $('#wb-pdf');
+
+  if (entriesPdf) {
+    wireExportScope(entriesPdf, (scope) => exportEvaluation(
+      entriesPdf, t('wb.filename', 'time-entries'), () => entriesDocument(scope)));
+  }
 
   // The same screens as workbooks, from the same builders but one: the
   // statistics are charts, which have no cells, so their workbook is built from
@@ -17824,7 +17921,8 @@ function addExportsAndImport(spec) {
   const card = $(spec.table)?.closest('.card');
   if (!card) return;
 
-  const summary = el('p', { class: 'muted' });
+  const summary = el('p', { class: 'muted import-summary' });
+  const chosenLine = el('p', { class: 'muted import-chosen' });
   const legend = el('div', { class: 'import-legend' });
   const headRow = el('tr');
   const body = el('tbody');
@@ -17840,10 +17938,29 @@ function addExportsAndImport(spec) {
 
   const check = el('button', {
     type: 'button', class: 'secondary',
-    'data-i18n': 'wb.preview', text: 'Check the file',
+    'data-i18n': 'wb.preview', text: 'Check the data',
   });
 
   const write = el('button', { type: 'button', 'data-i18n': 'wb.import', text: 'Import' });
+
+  // The check, over the screen; see openImportDialog.
+  const dialog = el('div', { class: 'overlay import-overlay' },
+    el('div', {
+      class: 'overlay-card import-card', role: 'dialog', 'aria-modal': 'true',
+      'aria-label': t('import.title', 'What the file would do'),
+    },
+    el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
+    el('p', { class: 'muted import-file' }),
+    summary,
+    legend,
+    wrap,
+    el('div', { class: 'row import-actions' }, write, el('button', {
+      type: 'button', class: 'secondary import-close',
+      'data-i18n': 'action.cancel', text: t('action.cancel', 'Cancel'),
+    }))));
+
+  dialog.hidden = true;
+  wireImportDialog(dialog);
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',
@@ -17860,9 +17977,11 @@ function addExportsAndImport(spec) {
 
     wrap.hidden = true;
     summary.textContent = '';
+    chosenLine.textContent = '';
     legend.replaceChildren();
     headRow.replaceChildren();
     body.replaceChildren();
+    closeImportDialog(dialog);
   };
 
   // What is ticked in the file last checked; see importChoice.
@@ -17939,15 +18058,9 @@ function addExportsAndImport(spec) {
     'data-i18n': 'action.exportPdf', text: 'Export as PDF',
   });
 
-  pdfButton.addEventListener('click', () => exportEvaluation(
-    pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec)));
-
   const exportButton = el('button', {
     type: 'button', class: 'secondary',
     'data-i18n': 'wb.export', text: 'Export as .xlsx',
-    onclick: () => mutate(
-      () => downloadSheet(`${spec.path}/export`, t(`sheet.${spec.key}.file`, spec.key)),
-      t('wb.exported', 'Export saved'), null),
   });
 
   const picker = el('button', {
@@ -17970,7 +18083,9 @@ function addExportsAndImport(spec) {
     cancel.hidden = !chosen;
     write.hidden = true;
     wrap.hidden = true;
-    summary.textContent = chosen ? t('wb.chosen', 'Check the file to see what it would do.') : '';
+    summary.textContent = '';
+    chosenLine.textContent = chosen ? t('wb.chosen', 'Check the data to see what the file would do.') : '';
+    closeImportDialog(dialog);
   });
 
   // Keyed per card, so the three cards this builds keep three previews rather
@@ -17980,6 +18095,7 @@ function addExportsAndImport(spec) {
     (result) => {
       choice = importChoice(result, () => showChoice());
       redrawable(`sheetPreview:${spec.key}`, () => preview(result));
+      openImportDialog(dialog, file.files?.[0]?.name);
     }));
 
   write.addEventListener('click', () => mutate(() => send(false, choice?.leftOut()),
@@ -18000,10 +18116,18 @@ function addExportsAndImport(spec) {
       'data-i18n': `sheet.${spec.key}.text`,
       text: SHEET_TEXTS[spec.key],
     }),
-    summary,
-    legend,
-    wrap,
-    el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, write, cancel));
+    chosenLine,
+    dialog,
+    el('div', { class: 'file-actions' }, pdfButton, exportButton, picker, file, check, cancel));
+
+  wireExportScope(pdfButton, (scope) => exportEvaluation(
+    pdfButton, t(`sheet.${spec.key}.file`, spec.key), () => sheetDocument(spec, scope)));
+
+  wireExportScope(exportButton, (scope) => mutate(() => {
+    const only = scope === 'page' ? `?ids=${recordsOnPage($(spec.table))}` : '';
+
+    return downloadSheet(`${spec.path}/export${only}`, t(`sheet.${spec.key}.file`, spec.key));
+  }, t('wb.exported', 'Export saved'), null));
 }
 
 /**
@@ -18014,7 +18138,7 @@ function addExportsAndImport(spec) {
  * documents are, so the words and the order are the reader's. The workbook beside
  * it is the server's, because it is the file an import reads back.
  */
-async function sheetDocument(spec) {
+async function sheetDocument(spec, scope = 'all') {
   const table = $(spec.table);
   const pager = pagers.get(table);
 
@@ -18022,8 +18146,78 @@ async function sheetDocument(spec) {
     title: spec.title(),
     colours: screenColours(),
     subtitle: [pager?.choice, pager?.query].filter(Boolean).join(' · '),
-    sections: [{ table: tableAsFigures(table) }],
+    sections: [{ table: tableAsFigures(table, scope) }],
   };
+}
+
+/**
+ * The ids of the records on the page of a table somebody has on screen, as an
+ * export's ids parameter: the rows the table is showing, each carrying its
+ * record in data-record.
+ */
+function recordsOnPage(table) {
+  return [...(table?.tBodies[0]?.rows ?? [])]
+    .map((row) => row.dataset.record)
+    .filter(Boolean)
+    .join(',');
+}
+
+/**
+ * Gives an export the choice of everything or the page on screen.
+ *
+ * Asked for by the maintainer on 2026-11-30, for every card that imports and
+ * exports: a list can run to many pages, and the page somebody has narrowed and
+ * is looking at is as often what they want to hand on as the whole of it.
+ * Pressing the export opens a small menu under it; choosing closes it and
+ * exports, and so do a press anywhere else and Escape, without exporting.
+ * run is given 'all' or 'page'.
+ */
+function wireExportScope(button, run) {
+  const menu = el('div', { class: 'export-menu', role: 'menu' },
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'all',
+      'data-i18n': 'export.all', text: t('export.all', 'Everything'),
+    }),
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'page',
+      'data-i18n': 'export.page', text: t('export.page', 'Current page'),
+    }));
+  const holder = el('span', { class: 'export-scope' });
+
+  menu.hidden = true;
+  button.replaceWith(holder);
+  holder.append(button, menu);
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+
+  const show = (open) => {
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    show(menu.hidden);
+  });
+
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-scope]');
+    if (!item) return;
+
+    show(false);
+    run(item.dataset.scope);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !holder.contains(e.target)) show(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+
+    show(false);
+    button.focus();
+  });
 }
 
 /**

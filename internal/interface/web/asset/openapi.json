@@ -2632,6 +2632,38 @@
               "type": "string"
             },
             "description": "Language for the column headings and the values inside them, e.g. `de`. Unknown or absent means English. The importer reads a file in any of these languages whatever this was set to, because the heading row is skipped by position and translated values are recognised in every language."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Exports only a page of what the filters let through - the page on screen - of this many entries, read in the order sort and order give. Absent, the export holds everything the filters let through."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many entries to skip before the page, with limit."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "What the page is read in order of, as the list takes it. The file itself is written oldest first."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "`asc` or `desc`, as the list takes it."
           }
         ],
         "responses": {
@@ -2729,6 +2761,14 @@
               "type": "string"
             },
             "description": "Language for the column headings and the values inside them, e.g. `de`. Unknown or absent means English. The importer reads a file in any of these languages whatever this was set to, because the heading row is skipped by position and translated values are recognised in every language."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of ids: exports only those records - the page of the table on screen - of the ones you may see. Absent, the export holds every one; a list that is not one is refused (invalidFields)."
           }
         ],
         "responses": {
@@ -2826,6 +2866,14 @@
               "type": "string"
             },
             "description": "Language for the column headings and the values inside them, e.g. `de`. Unknown or absent means English. The importer reads a file in any of these languages whatever this was set to, because the heading row is skipped by position and translated values are recognised in every language."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of ids: exports only those records - the page of the table on screen - of the ones you may see. Absent, the export holds every one; a list that is not one is refused (invalidFields)."
           }
         ],
         "responses": {
@@ -2923,6 +2971,14 @@
               "type": "string"
             },
             "description": "Language for the column headings and the values inside them, e.g. `de`. Unknown or absent means English. The importer reads a file in any of these languages whatever this was set to, because the heading row is skipped by position and translated values are recognised in every language."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of ids: exports only those records - the page of the table on screen - of the ones you may see. Absent, the export holds every one; a list that is not one is refused (invalidFields)."
           }
         ],
         "responses": {

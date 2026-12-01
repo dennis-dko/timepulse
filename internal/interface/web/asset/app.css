@@ -1577,6 +1577,51 @@ tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
 
 .import-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-block: var(--button-space); }
 
+/* A file's check, over the screen: as wide as its table needs, up to what the
+   window has, and the page under it kept still while it is open. Both classes,
+   because the overlay card's own width is written later and would win. */
+.overlay-card.import-card { max-width: min(1100px, 100%); }
+.import-card h2 { font-size: 17px; margin: 0; }
+.import-card .import-file { margin: -8px 0 0; overflow-wrap: anywhere; }
+.import-card .import-legend { margin-block: 0; }
+.import-actions { flex-wrap: wrap; }
+body:has(.import-overlay:not([hidden])) { overflow: hidden; }
+
+/* An export that asks first - everything, or the page on screen: a small menu of
+   glass under the button, centred on it so it reaches no further past either of
+   its edges, over whatever card follows. */
+.export-scope { display: inline-flex; position: relative; }
+
+.export-menu {
+  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  left: 50%;
+  min-width: 100%;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 12;
+}
+
+.export-menu > button.link {
+  border-radius: 10px;
+  color: var(--text);
+  min-height: 40px;
+  padding: 0 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.export-menu > button.link:hover,
+.export-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
 /* No box at all while there is nothing to count. An empty flex box is still a
    box the margins round it cannot collapse through, and it stood every card's
    buttons 24 pixels under the card's text instead of 12. */
@@ -2769,11 +2814,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   max-width: 900px;
   width: calc(100% - 36px);
   /* Room at both ends, so long branding text cannot run underneath the version
-     on the right or the source link on the left. The right needed widening when
-     the platform moved in beside the version - "v1.10.3 (windows)" is half again
-     as long as the version alone - and the left matches it rather than being
-     measured to the mark it holds: equal reservations are what leave the
-     branding text centred on the footer rather than on what is left of it. */
+     on the right or the source link on the left. The right was widened while the
+     platform stood beside the version - "v1.10.3 (windows)" - and kept when it
+     left, because the left matches it rather than being measured to the mark it
+     holds: equal reservations are what leave the branding text centred on the
+     footer rather than on what is left of it. */
   padding: 0 168px;
   position: relative;
 
