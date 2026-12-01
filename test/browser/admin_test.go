@@ -519,7 +519,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
@@ -570,9 +570,13 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 
 	// And the form is back to adding somebody, rather than sitting on the account
 	// that was just saved - which is how the next new account gets written over an
-	// existing one.
-	if p.visible("#user-cancel") {
-		t.Error("the form stayed in editing after saving")
+	// existing one. It stands in a window since 2026-12-01, which the save
+	// closes; opened again from the card, it is the form that adds somebody.
+	p.waitGone("#form-user")
+	p.run("start a new account", p.startCreating("user"))
+
+	if title := p.text("#user-form-title"); title != "Add user" {
+		t.Errorf("the form opened to add somebody is headed %q: it stayed in editing after saving", title)
 	}
 
 	if p.value(`#form-user input[name="name"]`) != "" {
@@ -645,7 +649,7 @@ func TestAnAdministratorResetsAPasswordFromTheTable(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),

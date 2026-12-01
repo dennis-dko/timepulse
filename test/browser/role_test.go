@@ -101,7 +101,7 @@ func TestTheRightsAreShownInWordsWithALegend(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list", chromedp.ByID))
 
 	// The list is a container in the markup and its rows arrive with the answer
@@ -372,7 +372,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible("#form-role", chromedp.ByID))
+		p.startCreating("role"))
 	p.settled()
 
 	const name = "Schichtleitung"
@@ -436,7 +436,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.settled()
 
 	p.run("open Roles again", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible("#form-role", chromedp.ByID))
+		p.startCreating("role"))
 
 	if got := p.value(`#form-role input[name="name"]`); got != name {
 		t.Errorf("the role is called %q after a reload; %q was typed", got, name)
@@ -520,7 +520,7 @@ func TestEveryRightKeepsItsIdentifierBesideItsName(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list .perm-switch", chromedp.ByQuery))
 
 	for _, width := range []int64{1600, 1280, 1024} {
@@ -551,6 +551,10 @@ func TestTheLegendsRightsStandInRows(t *testing.T) {
 	p.readyAdmin()
 	p.run("open the roles", chromedp.Evaluate(`switchView('roles')`, nil))
 	p.atRest()
+
+	// In the role's window, where the legend stands since 2026-12-01: read while
+	// the form was not on the screen, every entry stood at nought and in one row.
+	p.run("open a new role", p.startCreating("role"))
 
 	var tops []float64
 

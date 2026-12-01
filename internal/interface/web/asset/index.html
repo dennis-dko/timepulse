@@ -783,8 +783,8 @@
         <!-- Three small forms, one per correction, each shown on its own. Forms
              rather than buttons because each asks for something before it acts,
              and Enter in a field should do what the button beside it does. -->
-        <form method="post" id="form-timer-start" class="form timer-form" hidden>
-          <h3 data-i18n="timer.adjustTitle">When did the work start?</h3>
+        <form method="post" id="form-timer-start" class="form timer-form" data-popup="narrow" hidden>
+          <h3 id="timer-start-title" data-i18n="timer.adjustTitle">When did the work start?</h3>
           <div class="grid">
             <label data-i18n="field.date">Date<input type="date" name="date" required></label>
             <label data-i18n="timer.time">Time<input type="time" name="time" required></label>
@@ -795,8 +795,8 @@
           </div>
         </form>
 
-        <form method="post" id="form-timer-end" class="form timer-form" hidden>
-          <h3 data-i18n="timer.endTitle">When did the work end?</h3>
+        <form method="post" id="form-timer-end" class="form timer-form" data-popup="narrow" hidden>
+          <h3 id="timer-end-title" data-i18n="timer.endTitle">When did the work end?</h3>
           <!-- Only for a clock past what one entry can hold, which is almost
                always one somebody forgot: then this form is the only way to book
                it, and it says why it is open. -->
@@ -811,8 +811,8 @@
           </div>
         </form>
 
-        <form method="post" id="form-timer-switch" class="form timer-form" hidden>
-          <h3 data-i18n="timer.switchTitle">Carry on with something else</h3>
+        <form method="post" id="form-timer-switch" class="form timer-form" data-popup="narrow" hidden>
+          <h3 id="timer-switch-title" data-i18n="timer.switchTitle">Carry on with something else</h3>
           <p class="muted" data-i18n="timer.switchHint">Books what has been measured so far, and keeps measuring from the same second for what comes next.</p>
           <div class="grid">
             <label data-i18n="field.projectOptional">Project (optional)
@@ -1382,7 +1382,7 @@
            id - the same arrangement the booking form and the account form use.
            Everything else on this screen could be changed except the three things
            somebody actually mistypes: the name, the period and what it is for. -->
-      <form method="post" id="form-project" class="card form" data-perm="projects:write">
+      <form method="post" id="form-project" class="card form popup-form" data-perm="projects:write">
         <h2 id="project-form-title" data-i18n="project.create">Create project</h2>
         <input type="hidden" name="id">
         <p class="muted" data-i18n="project.hint">Your projects are yours: only you see them and book on them - and a manager you are assigned to, where this installation has managers. Two people working on the same thing keep a project each.</p>
@@ -1422,7 +1422,12 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.projects">Projects</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.projects">Projects</h2>
+          <div class="row">
+            <button type="button" id="project-new" data-perm="projects:write" data-i18n="project.new">+ New project</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table id="table-projects">
             <thead>
@@ -1451,7 +1456,7 @@
            disagreeing. A password is not set for somebody else from an
            administration screen at all. So both are put away while an existing
            account is open, and come back with the form. -->
-      <form method="post" id="form-user" class="card form" data-perm="users:write">
+      <form method="post" id="form-user" class="card form popup-form" data-perm="users:write">
         <h2 id="user-form-title" data-i18n="user.create">Add user</h2>
         <input type="hidden" name="id">
         <div class="grid">
@@ -1469,7 +1474,12 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.users">Users</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.users">Users</h2>
+          <div class="row">
+            <button type="button" id="user-new" data-perm="users:write" data-i18n="user.new">+ New user</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table id="table-users">
             <thead>
@@ -1495,7 +1505,7 @@
 
     <!-- Roles -->
     <section id="view-roles" class="view" hidden>
-      <form method="post" id="form-role" class="card form" data-perm="roles:write">
+      <form method="post" id="form-role" class="card form popup-form" data-perm="roles:write" data-popup="wide">
         <h2 id="role-form-title" data-i18n="role.create">Create role</h2>
         <input type="hidden" name="id">
         <div class="grid">
@@ -1525,7 +1535,8 @@
              button that unlocks them was nowhere on screen. -->
         <div class="row">
           <button type="submit" data-i18n="action.save">Save</button>
-          <button type="button" class="secondary" id="role-reset" data-i18n="action.new">New role</button>
+          <button type="button" id="role-done" hidden data-i18n="action.done">Done</button>
+          <button type="button" class="link" id="role-reset" data-i18n="action.cancel">Cancel</button>
         </div>
 
         <!-- What each right actually allows. Open rather than folded away: it is
@@ -1538,7 +1549,12 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.roles">Roles</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.roles">Roles</h2>
+          <div class="row">
+            <button type="button" id="role-new" data-perm="roles:write" data-i18n="role.new">+ New role</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table id="table-roles">
             <thead>
@@ -1818,8 +1834,8 @@
         <button type="submit" data-i18n="settings.changePassword">Change password</button>
       </form>
 
-      <div class="card" id="totp-card" data-tab="signin">
-        <h2 data-i18n="totp.title">Two-factor authentication</h2>
+      <div class="card" id="totp-card" data-tab="signin" data-popup="narrow">
+        <h2 id="totp-title" data-i18n="totp.title">Two-factor authentication</h2>
         <p class="muted" id="totp-state"></p>
         <div id="totp-setup" hidden>
           <p class="muted" data-i18n="totp.instructions">Scan this code with your authenticator app, or add the key by hand, and confirm the code it shows:</p>
@@ -1844,6 +1860,7 @@
             <button type="button" id="totp-begin" data-i18n="totp.enable">Enable</button>
             <button type="submit" id="totp-confirm" hidden data-i18n="totp.confirm">Confirm</button>
             <button type="submit" id="totp-disable" class="secondary" hidden data-i18n="totp.disable">Disable</button>
+            <button type="button" class="link" id="totp-cancel" hidden data-i18n="action.cancel">Cancel</button>
           </div>
         </form>
       </div>

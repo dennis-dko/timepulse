@@ -76,8 +76,15 @@ func TestAnUnfinishedEnrolmentDoesNotSurviveTheSignOut(t *testing.T) {
 			"so this case would pass whatever the sign-out does", secret, shown)
 	}
 
-	p.run("sign out", pressSignOut(),
+	// Through doLogout, which the way out calls: the setup stands in a window of
+	// its own since 2026-12-01 and covers the bar the way out is on, and a session
+	// the server ends reaches the same place with the window open.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if windows := p.count(".form-overlay"); windows != 0 {
+		t.Errorf("%d window(s) of the setup still stand over the sign-in after signing out", windows)
+	}
 
 	after, afterURI, afterSrc, stillShown := read("after signing out")
 
