@@ -3,9 +3,13 @@
 package browser
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
+	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/timepulse/test/harness"
@@ -265,5 +269,66 @@ func TestEveryPageStandsOnTheQuietBackdrop(t *testing.T) {
 
 	if !page.CardOver {
 		t.Error("the page's backdrop is drawn over the cards rather than under them")
+	}
+}
+
+// zoneAt names a time zone whose clock reads hour at the moment now, so that a
+// case can open a page in the evening or by day whatever the time is where it
+// runs.
+func zoneAt(now time.Time, hour int) string {
+	offset := ((hour-now.UTC().Hour())%24 + 24) % 24
+	if offset > 12 {
+		offset -= 24
+	}
+
+	switch {
+	case offset == 0:
+		return "Etc/GMT"
+	case offset > 0:
+		return fmt.Sprintf("Etc/GMT-%d", offset)
+	default:
+		return fmt.Sprintf("Etc/GMT+%d", -offset)
+	}
+}
+
+// The installer is light by day and dark in the evening, by the clock of
+// whoever is setting up, as the application's automatic appearance is.
+//
+// Asked for by the maintainer on 2026-12-01, for the installer and the Android
+// app alike, and with nothing to set: the installer followed the system's dark
+// mode, so it could disagree with the application it was about to become.
+func TestTheInstallerTurnsDarkByTheClock(t *testing.T) {
+	t.Parallel()
+
+	app := harness.StartUnconfigured(t)
+	now := time.Now()
+
+	for _, at := range []struct {
+		hour  int
+		theme string
+	}{{14, "light"}, {22, "dark"}} {
+		alloc, cancelAlloc := chromedp.NewExecAllocator(context.Background(), launch(t, "de-DE")...)
+		ctx, cancel := chromedp.NewContext(alloc)
+		ctx, cancelTimeout := context.WithTimeout(ctx, 90*time.Second)
+
+		var theme string
+
+		err := chromedp.Run(ctx,
+			emulation.SetTimezoneOverride(zoneAt(now, at.hour)),
+			chromedp.Navigate(app.BaseURL()),
+			chromedp.WaitVisible("#heading", chromedp.ByID),
+			chromedp.Evaluate(`document.documentElement.dataset.theme ?? ''`, &theme))
+
+		cancelTimeout()
+		cancel()
+		cancelAlloc()
+
+		if err != nil {
+			t.Fatalf("opening the installer at %d o'clock: %v", at.hour, err)
+		}
+
+		if theme != at.theme {
+			t.Errorf("at %d o'clock the installer is %q, want %q", at.hour, theme, at.theme)
+		}
 	}
 }

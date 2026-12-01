@@ -1,7 +1,6 @@
 package io.github.dennisdko.timepulse
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -95,11 +94,11 @@ internal object Backdrop {
     }
 }
 
-/** BackdropScreen draws [Backdrop] behind a screen, in the theme the phone is in. */
+/** BackdropScreen draws [Backdrop] behind a screen, light by day and dark by night - see [Daylight]. */
 @Composable
 fun BackdropScreen(modifier: Modifier = Modifier) {
-    val palette = if (isSystemInDarkTheme()) Backdrop.dark else Backdrop.light
-    val dark = isSystemInDarkTheme()
+    val dark = darkByTheClock()
+    val palette = if (dark) Backdrop.dark else Backdrop.light
 
     Canvas(modifier) {
         val w = size.width
