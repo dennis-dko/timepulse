@@ -26,6 +26,32 @@ func (p *page) focusAfterPressing(button string) string {
 		chromedp.Focus(button, chromedp.ByQuery),
 		chromedp.KeyEvent(kb.Enter))
 
+	return p.focusOnceBack(button)
+}
+
+// focusAfterChoosing is focusAfterPressing for an export that asks first: its
+// menu is opened and the choice made from the keyboard, and the chosen item goes
+// with the menu - which is the moment the focus could be lost.
+func (p *page) focusAfterChoosing(button, scope string) string {
+	p.t.Helper()
+
+	item := button + ` ~ .export-menu [data-scope="` + scope + `"]`
+
+	p.run("open "+button+" and choose from the keyboard",
+		chromedp.Focus(button, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Enter),
+		chromedp.WaitVisible(item, chromedp.ByQuery),
+		chromedp.Focus(item, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Enter))
+
+	return p.focusOnceBack(button)
+}
+
+// focusOnceBack waits for a button to come back into service and answers where
+// the focus is then.
+func (p *page) focusOnceBack(button string) string {
+	p.t.Helper()
+
 	var back bool
 
 	deadline := time.Now().Add(waitPatience)
@@ -88,12 +114,11 @@ func TestExportingADocumentGivesTheFocusBack(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	// The result, and the button under it, appear once a balance is worked out.
-	p.run("work out the balance", p.click(`.tab[data-view="overtime"]`),
-		p.click(`#overtime-tabs [data-card-tab="overtime"]`),
-		chromedp.WaitVisible("#form-overtime", chromedp.ByID),
-		p.click(`#form-overtime button[type="submit"]`),
-		chromedp.WaitVisible("#overtime-pdf", chromedp.ByID))
+	// An export that asks first, everything or the page: the choice is made in a
+	// menu that goes as it is made, which is where the focus could be lost.
+	p.run("open the entries", p.click(`.tab[data-view="timesheets"]`),
+		p.click(`#timesheets-tabs [data-card-tab="entries"]`),
+		chromedp.WaitVisible("#wb-pdf", chromedp.ByID))
 
 	p.run("download slowly", chromedp.Evaluate(`
 		(() => {
@@ -101,7 +126,7 @@ func TestExportingADocumentGivesTheFocusBack(t *testing.T) {
 			return 1;
 		})()`, nil))
 
-	if focused := p.focusAfterPressing("#overtime-pdf"); focused != "#overtime-pdf" {
+	if focused := p.focusAfterChoosing("#wb-pdf", "all"); focused != "#wb-pdf" {
 		t.Errorf("after the export the focus is on %q rather than on the button that was "+
 			"pressed", focused)
 	}

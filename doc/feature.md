@@ -335,11 +335,16 @@ a semicolon quietly becomes two columns — none of it recoverable once somebody
 saved over the file.
 
 The export follows the filters on screen and the same scoping the entry list uses,
-so it can never show more than the screen did. On every card that also imports - the
-time entries, projects, accounts and roles - pressing an export, as a PDF or as a
-workbook, opens a small menu: *Everything*, every page of what the filters let
-through, or *Current page*, the rows the table is showing - decided by the maintainer
-on 2026-11-30.
+so it can never show more than the screen did. Every export of a list, as a PDF or
+as a workbook, opens a small menu when pressed: *Everything*, every page of what the
+filters let through, or *Current page*, the rows the table is showing - decided by
+the maintainer on 2026-11-30 for the cards that also import, and on 2026-12-01 for
+every other export. A document of a page says which page it is, in the words of the
+pager under the table. The cards that import ask the server for the page, so that
+the file is one an import reads back; the working time and the statement of work,
+whose workbooks the server writes, hand on a page as the screen's own workbook of
+it. The statistics, the year and the leave have no table that pages, and
+*everything about you* is everything by law, so those export without asking.
 
 The import is **two steps, and writes what is ticked**:
 

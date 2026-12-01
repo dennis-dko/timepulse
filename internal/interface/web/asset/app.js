@@ -9253,16 +9253,19 @@ function proposeTheClocksStart(form) {
 }
 
 /** The working time as the screen shows it, for the document. */
-async function workDayDocument() {
+async function workDayDocument(scope = 'all') {
+  const table = $('#table-workdays');
+
   return {
     title: t('work.title', 'Working time'),
     colours: screenColours(),
-    subtitle: $('#calendar-title').textContent.trim(),
+    subtitle: [$('#calendar-title').textContent.trim(), scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
     sections: [{
       heading: t('work.title', 'Working time'),
       caption: t('work.documentCaption',
         'A record kept by its owner for themselves: when each day began and finished, its breaks, and the hours booked on it.'),
-      table: tableAsFigures($('#table-workdays')),
+      table: tableAsFigures(table, scope),
     }],
     // In the tone of the sentence that says the same under the table.
     summary: [
@@ -9277,15 +9280,24 @@ function wireWorkDays() {
   if (!form) return;
 
   // The month on screen as a workbook of figures, for payroll or one's own
-  // books - the one shown, not whatever the arrows land on next.
-  $('#workday-xlsx')?.addEventListener('click', () => mutate(() => {
-    const span = new URLSearchParams();
+  // books - the one shown, not whatever the arrows land on next. The page on
+  // screen is the screen's own workbook of that page: it is not a file anything
+  // reads back, so it needs no second way of asking the server.
+  const workbook = $('#workday-xlsx');
 
-    if (workDays?.from) span.set('from', workDays.from);
-    if (workDays?.to) span.set('to', workDays.to);
+  if (workbook) {
+    wireExportScope(workbook, (scope) => (scope === 'page'
+      ? exportEvaluation(workbook, t('work.filename', 'working-time'), () => workDayDocument(scope),
+        downloadWorkbook)
+      : mutate(() => {
+        const span = new URLSearchParams();
 
-    return downloadSheet(`/me/workdays/export?${span}`, t('work.filename', 'working-time'));
-  }, null, null));
+        if (workDays?.from) span.set('from', workDays.from);
+        if (workDays?.to) span.set('to', workDays.to);
+
+        return downloadSheet(`/me/workdays/export?${span}`, t('work.filename', 'working-time'));
+      }, null, null)));
+  }
 
   form.elements.date.addEventListener('change', () => proposeTheClocksStart(form));
 
@@ -10204,12 +10216,27 @@ const CHANGES_IN_A_DOCUMENT = 2000;
  * the oldest first - and says so above the table rather than ending where the
  * room did as though that were where the log ended.
  */
-async function changesDocument() {
+async function changesDocument(scope = 'all') {
   const entries = [];
   const oldestFirst = changeFilters().get('order') === 'asc';
   let total = 0;
 
-  while (entries.length < CHANGES_IN_A_DOCUMENT) {
+  // The page on screen is one request for exactly its window, as the time
+  // entries' is.
+  if (scope === 'page') {
+    const params = changeFilters();
+    const { offset, limit } = pageWindow($('#table-changes'));
+
+    params.set('offset', String(offset));
+    params.set('limit', String(limit));
+
+    const page = await api(`/admin/changes?${params}`);
+
+    total = page?.totalCount ?? 0;
+    entries.push(...(page?.entries ?? []));
+  }
+
+  while (scope !== 'page' && entries.length < CHANGES_IN_A_DOCUMENT) {
     const params = changeFilters();
 
     params.set('offset', String(entries.length));
@@ -10232,10 +10259,12 @@ async function changesDocument() {
   return {
     title: t('changes.title', 'Changes to the installation'),
     colours: screenColours(),
-    subtitle: narrowed.length ? narrowed.join(' · ') : t('changes.everything', 'Every change'),
+    subtitle: [narrowed.length ? narrowed.join(' · ') : t('changes.everything', 'Every change'),
+      scope === 'page' ? pageNote($('#table-changes')) : ''].filter(Boolean).join(' · '),
     sections: [{
       heading: t('changes.title', 'Changes to the installation'),
-      caption: total > entries.length
+      // Only of everything: a page further back is not the newest of anything.
+      caption: scope !== 'page' && total > entries.length
         ? fillIn(oldestFirst
           ? t('changes.documentOldest', 'The oldest {0} of {1} changes; the search and the area narrow it further.')
           : t('changes.documentNewest', 'The newest {0} of {1} changes; the search and the area narrow it further.'),
@@ -17609,20 +17638,24 @@ async function exportEvaluation(button, name, build, download = downloadDocument
   }
 }
 
-/** The report screen: the chart as chosen, the table, and the total. */
-async function reportDocument() {
+/**
+ * The report screen: the chart as chosen, the table, and the total - of the page
+ * on screen, the table's page, which the line under the title then names.
+ */
+async function reportDocument(scope = 'all') {
   const total = $('#report-total').textContent.trim();
+  const table = $('#table-report');
 
   return {
     title: t('report.title', 'Report'),
     colours: screenColours(),
-    subtitle: [coverageOf(evaluatedPeriod.report), periodOf(evaluatedPeriod.report)]
-      .filter(Boolean).join(' · '),
+    subtitle: [coverageOf(evaluatedPeriod.report), periodOf(evaluatedPeriod.report),
+      scope === 'page' ? pageNote(table) : ''].filter(Boolean).join(' · '),
     sections: [{
       heading: t('report.result', 'Result'),
       caption: $('#report-chart-caption').textContent.trim(),
       chart: await chartAsPicture($('#report-chart')),
-      table: tableAsFigures($('#table-report')),
+      table: tableAsFigures(table, scope),
     }],
     summary: total
       ? [{ label: t('stats.total', 'Total'), value: total, tone: toneOf($('#report-total')) }]
@@ -17637,12 +17670,15 @@ let statementShown = null;
  * The statement of work: the table, and a total per currency as the figures
  * under it - the table's foot is not a row of figures a document reads.
  */
-async function statementDocument() {
+async function statementDocument(scope = 'all') {
+  const table = $('#table-statement');
+
   return {
     title: t('statement.title', 'Statement of work'),
     colours: screenColours(),
-    subtitle: periodOf(evaluatedPeriod.statement),
-    sections: [{ table: tableAsFigures($('#table-statement')) }],
+    subtitle: [periodOf(evaluatedPeriod.statement), scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
+    sections: [{ table: tableAsFigures(table, scope) }],
     summary: (statementShown?.totals ?? []).map((total) => ({
       label: fillIn(t('statement.total', 'Total in {0}'), [total.currency]),
       value: fmtMoney(total.amount, total.currency),
@@ -17731,15 +17767,16 @@ async function yearDocument() {
  * year's, narrowed to a reason or searched where somebody did that, which the
  * subtitle then says.
  */
-async function absenceDocument() {
+async function absenceDocument(scope = 'all') {
   const table = $('#table-absences');
   const pager = pagers.get(table);
 
   return {
     title: t('absence.title', 'Days away'),
     colours: screenColours(),
-    subtitle: [todayISO().slice(0, 4), pager?.choice, pager?.query].filter(Boolean).join(' · '),
-    sections: [{ table: tableAsFigures(table) }],
+    subtitle: [todayISO().slice(0, 4), pager?.choice, pager?.query,
+      scope === 'page' ? pageNote(table) : ''].filter(Boolean).join(' · '),
+    sections: [{ table: tableAsFigures(table, scope) }],
   };
 }
 
@@ -17803,6 +17840,7 @@ async function entriesDocument(scope = 'all') {
       periodOf({ from, to }) || (from ? fmtDate(from) : '') || (to ? fmtDate(to) : ''),
       project?.value ? project.selectedOptions[0].textContent.trim() : '',
       search ? fillIn(t('changes.searchedFor', 'search: {0}'), [search]) : '',
+      scope === 'page' ? pageNote($('#table-timesheets')) : '',
     ].filter(Boolean).join(' · '),
     sections: [{
       caption: total > entries.length
@@ -17830,15 +17868,18 @@ async function entriesDocument(scope = 'all') {
 }
 
 /** The overtime screen: the day-by-day table and the balance. */
-async function overtimeDocument() {
+async function overtimeDocument(scope = 'all') {
+  const table = $('#table-overtime');
+
   return {
     title: t('nav.overtime', 'Overtime'),
     colours: screenColours(),
-    subtitle: periodOf(evaluatedPeriod.overtime),
+    subtitle: [periodOf(evaluatedPeriod.overtime), scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
     sections: [{
       heading: t('ot.balance', 'Balance'),
       caption: $('#overtime-meta').textContent.trim(),
-      table: tableAsFigures($('#table-overtime')),
+      table: tableAsFigures(table, scope),
     }],
     summary: [{
       label: t('ot.balance', 'Balance'),
@@ -17863,6 +17904,21 @@ function wireDocumentExport(selector, name, build, download = downloadDocument) 
 }
 
 /**
+ * wireScopedDocumentExport is wireDocumentExport for a screen whose table shows a
+ * page at a time: pressing it asks first, everything or the page on screen, and
+ * the builder is told which. Asked for by the maintainer on 2026-12-01 for every
+ * export after the cards that import had it. The statistics, the year and the
+ * leave do not ask, because none of them has a table that pages, and the two
+ * choices would be the same file.
+ */
+function wireScopedDocumentExport(selector, name, build, download = downloadDocument) {
+  const button = $(selector);
+  if (!button) return;
+
+  wireExportScope(button, (scope) => exportEvaluation(button, name(), () => build(scope), download));
+}
+
+/**
  * Wires each of them.
  *
  * The keys are written out at each call rather than gathered into a table above
@@ -17871,17 +17927,17 @@ function wireDocumentExport(selector, name, build, download = downloadDocument) 
  * t('...') and cannot follow a key through a variable.
  */
 function wireDocumentExports() {
-  wireDocumentExport('#report-pdf', () => t('report.filename', 'report'), reportDocument);
+  wireScopedDocumentExport('#report-pdf', () => t('report.filename', 'report'), reportDocument);
   wireDocumentExport('#statistics-pdf', () => t('stats.filename', 'statistics'),
     statisticsDocument);
-  wireDocumentExport('#overtime-pdf', () => t('ot.filename', 'overtime'), overtimeDocument);
-  wireDocumentExport('#workday-pdf', () => t('work.filename', 'working-time'), workDayDocument);
-  wireDocumentExport('#statement-pdf', () => t('statement.filename', 'statement-of-work'),
+  wireScopedDocumentExport('#overtime-pdf', () => t('ot.filename', 'overtime'), overtimeDocument);
+  wireScopedDocumentExport('#workday-pdf', () => t('work.filename', 'working-time'), workDayDocument);
+  wireScopedDocumentExport('#statement-pdf', () => t('statement.filename', 'statement-of-work'),
     statementDocument);
-  wireDocumentExport('#changes-pdf', () => t('changes.filename', 'changes-to-the-installation'),
+  wireScopedDocumentExport('#changes-pdf', () => t('changes.filename', 'changes-to-the-installation'),
     changesDocument);
   wireDocumentExport('#vacation-pdf', () => t('vacation.filename', 'leave'), vacationDocument);
-  wireDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
+  wireScopedDocumentExport('#absence-pdf', () => t('absence.filename', 'days-away'), absenceDocument);
   wireDocumentExport('#year-pdf', () => t('year.filename', 'year'), yearDocument);
   const entriesPdf = $('#wb-pdf');
 
@@ -17893,17 +17949,17 @@ function wireDocumentExports() {
   // The same screens as workbooks, from the same builders but one: the
   // statistics are charts, which have no cells, so their workbook is built from
   // the figures the charts are drawn from.
-  wireDocumentExport('#report-xlsx', () => t('report.filename', 'report'), reportDocument,
+  wireScopedDocumentExport('#report-xlsx', () => t('report.filename', 'report'), reportDocument,
     downloadWorkbook);
   wireDocumentExport('#statistics-xlsx', () => t('stats.filename', 'statistics'),
     statisticsWorkbook, downloadWorkbook);
-  wireDocumentExport('#overtime-xlsx', () => t('ot.filename', 'overtime'), overtimeDocument,
+  wireScopedDocumentExport('#overtime-xlsx', () => t('ot.filename', 'overtime'), overtimeDocument,
     downloadWorkbook);
-  wireDocumentExport('#changes-xlsx', () => t('changes.filename', 'changes-to-the-installation'),
+  wireScopedDocumentExport('#changes-xlsx', () => t('changes.filename', 'changes-to-the-installation'),
     changesDocument, downloadWorkbook);
   wireDocumentExport('#vacation-xlsx', () => t('vacation.filename', 'leave'), vacationDocument,
     downloadWorkbook);
-  wireDocumentExport('#absence-xlsx', () => t('absence.filename', 'days-away'), absenceDocument,
+  wireScopedDocumentExport('#absence-xlsx', () => t('absence.filename', 'days-away'), absenceDocument,
     downloadWorkbook);
   wireDocumentExport('#year-xlsx', () => t('year.filename', 'year'), yearDocument, downloadWorkbook);
 }
@@ -18203,9 +18259,26 @@ async function sheetDocument(spec, scope = 'all') {
   return {
     title: spec.title(),
     colours: screenColours(),
-    subtitle: [pager?.choice, pager?.query].filter(Boolean).join(' · '),
+    subtitle: [pager?.choice, pager?.query, scope === 'page' ? pageNote(table) : '']
+      .filter(Boolean).join(' · '),
     sections: [{ table: tableAsFigures(table, scope) }],
   };
+}
+
+/**
+ * pageNote is which page of a table a document of its page holds, in the words of
+ * the pager under the table. A document of the page leaves the rest out on
+ * purpose, and says so rather than looking like the whole list - and says nothing
+ * where the table has one page, because then the page is all of it.
+ */
+function pageNote(table) {
+  const pager = table ? pagers.get(table) : null;
+  if (!pager || !pagesAtAll(pager)) return '';
+
+  const pages = Math.max(1, Math.ceil((pager.server ? pager.total
+    : matchingRows(table, pager).length) / pager.size));
+
+  return pages > 1 ? fillIn(t('pager.page', 'Page {0} of {1}'), [pager.page + 1, pages]) : '';
 }
 
 /**
@@ -18228,7 +18301,9 @@ function recordsOnPage(table) {
  * is looking at is as often what they want to hand on as the whole of it.
  * Pressing the export opens a small menu under it; choosing closes it and
  * exports, and so do a press anywhere else and Escape, without exporting.
- * run is given 'all' or 'page'.
+ * Choosing gives the focus back to the export: the chosen item goes with the
+ * menu, and a focused element that goes leaves the focus on the page, where the
+ * export could not hold it while the file is made. run is given 'all' or 'page'.
  */
 function wireExportScope(button, run) {
   const menu = el('div', { class: 'export-menu', role: 'menu' },
@@ -18262,7 +18337,10 @@ function wireExportScope(button, run) {
     const item = e.target.closest('[data-scope]');
     if (!item) return;
 
+    const focusedHere = menu.contains(document.activeElement);
+
     show(false);
+    if (focusedHere) button.focus();
     run(item.dataset.scope);
   });
 
@@ -21614,10 +21692,16 @@ function wireForms() {
     }, null, null);
   });
 
-  // The same statement as a workbook - the one shown, not what the boxes say now.
-  $('#statement-xlsx').addEventListener('click', () => mutate(() => downloadSheet(
-    `/reports/statement/export?${forSubject(evaluatedPeriod.statement ?? {})}`,
-    t('statement.filename', 'statement-of-work')), null, null));
+  // The same statement as a workbook - the one shown, not what the boxes say now -
+  // and its page on screen as the screen's own workbook, as the working time's.
+  const statementBook = $('#statement-xlsx');
+
+  wireExportScope(statementBook, (scope) => (scope === 'page'
+    ? exportEvaluation(statementBook, t('statement.filename', 'statement-of-work'),
+      () => statementDocument(scope), downloadWorkbook)
+    : mutate(() => downloadSheet(
+      `/reports/statement/export?${forSubject(evaluatedPeriod.statement ?? {})}`,
+      t('statement.filename', 'statement-of-work')), null, null)));
 
   $('#form-overtime').addEventListener('submit', (e) => {
     e.preventDefault();
