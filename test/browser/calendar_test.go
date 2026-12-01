@@ -16,8 +16,9 @@ import (
 // entries, and there it stopped. Worse, the interface had no way to change an
 // entry at all - the API has taken a full update from the beginning, but the only
 // route the screen offered was deleting the entry and typing it again. So this
-// covers both halves: the row opens the entry, and saving it corrects that entry
-// instead of booking a second one.
+// covers both halves: the row opens the entry - over the calendar, since
+// 2026-12-01, rather than on the time entries' screen - and saving it corrects
+// that entry instead of booking a second one.
 func TestACalendarEntryOpensForEditing(t *testing.T) {
 	t.Parallel()
 
@@ -46,11 +47,11 @@ func TestACalendarEntryOpensForEditing(t *testing.T) {
 	// buttons the row also carries.
 	p.run("click the entry", p.click("#table-calendar-day tbody tr.clickable td"))
 
-	p.waitShown("#view-timesheets")
+	p.waitShown("#form-timesheet")
 
-	if !p.visible("#view-timesheets") {
-		t.Fatalf("clicking an entry should bring up the form that edits it\n\napplication log:\n%s",
-			p.app.Log())
+	if where := p.whereFormStands("#form-timesheet"); !where.InPopup || !p.visible("#view-calendar") {
+		t.Fatalf("clicking an entry should bring up the form that edits it over the calendar, and it stands %+v"+
+			"\n\napplication log:\n%s", where, p.app.Log())
 	}
 
 	if id := p.value(`#form-timesheet input[name="id"]`); id == "" {
@@ -99,5 +100,12 @@ func TestACalendarEntryOpensForEditing(t *testing.T) {
 	// overwrite the one just corrected.
 	if id := p.value(`#form-timesheet input[name="id"]`); id != "" {
 		t.Errorf("the form is still pointed at entry %s after saving", id)
+	}
+
+	// Back to booking is back to its place as well. The save puts the form
+	// there before the views reload, so by the time the table shows the
+	// correction the window is gone, or it was never closed.
+	if p.whereFormStands("#form-timesheet").InPopup {
+		t.Error("the correction's window still stands over the calendar after saving")
 	}
 }
