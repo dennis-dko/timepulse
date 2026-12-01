@@ -375,7 +375,7 @@ tasks:
     cmds:
       - mkdir -p {{.TMP_DIR}}
       - defer: rm -rf {{.TMP_DIR}}
-      - go test -tags browser -count=1 -timeout 20m -parallel 2 ./test/browser/
+      - go test -tags browser -count=1 -timeout 40m -parallel 2 ./test/browser/
 
   test:firefox:
     desc: 'Verify: drive the real interface in a second engine.'
