@@ -5,6 +5,7 @@ package browser
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,5 +138,77 @@ func (p *page) saveShot(t *testing.T, name string) {
 
 	if err := os.WriteFile(filepath.Join(".", name), shot, 0o600); err != nil {
 		t.Logf("could not keep %s: %v", name, err)
+	}
+}
+
+// A notice wears the cards' glass.
+//
+// The maintainer's choice on 2026-12-01, of three drawn side by side: a state
+// worth knowing is a card of glass floating under the bar with a narrow edge in
+// the colour of its kind, and a toast is a card of glass whose time runs down as
+// a line of the neon. The banners were an amber strip across the whole window,
+// and the toasts white cards on a heavy shadow of their own.
+func TestANoticeWearsTheCardsGlass(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var look struct {
+		Radius string  `json:"radius"`
+		Blur   string  `json:"blur"`
+		Edge   string  `json:"edge"`
+		Warn   string  `json:"warn"`
+		Gap    float64 `json:"gap"`
+		Toast  string  `json:"toast"`
+		Ground string  `json:"ground"`
+		Timer  string  `json:"timer"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const banner = document.createElement('div');
+		banner.className = 'banner';
+		banner.textContent = 'A state worth knowing';
+		document.querySelector('#standing-notices').append(banner);
+
+		const warn = document.createElement('div');
+		warn.className = 'banner banner-warn';
+		warn.textContent = 'Maintenance';
+		document.querySelector('#standing-notices').append(warn);
+
+		toast('Saved', 'ok');
+		const note = document.querySelector('#toast .toast-note');
+
+		const style = getComputedStyle(banner);
+		const result = {
+			radius: style.borderTopLeftRadius,
+			blur: style.backdropFilter,
+			edge: getComputedStyle(banner, '::before').backgroundColor,
+			warn: getComputedStyle(warn, '::before').backgroundColor,
+			gap: banner.getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom,
+			toast: getComputedStyle(note).backdropFilter,
+			ground: getComputedStyle(note).backgroundColor,
+			timer: getComputedStyle(note.querySelector('.toast-timer')).backgroundImage,
+		};
+
+		banner.remove();
+		warn.remove();
+
+		return result;
+	})())`, &look)
+
+	if look.Radius == "0px" || look.Blur == "none" || look.Gap < 4 {
+		t.Errorf("a banner has corners of %s, backdrop %q and stands %.0fpx under the bar; want a card of glass floating under it",
+			look.Radius, look.Blur, look.Gap)
+	}
+
+	if look.Edge != "rgb(214, 137, 16)" || look.Warn == look.Edge || look.Warn == "rgba(0, 0, 0, 0)" {
+		t.Errorf("a banner's edge is %s and maintenance's %s; want amber for a state and a colour of its own for a warning",
+			look.Edge, look.Warn)
+	}
+
+	if look.Toast == "none" || !strings.HasPrefix(look.Ground, "color(srgb") || !strings.Contains(look.Timer, "linear-gradient") {
+		t.Errorf("a toast has backdrop %q on %s with its time as %q; want glass, and the time in the neon",
+			look.Toast, look.Ground, look.Timer)
 	}
 }
