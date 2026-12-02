@@ -4,7 +4,13 @@ package integration
 
 import (
 	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
+
+	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	"github.com/dennis-dko/timepulse/test/harness"
 )
 
 // What the database settings say about a restart is what the restart card says.
@@ -78,8 +84,34 @@ func TestTheDatabaseSettingsAgreeWithTheRestartCard(t *testing.T) {
 		t.Error("after saving the running connection unchanged, something is said to be waiting")
 	}
 
-	if !save(running + "-moved") {
-		t.Error("saving another database answered that no restart is required")
+	moved := running + "-moved"
+
+	if a.Dialect() == "sqlite" {
+		// A file of its own, which the save opens before keeping it.
+		if !save(moved) {
+			t.Error("saving another database answered that no restart is required")
+		}
+	} else {
+		// A server's other database does not exist, and a save keeps only a
+		// connection that answers - so it is stored without one. What is asked
+		// below is that the settings and the restart card agree about what is on
+		// disk, which does not depend on how it got there.
+		r := read().Running
+
+		parsed, err := url.Parse(os.Getenv(harness.DSNEnv))
+		if err != nil {
+			t.Fatalf("%s is not a URL: %v", harness.DSNEnv, err)
+		}
+
+		password, _ := parsed.User.Password()
+		stored := appconfig.Datasource{
+			Dialect: r.Dialect, Name: moved, Host: r.Host, Port: r.Port,
+			User: r.User, Password: password, SSLMode: r.SSLMode,
+		}
+
+		if err := appconfig.SaveDatasource(filepath.Join(a.Dir(), appconfig.DatasourceFile), stored); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if !read().RestartRequired {
