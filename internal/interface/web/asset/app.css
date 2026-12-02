@@ -1056,7 +1056,7 @@ button:disabled {
    2026-12-02 for such links to stand out more. Still lighter than any button:
    no edge and no shadow, only the accent's tint behind the words. */
 button.link {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: var(--link-ground, color-mix(in srgb, var(--accent) 10%, transparent));
   border-radius: var(--pill);
   color: var(--accent);
   font-weight: 600;
@@ -1073,7 +1073,7 @@ button.link {
 }
 
 button.link.danger {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  background: var(--link-ground, color-mix(in srgb, var(--danger) 10%, transparent));
   color: var(--danger);
 }
 
@@ -1486,6 +1486,17 @@ td.num, td.pick { white-space: nowrap; }
 /* The actions fold between one another and never inside one: "Passwort
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
+
+/* A row's actions stay words, tinted only under the pointer and while pressed.
+   As chips they stood edge to edge, and the accounts table outgrew its card by
+   28 pixels in the CI runner's faces - 20 still as compact chips with room
+   between them - where a table of ordinary data fits its card; decided on
+   2026-10-17. */
+td.actions > button.link {
+  --link-ground: transparent;
+  font-weight: 500;
+  padding: 2px 6px;
+}
 
 /* The row's actions stay at the card's right-hand edge while a table too wide for
    it scrolls, and the other columns pass beneath them. On a telephone every
@@ -3601,7 +3612,7 @@ a.tab {
    it broke onto a second line on a small telephone on its side, in the CI
    runner's faces, and the step's words no longer fitted the bubble. */
 .tour-actions > button.link {
-  background: none;
+  --link-ground: transparent;
   font-weight: 500;
   padding: 2px 6px;
 }
