@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -189,6 +191,47 @@ func TestTheMaintenanceQuestionNamesEveryoneWhoMayWork(t *testing.T) {
 			t.Errorf("%s: the question before going out of service turns away everyone "+
 				"but this account, where everybody who may administer stays: %q",
 				language.code, asked)
+		}
+	}
+}
+
+// A notice stands as wide as the cards under it, and where they stand.
+//
+// The maintainer found on 2026-12-02 that the maintenance notice was a strip
+// in the middle of the screen over cards twice its width: in the page's column,
+// which centres what it holds, a notice took the width of its sentence.
+func TestANoticeStandsAsWideAsTheCards(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var on bool
+
+	p.awaitJSON(`(async () => {
+		await api('/settings/maintenance', { method: 'PUT', body: JSON.stringify({ enabled: true, message: '' }) });
+		await refreshAll();
+		return true;
+	})()`, &on)
+
+	for _, width := range []int64{1600, 1280, 390} {
+		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 900))
+
+		var edges struct {
+			Notice []float64 `json:"notice"`
+			Card   []float64 `json:"card"`
+		}
+
+		p.awaitJSON(`(async () => {
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			const edges = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; };
+			const card = [...document.querySelectorAll('main .card')].find((c) => c.getBoundingClientRect().width > 0);
+			return { notice: edges(document.querySelector('#maintenance-banner')), card: edges(card) };
+		})()`, &edges)
+
+		if math.Abs(edges.Notice[0]-edges.Card[0]) > 1 || math.Abs(edges.Notice[1]-edges.Card[1]) > 1 {
+			t.Errorf("%dpx: the notice runs from %.0f to %.0f and the cards from %.0f to %.0f",
+				width, edges.Notice[0], edges.Notice[1], edges.Card[0], edges.Card[1])
 		}
 	}
 }

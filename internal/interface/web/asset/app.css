@@ -1998,6 +1998,11 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   position: relative;
   text-align: left;
   text-wrap: pretty;
+
+  /* As wide as the cards, its words still in a column of their own: in the
+     page's column, which centres what it holds, a notice took the width of its
+     sentence and stood as a strip over cards twice as wide. */
+  width: 100%;
 }
 
 .banner::before {
