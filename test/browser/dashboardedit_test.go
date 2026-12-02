@@ -150,3 +150,69 @@ func (p *page) waitForOpacity(selector, want string) {
 
 	p.t.Errorf("%s is drawn at opacity %s, want %s", selector, got, want)
 }
+
+// Escape in the middle of a drag puts the tiles back as they stood, a tile put
+// away still put away.
+//
+// The arrangement to go back to was taken by name alone, without the marks of
+// the tiles put away, so every one of them came back with the Escape - found on
+// 2026-12-02 while tiles put away were given their place on the board, where a
+// tile losing its mark is seen at once.
+func TestEscapeInADragKeepsATilePutAway(t *testing.T) {
+	t.Parallel()
+
+	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{aMouse})
+	p.readyWorker()
+
+	p.run("open the greeting", chromedp.Evaluate(`switchView('welcome')`, nil))
+	p.waitShown("#glance-leave")
+	p.atRest()
+	p.run("customize the dashboard", p.click("#dashboard-edit"))
+	p.run("put the leave away", p.click("#tile-hide-leave"))
+
+	var way struct {
+		X  float64 `json:"x"`
+		Y  float64 `json:"y"`
+		DX float64 `json:"dx"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const grip = document.querySelector('#tile-grip-week').getBoundingClientRect();
+		const to = document.querySelector('#glance-balance').getBoundingClientRect();
+		const x = grip.left + grip.width / 2;
+		return { x, y: grip.top + grip.height / 2, dx: to.left + to.width / 2 - x };
+	})())`, &way)
+
+	moves := []chromedp.Action{chromedp.MouseEvent(input.MousePressed, way.X, way.Y,
+		chromedp.ButtonType(input.Left), chromedp.ClickCount(1))}
+
+	const steps = 6
+
+	for step := 1; step <= steps; step++ {
+		moves = append(moves, chromedp.MouseEvent(input.MouseMoved,
+			way.X+way.DX*float64(step)/steps, way.Y, chromedp.ButtonType(input.Left)))
+	}
+
+	moves = append(moves, chromedp.KeyEvent(kb.Escape), chromedp.MouseEvent(input.MouseReleased,
+		way.X+way.DX, way.Y, chromedp.ButtonType(input.Left), chromedp.ClickCount(1)))
+
+	p.run("carry the week by its handle and give up with Escape", moves...)
+
+	var state struct {
+		First string `json:"first"`
+		Away  bool   `json:"away"`
+	}
+
+	p.evalJSON(`JSON.stringify({
+		first: document.querySelector('#dashboard > .tile:not([hidden])').dataset.tile,
+		away: document.querySelector('#glance-leave').classList.contains('put-away'),
+	})`, &state)
+
+	if state.First != "week" {
+		t.Errorf("after the Escape the %s tile stands first, want the week back in its place", state.First)
+	}
+
+	if !state.Away {
+		t.Error("the leave tile put away came back with the Escape that gave up moving another tile")
+	}
+}

@@ -14124,7 +14124,10 @@ const TILE_KEYS = {
  */
 function dragTile(tile, start) {
   const board = $('#dashboard');
-  const before = dashboardTiles().map((candidate) => candidate.dataset.tile);
+
+  // With the tiles put away marked, so that Escape puts back exactly this: put
+  // back by name alone, every tile put away came back with it.
+  const before = arrangementOnScreen();
 
   const follow = (move) => {
     const over = document.elementsFromPoint(move.clientX, move.clientY)
@@ -14148,7 +14151,7 @@ function dragTile(tile, start) {
 
     if (putBack) {
       arrangeDashboard(before);
-    } else if (dashboardTiles().map((candidate) => candidate.dataset.tile).join() !== before.join()) {
+    } else if (arrangementOnScreen().join() !== before.join()) {
       keepTheArrangement();
     }
   };
