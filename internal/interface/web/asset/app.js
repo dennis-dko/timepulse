@@ -6350,8 +6350,9 @@ function editRole(role) {
 
   // Nothing to save, so nothing offering to. The way out is "New", which is
   // still there beside it.
-  const save = $('#form-role button[type="submit"]');
+  const save = $('#role-submit');
   if (save) save.hidden = shipped;
+  swapTheLabel(save, 'action.save', 'Save');
 
   // Drawn again on a language change rather than declared with a key, which is
   // how the other form titles do it: this message carries the role's name, and
@@ -6393,8 +6394,10 @@ function resetRoleForm() {
   form.elements.name.readOnly = false;
   form.elements.description.readOnly = false;
 
-  const save = $('#form-role button[type="submit"]');
+  // Made with Create, as every other new record is; Save is for one that exists.
+  const save = $('#role-submit');
   if (save) save.hidden = false;
+  swapTheLabel(save, 'action.create', 'Create');
 
   renderPermissionCheckboxes();
 
