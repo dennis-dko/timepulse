@@ -1050,32 +1050,40 @@ button:disabled {
   opacity: 0.55;
 }
 
+/* A button that reads as a link: a soft chip of the accent, in a label's
+   weight. Coloured words on the card were passed over - "Customize dashboard"
+   and the way from a tile to its screen among them - and the maintainer asked on
+   2026-12-02 for such links to stand out more. Still lighter than any button:
+   no edge and no shadow, only the accent's tint behind the words. */
 button.link {
-  background: none;
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: var(--pill);
   color: var(--accent);
-  padding: 2px 6px;
+  font-weight: 600;
+  padding: 4px 12px;
 }
 
-/* A link that is a button lights up behind its words under the pointer, the
-   one cue it has that it does something rather than going somewhere. */
+/* Deeper under the pointer, and deeper still while it is pressed, which is
+   the one cue a finger gets. */
 @media (hover: hover) {
   button.link:hover {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
     filter: none;
   }
 }
 
-button.link.danger { color: var(--danger); }
-
-@media (hover: hover) {
-  button.link.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+button.link.danger {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
 }
 
-/* And while it is pressed, which is the one cue a finger gets. */
-button.link:active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+@media (hover: hover) {
+  button.link.danger:hover { background: color-mix(in srgb, var(--danger) 17%, transparent); }
+}
 
-button.link.danger:active { background: color-mix(in srgb, var(--danger) 16%, transparent); }
+button.link:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+button.link.danger:active { background: color-mix(in srgb, var(--danger) 24%, transparent); }
 
 /* A solid button for the destructive answer in a dialog.
  *
@@ -1781,9 +1789,13 @@ body:has(.form-overlay) { overflow: hidden; }
   z-index: 12;
 }
 
+/* A line of the menu rather than a chip: what is offered in a list is chosen
+   from it, and a row of tinted chips stacked in a menu read as buttons. */
 .export-menu > button.link {
+  background: none;
   border-radius: 10px;
   color: var(--text);
+  font-weight: 500;
   min-height: 40px;
   padding: 0 14px;
   text-align: left;
@@ -4328,24 +4340,11 @@ input[readonly]:focus, textarea[readonly]:focus {
    screen is opened to read figures, and arranging them is the exception. */
 .dashboard-area:not(.editing) :is(.tile-grip, .tile-hide) { display: none; }
 
-/* "Customize dashboard", at the right above the tiles. Where a pointer can rest
-   it comes up where the pointer or the keyboard is and stays out of the way
-   otherwise - transparent rather than gone, so Tab still reaches it and shows
-   it. A touch screen has no pointer resting on the tiles, so there it is always
-   shown, and while customizing it says Done and stays. */
+/* "Customize dashboard", at the right above the tiles, and always there. It
+   came up only where the pointer or the keyboard was, which kept it out of the
+   way and out of sight; the maintainer asked on 2026-12-02 for it to stand out
+   instead. While customizing it says Done. */
 .dashboard-bar { display: flex; justify-content: flex-end; margin-bottom: var(--button-space, 12px); }
-
-#dashboard-edit { transition: opacity 0.15s ease; }
-
-/* The keyboard's focus rather than any: a button keeps the focus a click gave it,
-   and the link stayed up after Done was clicked and the pointer had left. */
-@media (hover: hover) {
-  .dashboard-area:not(.editing, :hover, :has(:focus-visible)) #dashboard-edit { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #dashboard-edit { transition: none; }
-}
 
 /* Read by a screen reader and drawn nowhere: what a move or a put-away did, which
    whoever can see the tiles sees happen. */
@@ -4485,24 +4484,28 @@ input[readonly]:focus, textarea[readonly]:focus {
 
 .glance-when { color: var(--muted); font-size: 12px; }
 
-/* At the foot of its tile, so the links of a row of tiles stand on one line, and
-   with its own padding moved out, so its words line up with the figure above.
-   Padded so that its words stand at least a line under what is above them, with
-   the tile's gap, as the link to the Android app does - the measure since
-   2026-12-01. */
-.tile > button.link { align-self: flex-start; margin: auto 0 0 -6px; padding: 6px; }
+/* At the foot of its tile, so the links of a row of tiles stand on one line,
+   with the chip's edge on the tile's edge. At least a line under what is above
+   it, as over any button: the tint round its words is its edge since it became
+   a chip, so the tile's gap alone stood the list's last line on it. */
+.tile > button.link { align-self: flex-start; margin: auto 0 0; }
+
+/* Whatever is shown last above it: the changes tile keeps its "nothing yet"
+   between its list and its link, hidden while there is a list. */
+.glance-tile > :has(+ button.link:last-child),
+.glance-tile > :has(+ [hidden] + button.link:last-child) { margin-bottom: calc(var(--line-space) - var(--button-space)); }
 
 /* The week and the last entries as columns too, so their link stands at their
    foot where the figure tiles keep theirs - on 2026-12-02 the last entries had
    theirs in their heading and the week had none. They have no gap, whose space
-   their own margins already give, so what stands above the link keeps the
-   button space under it instead. */
+   their own margins already give, so what stands above the link keeps the line
+   under it instead. */
 .welcome-week,
 .welcome-recent { display: flex; flex-direction: column; }
 
 .welcome-week > .week-bars,
 .welcome-recent > .welcome-recent-list,
-.welcome-recent > p.muted { margin-bottom: var(--button-space); }
+.welcome-recent > p.muted { margin-bottom: var(--line-space); }
 
 /* Big enough to hit with a thumb.
 
