@@ -558,7 +558,7 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   display: inline-flex;
   font: inherit;
   gap: 7px;
-  padding: 6px 12px;
+  padding: 6px 9px;
 }
 
 /* Where the navigation's marks are kept. Taken out of the flow and given no
