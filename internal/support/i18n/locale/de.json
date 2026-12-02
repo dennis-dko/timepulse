@@ -1463,7 +1463,7 @@
   "tour.provider.title": "Ein Anmeldeanbieter",
   "tour.push.text": "Ob die Erinnerungen einen geschlossenen Browser erreichen. Aus, bis du sie einschaltest – denn jeder Push geht über den Push-Dienst des Browserherstellers.",
   "tour.push.title": "Push-Benachrichtigungen",
-  "tour.quick.text": "Der Schalter oben in der Karte zeigt den anderen Weg: Schreib, was du gemacht hast, als eine Zeile – 2,5 Std gestern, ein Projekt, ein paar Worte – und drück Enter. Die Zeile darunter sagt, was gebucht wird, und eine Zeile lässt sich auch als Vorlage speichern. Gelesen wird sie in deinem Browser nach einer festen Schreibweise, sodass dieselbe Zeile immer gleich bucht und nichts davon die Installation verlässt.",
+  "tour.quick.text": "Die andere Art zu buchen: Schreib, was du gemacht hast, als eine Zeile – 2,5 Std gestern, ein Projekt, ein paar Worte – und drück Enter. Die Zeile darunter sagt, was gebucht wird. Nach festen Regeln in deinem Browser gelesen, bucht dieselbe Zeile immer gleich, und nichts davon verlässt die Installation.",
   "tour.quick.title": "Buchung in einer Zeile",
   "tour.reminders.text": "Ein Banner, wenn die Stoppuhr länger läuft als gewählt oder wenn auf deinem letzten Arbeitstag nichts gebucht ist. Für die Stoppuhr kann dich dieser Browser auch benachrichtigen.",
   "tour.reminders.title": "Erinnerungen",
