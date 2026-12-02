@@ -1308,6 +1308,89 @@ function duringARestart() {
 }
 
 /**
+ * Where a sentence ends inside a banner's words: its mark, with any closing quote
+ * after it, and the space before a capital, a figure or an opening quote. The
+ * space stays with the sentence it follows, so a banner's text reads the same to
+ * anything that reads it as text.
+ */
+const SENTENCE_END = /([.!?…][“”"»’)]*)(\s+)(?=[\p{Lu}\p{N}„"“«‚(])/gu;
+
+/**
+ * A full stop that ends nothing: after a figure, a single letter or an
+ * abbreviation a banner may carry. "am 3. Dezember", "z. B. Projekte" and
+ * "8 Std. Mehrarbeit" are each one sentence, and breaking one wrongly cuts it in
+ * two where leaving one together only puts two sentences on a line.
+ */
+const NOT_A_SENTENCE_END = /(?:^|[\s(„"“])(?:\p{N}+|\p{L}|std|min|nr|ca|bzw|ggf|usw|vgl|inkl|evtl|etc|vs|approx)\.$/iu;
+
+/**
+ * breakBannerSentences puts every sentence of a banner on a line of its own, as
+ * the maintainer asked on 2026-12-02: running on, a notice of three sentences
+ * read as one long one. Text inside the banner's controls is left alone.
+ */
+function breakBannerSentences(banner) {
+  const walker = document.createTreeWalker(banner, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement?.closest('button, select, option, code')
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const texts = [];
+
+  while (walker.nextNode()) texts.push(walker.currentNode);
+
+  for (const text of texts) {
+    const cuts = [];
+
+    for (const end of text.data.matchAll(SENTENCE_END)) {
+      if (end[1].startsWith('.') && NOT_A_SENTENCE_END.test(text.data.slice(0, end.index + 1))) continue;
+
+      cuts.push(end.index + end[0].length);
+    }
+
+    let rest = text;
+    let taken = 0;
+
+    for (const cut of cuts) {
+      rest = rest.splitText(cut - taken);
+      taken = cut;
+      rest.before(el('br', { class: 'sentence-break' }));
+    }
+  }
+}
+
+/**
+ * wireBannerSentences breaks every banner's sentences now and again whenever
+ * anything writes into it, so a banner filled by any of the dozen places that
+ * fill one - a translation, a count, the administrator's announcement - is
+ * broken without that place having to know.
+ */
+function wireBannerSentences() {
+  const watch = { characterData: true, childList: true, subtree: true };
+  const banners = () => document.querySelectorAll('.banner');
+
+  const observer = new MutationObserver((records) => {
+    // Not watching while it breaks them: its own line breaks are writes too.
+    observer.disconnect();
+
+    const written = new Set();
+
+    for (const record of records) {
+      const at = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+      const banner = at?.closest('.banner');
+
+      if (banner) written.add(banner);
+    }
+
+    for (const banner of written) breakBannerSentences(banner);
+    for (const banner of banners()) observer.observe(banner, watch);
+  });
+
+  for (const banner of banners()) {
+    breakBannerSentences(banner);
+    observer.observe(banner, watch);
+  }
+}
+
+/**
  * Reports news in a notice that floats over the page for as long as it takes to
  * read: what was saved, what was sent, what failed. A state that goes on being
  * true is a banner instead, in #standing-notices.
@@ -4701,19 +4784,44 @@ function redrawAll() {
  * Reads the label text of a node, ignoring any nested elements.
  *
  * Labels wrap their input, so the text lives in the first text node; using
- * textContent would pull the field's own content in as well.
+ * textContent would pull the field's own content in as well. A banner's words
+ * are a text node a sentence with a line break between - see
+ * breakBannerSentences - and that run is the one text it was written as: read as
+ * its first piece, a translation took the place of the first sentence and left
+ * the rest of the English after it.
  */
 function leadingText(node) {
-  const first = node.firstChild;
+  const run = leadingRun(node);
 
-  return first && first.nodeType === Node.TEXT_NODE ? first.nodeValue : node.textContent;
+  return run.length ? run.map((piece) => piece.nodeValue ?? '').join('') : node.textContent;
 }
 
 function setLeadingText(node, value) {
-  const first = node.firstChild;
+  const [first, ...rest] = leadingRun(node);
 
-  if (first && first.nodeType === Node.TEXT_NODE) first.nodeValue = value;
-  else node.textContent = value;
+  if (!first) {
+    node.textContent = value;
+
+    return;
+  }
+
+  first.nodeValue = value;
+  for (const piece of rest) piece.remove();
+}
+
+/** The text a node opens with, and the line breaks between its sentences. */
+function leadingRun(node) {
+  const run = [];
+
+  if (node.firstChild?.nodeType !== Node.TEXT_NODE) return run;
+
+  for (let at = node.firstChild; at; at = at.nextSibling) {
+    if (at.nodeType !== Node.TEXT_NODE && !at.matches?.('br.sentence-break')) break;
+
+    run.push(at);
+  }
+
+  return run;
 }
 
 /**
@@ -22473,6 +22581,7 @@ async function init() {
     wireNavigationMenu();
     wireDock();
     wireAccountMenu();
+    wireBannerSentences();
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
