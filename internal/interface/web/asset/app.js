@@ -17239,17 +17239,20 @@ function closeImportDialog(dialog) {
 const importDialogOpeners = new WeakMap();
 
 /**
- * wireImportDialog closes a check by its own way back and by Escape. The file
- * stays chosen, so pressing the check again opens it again.
+ * wireImportDialog gives a check its ways back - its own button, Escape and a
+ * press beside it - and each gives the file up as well, through giveUp, so the
+ * card stands as it did before a file was chosen. The file used to stay chosen
+ * for a second look, until the maintainer found on 2026-12-02 a card still
+ * offering to check a file he had given up.
  */
-function wireImportDialog(dialog) {
+function wireImportDialog(dialog, giveUp) {
   if (!dialog) return;
 
-  dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
-  pressBeside(dialog, () => closeImportDialog(dialog));
+  dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
+  pressBeside(dialog, giveUp);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
+    if (e.key === 'Escape' && !dialog.hidden) giveUp();
   });
 }
 
@@ -17358,7 +17361,7 @@ function wireWorkbook() {
     closeImportDialog($('#wb-dialog'));
   });
 
-  wireImportDialog($('#wb-dialog'));
+  wireImportDialog($('#wb-dialog'), resetWorkbookCard);
 
   // Through redrawable, because the preview's columns and its refusals are
   // translated and the file it describes is not going to be sent again on a
@@ -18234,7 +18237,7 @@ function addExportsAndImport(spec) {
     }))));
 
   dialog.hidden = true;
-  wireImportDialog(dialog);
+  wireImportDialog(dialog, () => reset());
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',

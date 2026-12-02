@@ -17,9 +17,11 @@ import (
 // Asked for by the maintainer on 2026-11-30: pressing "Daten prüfen" opens a
 // window over the screen holding what the file would do - the rows, their
 // ticks and the import itself - where the check used to stand under the card's
-// buttons, as long as the file. The way back takes the focus, Escape closes it
-// and leaves the file chosen, importing closes it, and a notice is drawn over
-// it rather than behind it.
+// buttons, as long as the file. The way back takes the focus, importing closes
+// it, and a notice is drawn over it rather than behind it. Giving it up - its
+// way back, Escape or a press beside it - gives the file up with it, so the card
+// stands as it did before a file was chosen: the maintainer found on 2026-12-02
+// that it went on offering to check a file he had given up.
 func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
 	t.Parallel()
 
@@ -95,14 +97,15 @@ func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
 		t.Error("a notice is drawn behind the check")
 	}
 
-	// Escape closes it, and the file stays chosen for a second look.
+	// Escape gives the file up with the check.
 	p.run("close it", chromedp.KeyEvent("\u001b"))
 
-	if p.visible("#wb-dialog") || !p.visible("#wb-preview") {
-		t.Errorf("after Escape the check is open %v and the file can be checked again %v, want closed and yes",
-			p.visible("#wb-dialog"), p.visible("#wb-preview"))
+	if p.visible("#wb-dialog") || p.visible("#wb-preview") || p.visible("#wb-clear") {
+		t.Errorf("after Escape the check is open %v, and the card offers to check %v and to give up %v, want none of them",
+			p.visible("#wb-dialog"), p.visible("#wb-preview"), p.visible("#wb-clear"))
 	}
 
+	p.run("choose it again", chromedp.SetUploadFiles("#wb-file", []string{file}, chromedp.ByQuery))
 	p.run("check it again", p.click("#wb-preview"))
 	p.waitShown("#wb-dialog")
 	p.waitShown("#wb-import")
@@ -136,5 +139,9 @@ func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
 
 	if p.visible(card + " .import-overlay") {
 		t.Error("the projects' check stayed open after its way back was pressed")
+	}
+
+	if p.visible(card+` button[data-i18n="wb.preview"]`) || p.visible(card+` button[data-i18n="wb.clear"]`) {
+		t.Error("after the check's way back the card still offers to check the file and to give it up")
 	}
 }
