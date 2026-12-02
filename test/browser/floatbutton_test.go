@@ -20,7 +20,9 @@ import (
 func TestAButtonFloatsAndLiftsUnderThePointer(t *testing.T) {
 	t.Parallel()
 
-	p := open(t)
+	// With a mouse, whatever the machine: the lift is for a pointer that hovers,
+	// and on Linux without a display the browser reports none.
+	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{aMouse})
 	p.readyWorker()
 	p.showView("timesheets")
 	p.showTabOf("#form-timesheet")
