@@ -17239,18 +17239,54 @@ function closeImportDialog(dialog) {
 const importDialogOpeners = new WeakMap();
 
 /**
- * wireImportDialog closes a check by its own way back and by Escape. The file
- * stays chosen, so pressing the check again opens it again.
+ * wireImportDialog gives a check its ways back - its own button, Escape and a
+ * press beside it - and each gives the file up as well, through giveUp, so the
+ * card stands as it did before a file was chosen. The file used to stay chosen
+ * for a second look, until the maintainer found on 2026-12-02 a card still
+ * offering to check a file he had given up.
  */
-function wireImportDialog(dialog) {
+function wireImportDialog(dialog, giveUp) {
   if (!dialog) return;
 
-  dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
-  pressBeside(dialog, () => closeImportDialog(dialog));
+  dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
+  pressBeside(dialog, giveUp);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
+    if (e.key === 'Escape' && !dialog.hidden) giveUp();
   });
+}
+
+/**
+ * importWords is how a check names what a file holds where the file holds only
+ * identifiers. A file of roles heads a column per right with the right's
+ * identifier and names a shipped role by the identifier it is stored under,
+ * with the English the database keeps for its purpose; the legend and the
+ * Roles screen give those their titles and purposes in the reader's language,
+ * and the check does the same, with the identifier as the tooltip because that
+ * is what the file says. A description the file changes is shown as written,
+ * being what the import would write.
+ */
+function importWords(spec) {
+  const plain = { heading: (column) => ({ text: column }), cell: (cells, i) => ({ text: cells[i] || '–' }) };
+  if (spec.key !== 'roles') return plain;
+
+  // The role sheet's own columns come first - name, description, system - and
+  // a column per right after them: see spreadsheet.RoleColumns.
+  const shipped = (name) => cache.roles.find((role) => role.name === name && (role.isSystem || role.isDefault));
+
+  return {
+    heading: (column) => (PERMISSION_TITLES[column] === undefined
+      ? { text: column }
+      : { text: permissionTitle(column), title: column }),
+    cell: (cells, i) => {
+      const role = shipped(cells[0]);
+
+      if (role && i === 0) return { text: roleTitle(role.name), title: role.name };
+      if (role && i === 1 && cells[1] === role.description) return { text: roleDescription(role), title: cells[1] };
+
+      return plain.cell(cells, i);
+    },
+  };
 }
 
 /** Says what is chosen in the time entries' file, and offers the import while anything is. */
@@ -17358,7 +17394,7 @@ function wireWorkbook() {
     closeImportDialog($('#wb-dialog'));
   });
 
-  wireImportDialog($('#wb-dialog'));
+  wireImportDialog($('#wb-dialog'), resetWorkbookCard);
 
   // Through redrawable, because the preview's columns and its refusals are
   // translated and the file it describes is not going to be sent again on a
@@ -18234,7 +18270,7 @@ function addExportsAndImport(spec) {
     }))));
 
   dialog.hidden = true;
-  wireImportDialog(dialog);
+  wireImportDialog(dialog, () => reset());
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',
@@ -18298,11 +18334,12 @@ function addExportsAndImport(spec) {
 
   const preview = (result) => {
     const columns = result?.columns ?? [];
+    const words = importWords(spec);
 
     headRow.replaceChildren(
       choice.head(),
       el('th', { text: t('wb.row', 'Row') }),
-      ...columns.map((column) => el('th', { text: column })),
+      ...columns.map((column) => el('th', words.heading(column))),
       el('th', { text: t('wb.outcome', 'Outcome') }),
     );
 
@@ -18310,7 +18347,7 @@ function addExportsAndImport(spec) {
       el('td', { class: 'num', text: String(row.row) }),
       // Padded to the column count, because a row the file could not be read at
       // all has no cells and would otherwise leave the table ragged.
-      ...columns.map((_, i) => el('td', { text: (row.cells ?? [])[i] || '–' })),
+      ...columns.map((_, i) => el('td', words.cell(row.cells ?? [], i))),
     ]));
 
     fillTable(body, rows, columns.length + 3, t('wb.empty', 'The file has no entries in it.'));
