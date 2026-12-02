@@ -12397,8 +12397,18 @@ const TOUR_STEPS = [
       + 'arranges and puts away, and it can start this walk again.'),
   },
   {
+    target: '#dock',
+    view: null,
+    media: '(max-width: 900px)',
+    title: () => t('tour.dock.title', 'Everything lives down here'),
+    text: () => t('tour.dock.text',
+      'The greeting, the week, the stopwatch in the middle and the calendar are one press away, '
+      + 'and More holds every other place. You only see the ones your role allows.'),
+  },
+  {
     target: '#tabs',
     view: null,
+    media: '(min-width: 901px)',
     title: () => t('tour.nav.title', 'Everything lives up here'),
     text: () => t('tour.nav.text',
       'These tabs are the whole application. You only see the ones your role allows, '
@@ -12958,10 +12968,16 @@ const TOUR_STEPS = [
 /** Where we are in the tour, and the steps that apply to this person. */
 let tour = { steps: [], index: 0, active: false };
 
-/** Drops steps this person cannot reach, so the tour never points at nothing. */
+/**
+ * Drops steps this person cannot reach, so the tour never points at nothing - a
+ * step for a width this screen is not at among them: the places to go are a dock
+ * at the foot of a telephone and a row of tabs on a wide screen, and each has a
+ * step that says where it is.
+ */
 function applicableTourSteps() {
   return TOUR_STEPS.filter((step) => {
     if (step.permission && !can(...step.permission.split(','))) return false;
+    if (step.media && !window.matchMedia(step.media).matches) return false;
 
     return tourTargetIsReachable($(step.target));
   });
@@ -19100,6 +19116,23 @@ function applyTimerForgotten() {
 }
 
 /**
+ * drawDockClock shows the running time on the dock's stopwatch, hours unpadded
+ * because the face is small, or no time while no clock runs. Called by
+ * renderTimer's every paint, so the dock and the card cannot disagree.
+ */
+function drawDockClock(seconds) {
+  const clock = $('#dock-clock');
+  if (!clock) return;
+
+  const running = seconds !== null;
+  const mm = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+
+  clock.classList.toggle('running', running);
+  $('#dock-clock-time').textContent = running ? `${Math.floor(seconds / 3600)}:${mm}:${ss}` : '';
+}
+
+/**
  * Renders the clock's state.
  *
  * The elapsed time is counted here rather than polled, because a request per
@@ -19129,6 +19162,7 @@ function renderTimer() {
 
   if (!running) {
     $('#timer-elapsed').textContent = '';
+    drawDockClock(null);
 
     if (timerTick) {
       clearInterval(timerTick);
@@ -19157,6 +19191,7 @@ function renderTimer() {
     const ss = String(seconds % 60).padStart(2, '0');
 
     $('#timer-elapsed').textContent = `${hh}:${mm}:${ss}`;
+    drawDockClock(seconds);
 
     // Acted on when it changes, which is once: on the first paint of a clock,
     // and again if one runs on past the limit while the page is open.
@@ -20827,9 +20862,9 @@ function wireNavigationMenu() {
     toggle.focus();
   });
 
-  // The shade beside the drawer is the bar's own ::after, so a press on it
-  // reaches here as a press on the bar: what keeps the drawer open is a press in
-  // it or on its burger, not one anywhere in the bar.
+  // The shade around the menu is the bar's own ::after, so a press on it reaches
+  // here as a press on the bar: what keeps the menu open is a press in it or on
+  // More, not one anywhere in the bar.
   document.addEventListener('click', (e) => {
     if (!navigationMenuIsOpen() || tabs.contains(e.target) || toggle.contains(e.target)) return;
 
@@ -20855,7 +20890,7 @@ function wireNavigationMenu() {
  * Out here rather than a closure inside the wiring because the walk through
  * opens the same fold before pointing into it. Two places setting the class
  * would be two places to remember that the control's aria-expanded says the
- * same thing - and a burger that claims to be closed over an open menu is the
+ * same thing - and a More that claims to be closed over an open menu is the
  * half a screen reader is given.
  */
 function showNavigationMenu(open) {
@@ -20875,6 +20910,47 @@ function showNavigationMenu(open) {
 /** navigationMenuIsOpen answers whether the fold is open. */
 function navigationMenuIsOpen() {
   return $('.topbar')?.classList.contains('nav-open') === true;
+}
+
+/**
+ * wireDock makes a telephone's dock go where it says. More is the navigation's
+ * own toggle, wired with the fold; the places in the dock go through switchView,
+ * which asks of each the permission its tab carries.
+ */
+function wireDock() {
+  const dock = $('#dock');
+  if (!dock) return;
+
+  dock.addEventListener('click', (e) => {
+    const item = e.target.closest('.dock-item[data-view]');
+    if (item) switchView(item.dataset.view);
+  });
+
+  $('#dock-clock')?.addEventListener('click', pressTheDockClock);
+}
+
+/**
+ * pressTheDockClock leads to the stopwatch, and on it presses the card's Start
+ * or Stop and book. The card's own button rather than a request of its own, so
+ * starting and stopping from the dock go through exactly what the card does -
+ * its checks, the window for a clock past what an entry holds, its notices. Not
+ * from another screen: a press that books an entry somebody cannot see being
+ * booked is a press they could not take back.
+ */
+function pressTheDockClock() {
+  const card = $('#timer-card');
+  if (!card) return;
+
+  const onIt = $('#view-timesheets')?.hidden === false && card.closest('[role="tabpanel"]')?.hidden !== true;
+
+  if (!onIt) {
+    switchView('timesheets');
+    openTheTabOf(card);
+
+    return;
+  }
+
+  (runningTimer ? $('#timer-stop') : $('#timer-start'))?.click();
 }
 
 /**
@@ -21206,6 +21282,12 @@ function switchView(name) {
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
+
+  // The dock says the same, and More stands for every place the dock does not
+  // show, so a telephone always marks where it is.
+  const docked = $$('#dock [data-view]');
+  docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
+  $('#nav-toggle')?.classList.toggle('current', !docked.some((item) => item.dataset.view === name && !item.hidden));
 
   // In the address bar, so a reload comes back to the same screen and a link to
   // one can be sent to somebody. replaceState rather than assigning to
@@ -22127,6 +22209,7 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wireDock();
     wireAccountMenu();
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');

@@ -971,7 +971,7 @@ button {
    weak as the rule above, so each of those wins with a rule of its own. The
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)) {
   min-height: var(--control);
   padding: 0 22px;
@@ -979,7 +979,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
-button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle,
+button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item, .dock-clock,
   .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
@@ -991,7 +991,7 @@ button:hover { filter: brightness(1.08); }
 /* And lifted a pixel, floating as in the example the maintainer chose - asked
    for on 2026-12-01, when a button only grew lighter under the pointer. Not one
    that is turned off, and not where somebody asked for less motion. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)):hover {
   transform: translateY(-1px);
 }
@@ -3657,38 +3657,130 @@ a.tab:hover {
 /* The way into the navigation when it does not fit.
    Nothing above the breakpoint: the points are on screen there, and a control
    that opens what is already open is a control that has to be explained. */
-.nav-toggle { display: none; }
+/* The dock, see its markup: only where the navigation is folded away. */
+.dock { display: none; }
 
 @media (max-width: 900px) {
+  :root { --dock-height: 72px; }
+
   .topbar { gap: 16px; }
 
-  .nav-toggle {
+  /* A pane of the cards' glass floating at the foot of the screen, clear of a
+     telephone's own gesture bar. Above the shade the open menu casts, so More
+     still shows that it is open and closes it again. */
+  .dock {
+    align-items: center;
+    backdrop-filter: blur(18px) saturate(1.5);
+    background: var(--glass);
+    border: 1px solid var(--glass-line);
+    border-radius: 28px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow: var(--float);
+    display: flex;
+    height: var(--dock-height);
+    justify-content: space-around;
+    left: 12px;
+    padding: 0 4px;
+    position: fixed;
+    right: 12px;
+    z-index: 32;
+  }
+
+  .dock-item,
+  .dock-clock {
     align-items: center;
     background: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--text);
+    border: 0;
+    color: var(--muted);
     cursor: pointer;
-    display: inline-flex;
-    flex: none;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    gap: 3px;
     justify-content: center;
-    padding: 7px;
+    min-height: 64px;
+    min-width: 0;
+    padding: 0;
   }
 
-  .nav-toggle svg {
+  /* The mark above the words, in a pill the accent's tint fills where the place
+     is the one on screen. After the words in the markup, as the tabs' marks
+     are, so a change of language replaces the words alone. */
+  .dock-icon {
+    border-radius: 15px;
+    box-sizing: content-box;
+    color: var(--accent);
     fill: none;
-    height: 20px;
+    flex: none;
+    height: 24px;
+    order: -1;
+    padding: 3px 14px;
     stroke: currentColor;
     stroke-linecap: round;
-    stroke-width: 2;
-    width: 20px;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+    width: 24px;
   }
 
-  .nav-toggle[aria-expanded="true"] {
-    background: var(--neon);
-    border-color: transparent;
-    color: #fff;
+  .dock-item[aria-current="true"],
+  .dock-item[aria-expanded="true"],
+  .dock-item.current,
+  .dock-clock[aria-current="true"] { color: var(--text); font-weight: 700; }
+
+  .dock-item[aria-current="true"] .dock-icon,
+  .dock-item[aria-expanded="true"] .dock-icon,
+  .dock-item.current .dock-icon { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+
+  /* The stopwatch: a round neon button standing out of the dock, its caption
+     under it on the dock's line. While a clock runs it shows the time, with a
+     square to stop by in place of its mark. */
+  .dock-clock {
+    justify-content: flex-end;
+    padding-bottom: 9px;
+    position: relative;
   }
+
+  .dock-clock-face {
+    align-items: center;
+    background: var(--neon);
+    border: 4px solid var(--surface);
+    border-radius: 50%;
+    box-shadow: 0 8px 22px var(--neon-glow);
+    box-sizing: border-box;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    height: 64px;
+    justify-content: center;
+    left: 50%;
+    position: absolute;
+    top: -30px;
+    transform: translateX(-50%);
+    width: 64px;
+  }
+
+  .dock-clock-face .dock-icon { color: #fff; padding: 0; }
+  .dock-clock.running .dock-icon { display: none; }
+
+  .dock-clock.running .dock-clock-face::before {
+    background: #fff;
+    border-radius: 3px;
+    content: '';
+    height: 11px;
+    width: 11px;
+  }
+
+  .dock-clock-time { font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .dock-clock-time:empty { display: none; }
+
+  /* Clear of the dock: the end of a screen scrolls up from under it, and a
+     notice stands above it rather than on it. */
+  body { padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+  .toast-stack { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
 
   /* The points, folded away until asked for.
 
@@ -3704,34 +3796,45 @@ a.tab:hover {
      how many there are. */
   #tabs { display: none; }
 
-  /* Asked for, a drawer, the way a telephone's own applications open theirs: a
-     column at the left under the bar, with the rest of the screen dimmed beside
-     it, where a press closes it. The bar used to unfold to the height of the
-     window instead, which on a telephone covered the screen and left nowhere
-     beside the menu to press.
+  /* Asked for by More, a card of glass standing on the dock, with the rest of
+     the screen dimmed above it, where a press closes it. It was a drawer at the
+     left under the bar while the burger opened it from the top; opened from the
+     foot of the screen, it opens where the thumb already is. Before that the
+     bar unfolded to the height of the window, which on a telephone covered the
+     screen and left nowhere beside the menu to press.
 
-     Never taller than the window: what does not fit scrolls inside the drawer
-     rather than the page under it. Above the page's own layers whether the bar
-     stays at the top or goes with the page, as it does on a short window. */
+     Never taller than the room between the bar and the dock: what does not fit
+     scrolls inside the card rather than the page under it. Above the page's own
+     layers whether the bar stays at the top or goes with the page, as it does
+     on a short window. */
   .topbar.nav-open #tabs {
     backdrop-filter: blur(18px);
     background: color-mix(in srgb, var(--surface) 88%, transparent);
-    border-right: 1px solid var(--border);
-    bottom: 0;
+    border: 1px solid var(--glass-line);
+    border-radius: 26px;
+    bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
     display: flex;
     flex-direction: column;
     flex-wrap: nowrap;
     gap: 2px;
-    left: 0;
+    left: 12px;
+    max-height: calc(100dvh - var(--topbar-height, 0px) - var(--dock-height) - 40px - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 12px;
     position: fixed;
-    top: var(--topbar-height, 0);
-    width: min(320px, 84vw);
+    right: 12px;
     z-index: 31;
   }
+
+  /* What the dock holds is not repeated behind More - where the dock shows it.
+     A place whose dock button a role withholds while it keeps the tab stays
+     behind More, or it would be nowhere: the time entries, for an account that
+     may read them and keeps no stopwatch. */
+  .topbar:has(.dock-item[data-view="week"]:not([hidden])) #tabs .tab[data-view="week"],
+  .topbar:has(.dock-item[data-view="calendar"]:not([hidden])) #tabs .tab[data-view="calendar"],
+  .topbar:has(#dock-clock:not([hidden])) #tabs .tab[data-view="timesheets"] { display: none; }
 
   .topbar.nav-open::after {
     background: rgb(0 0 0 / 0.4);
@@ -3777,8 +3880,8 @@ a.tab:hover {
     width: min(320px, calc(100% - 40px));
   }
 
-  /* Each group wraps rather than widening the bar: the burger, the mark and a
-     logo on the left, the account's name on the right. */
+  /* Each group wraps rather than widening the bar: the mark and a logo on the
+     left, the account on the right. */
   .topbar-side { flex-wrap: wrap; }
 
   /* Back to one wrapping row. The columns of the wide bar would squeeze the
@@ -3846,17 +3949,6 @@ a.tab:hover {
   .account:has(> .who[data-initials]) > .topbar-controls { left: auto; right: 20px; }
   .account:has(> .who[data-initials]) .account-head { display: flex; }
 }
-
-/* On the narrowest telephones the gaps give way, so the initials keep their
-   place beside the title. Measured at 360 pixels in the CI runner's interface
-   face, whose title is 18 pixels wider than this machine's: with 16-pixel gaps
-   the row needed 336 of its 320 pixels and the initials took a line of their
-   own again. At 8 it has 7 to spare there. */
-@media (max-width: 400px) {
-  .topbar-row,
-  .topbar-side { gap: 8px; }
-}
-
 /* A line of air over the buttons, so Save and New are not the next thing after
    the switches. They sit above the legend rather than below it: pressing view
    jumps to the rights, and the way out of a role that is only being shown has
@@ -4238,7 +4330,7 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
-  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
