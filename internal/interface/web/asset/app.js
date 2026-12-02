@@ -12608,11 +12608,10 @@ const TOUR_STEPS = [
     permission: 'timesheets:write:own',
     title: () => t('tour.quick.title', 'Booking in one line'),
     text: () => t('tour.quick.text',
-      'The switch at the head of the card shows the other way: write what you did as one '
-      + 'line - 2.5h yesterday, a project, a few words - and press Enter. The line under it '
-      + 'says what will be booked, and a line can be kept as a template too. It is read in '
-      + 'your browser by a fixed way of writing, so the same line always books the same, and '
-      + 'nothing of it leaves the installation.'),
+      'The other way to book: write what you did as one line - 2.5h yesterday, a project, a '
+      + 'few words - and press Enter. The line under it says what will be booked. Read by '
+      + 'fixed rules in your browser, the same line always books the same, and none of it '
+      + 'leaves the installation.'),
   },
   {
     target: '#table-timesheets',
