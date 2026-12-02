@@ -264,3 +264,50 @@ func TestASignInRefusedForMaintenanceSaysSo(t *testing.T) {
 	p.signIn(workerEmail, "not-the-password-1")
 	p.waitForText("#login-error", "not correct")
 }
+
+// Who may still sign in during maintenance can be read on the sign-in screen.
+//
+// It stood as a muted line straight on the backdrop, half lost in its drawing,
+// and the maintainer asked on 2026-12-02 for it to stand out. It stands on a
+// ground of its own now, in the screen's text colour, as wide as the notice
+// above it.
+func TestWhoMaySignInDuringMaintenanceCanBeRead(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	switchMaintenanceOn(t, p, "")
+
+	p.run("sign out", pressSignOut(),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.waitShown("#login-maintenance-who")
+
+	var who struct {
+		Ground string  `json:"ground"`
+		Colour string  `json:"colour"`
+		Text   string  `json:"text"`
+		Width  float64 `json:"width"`
+		Notice float64 `json:"notice"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const who = document.querySelector('#login-maintenance-who');
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--text)';
+		document.body.append(probe);
+		const text = getComputedStyle(probe).color;
+		probe.remove();
+		return {
+			ground: getComputedStyle(who).backgroundColor,
+			colour: getComputedStyle(who).color,
+			text,
+			width: who.getBoundingClientRect().width,
+			notice: document.querySelector('#login-maintenance').getBoundingClientRect().width,
+		};
+	})())`, &who)
+
+	if who.Ground == "rgba(0, 0, 0, 0)" || who.Colour != who.Text || math.Abs(who.Width-who.Notice) > 1 {
+		t.Errorf("who may sign in stands on %s in %s (the text colour is %s), %.0fpx wide under a notice %.0fpx wide",
+			who.Ground, who.Colour, who.Text, who.Width, who.Notice)
+	}
+}
