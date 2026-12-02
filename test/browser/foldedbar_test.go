@@ -23,8 +23,8 @@ import (
 // What stays on the bar is the account's name - on a telephone its initials -
 // because that is the one thing there that answers a question somebody has
 // without pressing anything, and pressing it opens the three controls under it
-// - on a telephone as on a wide screen. They used to share the burger's drawer on a telephone; see
-// TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole for why they no longer do.
+// - on a telephone as on a wide screen. They used to share the navigation's drawer on a telephone; see
+// TestOnAPhoneMoreAndTheNameOpenApartAndWhole for why they no longer do.
 func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	t.Parallel()
 
@@ -54,7 +54,7 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	p.run("close it again", chromedp.KeyEvent("\u001b"))
 
 	if p.visible("#nav-toggle") {
-		t.Error("a wide screen offers a burger for a bar that is already open")
+		t.Error("a wide screen offers More for a bar that is already open")
 	}
 
 	// Narrow: folded away, and the bar is shorter for it.
@@ -131,14 +131,14 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 		t.Errorf("the open account is %.0fpx wider than the window", over)
 	}
 
-	// Each control says what it opens, and only that: a burger that still named
+	// Each control says what it opens, and only that: a More that still named
 	// the account's controls would tell a screen reader they are in the drawer.
 	if names := p.attr("#who", "aria-controls"); names != "topbar-controls" {
 		t.Errorf("the name's aria-controls is %q, want topbar-controls", names)
 	}
 
 	if names := strings.Fields(p.attr("#nav-toggle", "aria-controls")); len(names) != 1 || names[0] != "tabs" {
-		t.Errorf("the burger's aria-controls is %q, want only tabs", names)
+		t.Errorf("More's aria-controls is %q, want only tabs", names)
 	}
 
 	// Using one of them leaves the account open: three controls behind one press,
@@ -160,7 +160,7 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	}
 }
 
-// On a telephone the burger opens the places to go and nothing else, and the
+// On a telephone More opens the places to go and nothing else, and the
 // account's name opens the appearance, the language and the way out - apart, and
 // each whole inside the window. Asked for by the maintainer on 2026-11-30.
 //
@@ -172,7 +172,7 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 // edge, cut off at "Automatisch (nach" and "Abmelde" - measured here, and what
 // the maintainer saw on his telephone. Whatever the drawer holds now scrolls
 // inside it rather than wrapping out of it.
-func TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole(t *testing.T) {
+func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -201,7 +201,7 @@ func TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole(t *testing.T) {
 
 		for _, control := range controls {
 			if p.visible(control) {
-				t.Errorf("%s: %s is in the burger's drawer, which is for the places to go", at, control)
+				t.Errorf("%s: %s is behind More, which is for the places to go", at, control)
 			}
 		}
 
@@ -261,7 +261,7 @@ func TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole(t *testing.T) {
 			}
 		}
 
-		// And the other way round: the burger closes the account it opens over.
+		// And the other way round: More closes the account it opens over.
 		p.run("open the menu again", p.click("#nav-toggle"))
 
 		if p.attr("#who", "aria-expanded") != "false" || p.visible("#logout") {
@@ -486,12 +486,14 @@ func TestTheOpenMenuFitsTheWindowAndScrollsInIt(t *testing.T) {
 	}
 }
 
-// The open menu is a drawer, the way a telephone's own applications open
-// theirs: a column at the left under the bar, holding the points, with the rest
-// of the screen dimmed beside it, and a press there closes it. Asked for by the maintainer on 2026-11-27. The menu used to
-// unfold the bar itself to the height of the window, so on a telephone it
-// covered the screen and there was nowhere beside it to press.
-func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
+// The open menu is a card standing on the dock, holding the places the dock does
+// not, with the rest of the screen dimmed above it, and a press there closes it.
+// It was a drawer at the left under the bar while a burger at the top opened it,
+// asked for by the maintainer on 2026-11-27; since 2026-12-01 More in the dock
+// opens it, from where the thumb already is. Before either, the menu unfolded
+// the bar itself to the height of the window, so on a telephone it covered the
+// screen and there was nowhere beside it to press.
+func TestTheOpenMenuIsACardThatAPressBesideCloses(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -499,40 +501,36 @@ func TestTheOpenMenuIsADrawerThatAPressBesideCloses(t *testing.T) {
 	p.run("a telephone", chromedp.EmulateViewport(390, 844))
 	p.run("open the menu", p.click("#nav-toggle"))
 
-	var drawer struct {
-		Right     float64 `json:"right"`
+	var card struct {
 		Top       float64 `json:"top"`
 		Bottom    float64 `json:"bottom"`
 		Width     float64 `json:"width"`
-		Height    float64 `json:"height"`
 		BarBottom float64 `json:"barBottom"`
+		DockTop   float64 `json:"dockTop"`
 	}
 
 	p.evalJSON(`JSON.stringify((() => {
 		const box = document.querySelector('#tabs').getBoundingClientRect();
 
 		return {
-			right: box.right,
 			top: box.top,
 			bottom: box.bottom,
 			width: window.innerWidth,
-			height: window.innerHeight,
-			barBottom: document.querySelector('header.topbar').getBoundingClientRect().bottom,
+			barBottom: document.querySelector('header.topbar .topbar-row').getBoundingClientRect().bottom,
+			dockTop: document.querySelector('#dock').getBoundingClientRect().top,
 		};
-	})())`, &drawer)
+	})())`, &card)
 
-	// Room beside it for a finger, which is what a press beside needs.
-	if drawer.Width-drawer.Right < 48 {
-		t.Errorf("the open menu reaches %.0fpx of a %.0fpx screen, leaving %.0fpx beside it to press",
-			drawer.Right, drawer.Width, drawer.Width-drawer.Right)
+	if card.Top < card.BarBottom-1 || card.Bottom > card.DockTop+1 {
+		t.Errorf("the open menu runs from %.0f to %.0f, want it between the bar (%.0f) and the dock (%.0f)",
+			card.Top, card.Bottom, card.BarBottom, card.DockTop)
 	}
 
-	if drawer.Top < drawer.BarBottom-1 || drawer.Bottom > drawer.Height+1 {
-		t.Errorf("the open menu runs from %.0f to %.0f, want it under the bar (%.0f) and inside the %.0fpx window",
-			drawer.Top, drawer.Bottom, drawer.BarBottom, drawer.Height)
+	if card.Top-card.BarBottom < 48 {
+		t.Errorf("the open menu leaves %.0fpx above it to press", card.Top-card.BarBottom)
 	}
 
-	p.run("press beside it", chromedp.MouseClickXY(drawer.Width-20, drawer.Height*0.6))
+	p.run("press above it", chromedp.MouseClickXY(card.Width/2, card.BarBottom+24))
 
 	if p.attr("#nav-toggle", "aria-expanded") != "false" {
 		t.Error("a press beside the open menu left it open")
