@@ -664,6 +664,7 @@ function showRefusal(target, err) {
  */
 const REFUSAL_VALUES = {
   archiveNeedsCompleted: { 0: statusName },
+  entryExists: { 0: fmtDate },
   notFound: { 0: entityName },
   overDailyLimit: { 2: fmtDate },
   projectClosedForBooking: { 1: statusName },
@@ -8001,6 +8002,33 @@ function showTheDaysEntries(date, key) {
 }
 
 /**
+ * Books a new entry, and asks first where its day already holds the same one -
+ * the maintainer asked on 2026-12-02 for nothing to be booked twice by accident.
+ * A twin is booked once somebody says so, because two equal hours on one day can
+ * be true; declined, nothing is booked and nothing more is said, and the form
+ * keeps what it holds.
+ */
+async function bookUnlessATwin(body) {
+  try {
+    return await api('/timesheets', { method: 'POST', body: JSON.stringify({ ...body, checkDuplicate: true }) });
+  } catch (err) {
+    if (err.refusal?.code !== 'entryExists') throw err;
+
+    const again = await confirmDialog({
+      title: t('ts.twinTitle', 'Book it again?'),
+      text: fillIn(t('ts.twinText', 'The same entry is already booked on {0}: the same project, hours and description.'),
+        [fmtDate(body.date)]),
+      confirmLabel: t('ts.twinBook', 'Book again'),
+      danger: false,
+    });
+
+    if (!again) throw Object.assign(new Error('a twin not booked'), { declined: true });
+
+    return api('/timesheets', { method: 'POST', body: JSON.stringify(body) });
+  }
+}
+
+/**
  * Saves one cell: books a new entry, corrects the one behind it, or takes it back,
  * and draws the grid again whatever the server answered - see saveWeekCell.
  */
@@ -11346,8 +11374,9 @@ async function mutate(fn, successMessage, after) {
     result = await fn();
   } catch (err) {
     // A second press of a write still on its way: the first one is the answer,
-    // and it is still coming.
-    if (err.repeated) return;
+    // and it is still coming. Or a write somebody was asked about and declined,
+    // which is an answer too.
+    if (err.repeated || err.declined) return;
 
     // Silent while the application is restarting into a new version. Every
     // request fails for those few seconds, and each one would raise its own red
@@ -22199,7 +22228,8 @@ function wireForms() {
 
     mutate(async () => {
       try {
-        await api(path, { method, body: JSON.stringify(body) });
+        if (editing) await api(path, { method, body: JSON.stringify(body) });
+        else await bookUnlessATwin(body);
       } catch (err) {
         if (editing || !err.unreachable) throw err;
 

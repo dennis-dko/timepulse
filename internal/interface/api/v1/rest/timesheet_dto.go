@@ -35,13 +35,15 @@ type TimesheetResponse struct {
 	UpdatedBy  *ActedByResponse `json:"updatedBy,omitempty"`
 }
 
-// CreateTimesheetRequest is the payload for booking time.
+// CreateTimesheetRequest is the payload for booking time. CheckDuplicate asks to
+// be refused, as entryExists, where the day already holds the same entry.
 type CreateTimesheetRequest struct {
-	UserID        uint    `json:"userId"`
-	ProjectID     uint    `json:"projectId"`
-	Date          Date    `json:"date"`
-	DurationHours float64 `json:"durationHours"`
-	Description   *string `json:"description"`
+	UserID         uint    `json:"userId"`
+	ProjectID      uint    `json:"projectId"`
+	Date           Date    `json:"date"`
+	DurationHours  float64 `json:"durationHours"`
+	Description    *string `json:"description"`
+	CheckDuplicate bool    `json:"checkDuplicate"`
 }
 
 // UpdateTimesheetRequest is the payload for a partial update.

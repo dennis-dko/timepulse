@@ -67,7 +67,9 @@ and nobody else's. Two people working on the same thing therefore keep a project
 each, with the same name if they like, and nothing adds them together, because
 nothing is meant to. One person cannot have two of the same name, whatever the
 case: a file of projects finds its rows by name, and so does whoever picks one
-from a list.
+from a list. The same entry booked a second time on the same day is asked about
+first - two equal hours on one day can be true, so it is booked once somebody says
+so.
 
 There were two kinds until recently: a shared project everybody could see, and a
 private category for organising your own day. The second is the only kind now, and

@@ -252,6 +252,7 @@ func (h *TimesheetHandler) Create(c *gofr.Context) (any, error) {
 		Date:          req.Date.Time,
 		DurationHours: req.DurationHours,
 		Description:   req.Description,
+		RefuseTwin:    req.CheckDuplicate,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)

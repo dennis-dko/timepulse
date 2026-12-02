@@ -97,3 +97,45 @@ func TestASecondProjectOfTheSameNameIsRefused(t *testing.T) {
 		"name": "Portal", "startDate": "2026-08-01",
 	}), http.StatusCreated, http.StatusOK)
 }
+
+// The same entry on the same day is asked about before it is booked again.
+//
+// Two equal hours on one day can be true, so a twin is not refused outright:
+// the interface asks for the check and is told when the day already holds the
+// same project, hours and description, and books it once somebody says so -
+// and a caller that does not ask books as it always did.
+func TestATwinEntryIsAskedAboutBeforeItIsBooked(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	var portal projectResponse
+
+	worker.must(worker.api(http.MethodPost, "/projects", map[string]any{
+		"name": "Portal", "startDate": "2026-08-01",
+	}), http.StatusCreated, http.StatusOK).Data(t, &portal)
+
+	entry := func(description string, check bool) map[string]any {
+		return map[string]any{
+			"projectId": portal.ID, "date": "2026-08-03", "durationHours": 1.5,
+			"description": description, "checkDuplicate": check,
+		}
+	}
+
+	worker.must(worker.api(http.MethodPost, "/timesheets", entry("Release", true)), http.StatusCreated, http.StatusOK)
+
+	if r := worker.api(http.MethodPost, "/timesheets", entry("Release", true)); r.Status != http.StatusConflict || codeOf(r) != "entryExists" {
+		t.Errorf("booking the same entry again with the check was answered %d %s, want 409 entryExists", r.Status, codeOf(r))
+	}
+
+	worker.must(worker.api(http.MethodPost, "/timesheets", entry("Review", true)), http.StatusCreated, http.StatusOK)
+	worker.must(worker.api(http.MethodPost, "/timesheets", entry("Release", false)), http.StatusCreated, http.StatusOK)
+
+	var day listOf[map[string]any]
+
+	worker.must(worker.api(http.MethodGet, "/timesheets?startDate=2026-08-03&endDate=2026-08-03", nil), http.StatusOK).Data(t, &day)
+
+	if len(day.Items) != 3 {
+		t.Errorf("the day holds %d entries, want 3: the first, the other description and the twin booked on purpose", len(day.Items))
+	}
+}

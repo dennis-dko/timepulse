@@ -753,7 +753,7 @@
             "description": "Created"
           },
           "409": {
-            "description": "Daily limit exceeded, or the project no longer accepts entries"
+            "description": "Daily limit exceeded, the project no longer accepts entries, or - with `checkDuplicate` - the day already holds the same entry (`entryExists`)"
           }
         }
       }
@@ -3998,6 +3998,10 @@
           "description": {
             "type": "string",
             "nullable": true
+          },
+          "checkDuplicate": {
+            "type": "boolean",
+            "description": "Asks to be refused, as entryExists with the day, where that day already holds an entry with the same project, hours and description, so a client can ask before booking one twice. Left out, such an entry is booked like any other."
           }
         }
       },
