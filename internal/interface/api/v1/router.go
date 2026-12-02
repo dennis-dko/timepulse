@@ -29,6 +29,7 @@ type Handlers struct {
 	Timers     *rest.TimerHandler
 	Schedules  *rest.ScheduleHandler
 	Templates  *rest.TemplateHandler
+	Pictures   *rest.PictureHandler
 	Absences   *rest.AbsenceHandler
 	Holidays   *rest.HolidayHandler
 	Vacation   *rest.VacationHandler
@@ -193,6 +194,11 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/me/schedules", h.Schedules.List)
 	app.POST(base+"/me/schedules", h.Schedules.Save)
 	app.DELETE(base+"/me/schedules/{validFrom}", h.Schedules.Delete)
+
+	// The picture somebody is shown by, in place of their name on the bar.
+	app.GET(base+"/me/picture", h.Pictures.Get)
+	app.PUT(base+"/me/picture", h.Pictures.Save)
+	app.DELETE(base+"/me/picture", h.Pictures.Delete)
 
 	// The bookings somebody makes often, kept to fill the form with.
 	app.GET(base+"/me/templates", h.Templates.List)

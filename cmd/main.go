@@ -607,6 +607,7 @@ func main() {
 	absenceRepo := sqldb.NewAbsenceRepository(db, cfg.Dialect)
 	vacationRepo := sqldb.NewVacationRepository(db, cfg.Dialect)
 	calendarFeedRepo := sqldb.NewCalendarFeedRepository(db, cfg.Dialect)
+	pictureRepo := sqldb.NewPictureRepository(db, cfg.Dialect)
 	identityRepo := sqldb.NewOpenIDIdentityRepository(db, cfg.Dialect)
 	workDayRepo := sqldb.NewWorkDayRepository(db, cfg.Dialect)
 	tokenRepo := sqldb.NewAPITokenRepository(db, cfg.Dialect)
@@ -733,6 +734,7 @@ func main() {
 		return branding.NameIn(language)
 	}
 
+	pictures := appservice.NewPictureService(pictureRepo)
 	calendarFeeds := appservice.NewCalendarFeedService(calendarFeedRepo, userRepo, timesheetRepo,
 		absenceRepo, projectRepo, auth, today, instanceNameIn)
 
@@ -1125,7 +1127,9 @@ func main() {
 		Roles:      rest.NewRoleHandler(roles, authorizer),
 		Projects:   rest.NewProjectHandler(projects, projectDomain, authorizer).WithTimezone(instanceTimezone),
 		Timesheets: rest.NewTimesheetHandler(timesheets, timesheetDomain, authorizer, instanceTimezone),
-		Me:         rest.NewMeHandler(auth, sessions, overtime, authorizer, instanceTimezone).WithTeam(team),
+		Me: rest.NewMeHandler(auth, sessions, overtime, authorizer, instanceTimezone).
+			WithTeam(team).
+			WithPictures(pictures),
 		Team:       rest.NewTeamHandler(team, authorizer),
 		Push:       rest.NewPushHandler(push, authorizer),
 		Statements: rest.NewStatementHandler(statements, authorizer, instanceTimezone),
@@ -1146,6 +1150,7 @@ func main() {
 		Timers:     rest.NewTimerHandler(timers, authorizer, instanceTimezone),
 		Schedules:  rest.NewScheduleHandler(workWeeks, authorizer),
 		Templates:  rest.NewTemplateHandler(templates, authorizer),
+		Pictures:   rest.NewPictureHandler(pictures, authorizer),
 		Absences:   rest.NewAbsenceHandler(absences, authorizer, instanceTimezone),
 		Holidays:   rest.NewHolidayHandler(sessions, settingsService, authorizer),
 		Vacation:   rest.NewVacationHandler(leave, authorizer, instanceTimezone),

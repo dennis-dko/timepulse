@@ -19,6 +19,7 @@ type MeHandler struct {
 	authz    *Authorizer
 	timezone InstanceTimezoneFunc
 	team     *service.TeamService
+	pictures *service.PictureService
 }
 
 // NewMeHandler creates the handler.
@@ -37,6 +38,13 @@ func NewMeHandler(
 // WithTeam lets /me say whether the installation has managers.
 func (h *MeHandler) WithTeam(team *service.TeamService) *MeHandler {
 	h.team = team
+
+	return h
+}
+
+// WithPictures lets /me say which picture the account is shown by.
+func (h *MeHandler) WithPictures(pictures *service.PictureService) *MeHandler {
+	h.pictures = pictures
 
 	return h
 }
@@ -61,6 +69,13 @@ func (h *MeHandler) Me(c *gofr.Context) (any, error) {
 		}
 	}
 
+	var picture int64
+	if h.pictures != nil && principal.User != nil && h.authz.Enabled() {
+		if picture, err = h.pictures.Version(c, principal.User.ID); err != nil {
+			return nil, toHTTPError(err)
+		}
+	}
+
 	return MeResponse{
 		User:        newUserResponseFromModel(principal.User, h.timezone.resolve(c)),
 		Permissions: permissions,
@@ -77,6 +92,7 @@ func (h *MeHandler) Me(c *gofr.Context) (any, error) {
 		},
 
 		ManagersEnabled: managers,
+		PictureVersion:  picture,
 	}, nil
 }
 

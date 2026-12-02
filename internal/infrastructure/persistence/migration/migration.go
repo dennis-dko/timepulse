@@ -195,7 +195,34 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261124010000: {UP: func(d migration.Datasource) error {
 			return keepEachPersonsArrangementOfTheirTiles(d)
 		}},
+		20261202010000: {UP: func(d migration.Datasource) error {
+			return keepEachPersonsPicture(d, dialect)
+		}},
 	}
+}
+
+// keepEachPersonsPicture keeps the picture each account chose to be shown by:
+// one at most, so the account is the key, and as the PNG data URI the interface
+// draws, which is small enough to read whole - the copy scaled to fit 192
+// pixels, never the photograph it came from. In a table of its own rather than
+// on users, because every request reads the account it comes from and a picture
+// on the row would be read with it.
+func keepEachPersonsPicture(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf(`CREATE TABLE user_pictures (
+		user_id %s PRIMARY KEY REFERENCES users(id),
+		image %s NOT NULL,
+		updated_at %s NOT NULL
+	)`, foreignKeyID(dialect), longText(dialect), timestamp(dialect)))
+}
+
+// longText is the dialect's type for text longer than MySQL's TEXT holds, which
+// ends at 64 KB there and nowhere else.
+func longText(dialect string) string {
+	if dialect == sqldb.DialectMySQL {
+		return "MEDIUMTEXT"
+	}
+
+	return "TEXT"
 }
 
 // keepEachPersonsArrangementOfTheirTiles gives each account the order its tiles

@@ -307,7 +307,7 @@
           "auth"
         ],
         "summary": "The signed-in user and their permissions",
-        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"reminders\": {\"unbookedDay\": true, \"timerAlertHours\": 10}, \"managersEnabled\": false}. reminders are your own reminder choices, set with PUT /me/reminders: whether the last working day is mentioned when nothing is booked on it, and after how many hours a running stopwatch is, with the default of ten worked out and zero for never. managersEnabled says whether the installation has managers switched on (see /settings/managers).",
+        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"reminders\": {\"unbookedDay\": true, \"timerAlertHours\": 10}, \"managersEnabled\": false, \"pictureVersion\": 0}. pictureVersion is when your picture last changed, in milliseconds, and 0 while you have none; the picture itself is GET /me/picture. reminders are your own reminder choices, set with PUT /me/reminders: whether the last working day is mentioned when nothing is booked on it, and after how many hours a running stopwatch is, with the default of ten worked out and zero for never. managersEnabled says whether the installation has managers switched on (see /settings/managers).",
         "responses": {
           "200": {
             "description": "Identity and permissions"
@@ -1913,6 +1913,47 @@
         "responses": {
           "200": {
             "description": "Removed"
+          }
+        }
+      }
+    },
+    "/me/picture": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Your picture",
+        "description": "Answers {\"image\": \"data:image/png;base64,...\", \"version\": 1764700000000}: the copy the bar draws in place of your initials, at most 192 pixels a side. There is no route to anybody else's.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "You have no picture"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Keep a picture",
+        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG, which is all that is kept: the file it came from, and whatever its camera wrote into it, is not. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
+        "responses": {
+          "200": {
+            "description": "The picture kept"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Take your picture away",
+        "description": "The bar draws your initials again. Having none is not an error.",
+        "responses": {
+          "200": {
+            "description": "Taken away"
           }
         }
       }
