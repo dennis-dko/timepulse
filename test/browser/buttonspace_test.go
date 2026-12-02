@@ -84,7 +84,7 @@ const measureButtonSpace = `JSON.stringify((() => {
 
 		if (above) {
 			const gap = top - above.getBoundingClientRect().bottom;
-			const atATilesFoot = button.closest('.glance-tile') && button === button.parentElement.lastElementChild;
+			const atATilesFoot = button.closest('.tile') && button === button.parentElement.lastElementChild;
 
 			if (atATilesFoot ? gap < line - 1 : Math.abs(gap - line) > 1) {
 				problems.push(name + ': ' + Math.round(gap) + 'px below ' + (above.id || above.className || above.tagName));
