@@ -4939,27 +4939,64 @@ async function adoptBrowserDefaults() {
 
 // -------------------------------------------------------------------- views
 
-async function loadMe() {
-  me = await api('/me');
-  me.permissions = me.permissions ?? [];
+/**
+ * initialsOf is what stands for an account on a bar with no room for its name:
+ * the first letters of its first and last word, or of the one word there is.
+ * Array.from rather than an index, so a name beginning outside the basic plane
+ * is not cut in half.
+ */
+function initialsOf(name) {
+  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
 
+  const letter = (word) => Array.from(word)[0].toLocaleUpperCase();
+
+  return words.length === 1 ? letter(words[0]) : letter(words[0]) + letter(words[words.length - 1]);
+}
+
+/**
+ * drawAccount writes the account into the bar: its name and role, the initials
+ * a telephone's bar draws in their place, and the head of its controls.
+ */
+function drawAccount() {
   const who = $('#who');
+  const head = $('#account-head');
+  if (!who || !me) return;
+
   if (me.authEnabled) {
-    who.replaceChildren(
-      el('strong', { text: me.user.name }),
-      el('span', {
-        text: ` · ${roleTitle(me.user.role) || t('role.none', 'no role')}`,
-      }),
-    );
+    const role = roleTitle(me.user.role) || t('role.none', 'no role');
+
+    who.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: ` · ${role}` }));
+    head?.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: role }));
   } else {
     who.replaceChildren(el('span', { text: t('auth.disabled', 'Authentication disabled') }));
+    head?.replaceChildren();
   }
 
   // The bar cuts the line short where it has no room; the whole of it is here.
   who.title = who.textContent;
 
+  // What a telephone's bar draws in place of the name: an attribute the
+  // stylesheet draws from, so the button's words stay the whole name.
+  const initials = me.authEnabled ? initialsOf(me.user.name) : '';
+  if (initials) who.dataset.initials = initials;
+  else delete who.dataset.initials;
+}
+
+async function loadMe() {
+  me = await api('/me');
+  me.permissions = me.permissions ?? [];
+
+  // Drawn again on a change of language, because the role is a word in it.
+  // Written once, before the new language's words had arrived, the bar went on
+  // naming the role in the language just left until the next reload.
+  redrawable('account', drawAccount);
+
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
+
+  // The way of booking this account left the card on, in this browser.
+  chooseBookingWay(keptBookingWay(), { remember: false });
 
   await applyLanguage(activeLanguage());
   applyAccountTheme();
@@ -5988,8 +6025,11 @@ function openFormPopup(form, giveUp) {
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
 
+  // The window on top only: a correction opened from a day's window stands over
+  // it, a question asked from either stands over both, and one Escape closed
+  // every window listening for it.
   const onKey = (e) => {
-    if (e.key === 'Escape') giveUp();
+    if (e.key === 'Escape' && overlay === topmostOverlay()) giveUp();
   };
 
   // Not once something has been typed into it, which a press that missed the
@@ -6042,6 +6082,11 @@ function closeFormPopup(form) {
 
 /** The forms open over the screen, each with its place, its overlay and what had the focus. */
 const formPopups = new Map();
+
+/** The window drawn over every other, the one last put on the page. */
+function topmostOverlay() {
+  return [...document.querySelectorAll('.overlay')].filter((overlay) => !overlay.hidden).at(-1) ?? null;
+}
 
 /**
  * startCreating opens a form that creates a record, empty, over the screen,
@@ -6316,8 +6361,9 @@ function editRole(role) {
 
   // Nothing to save, so nothing offering to. The way out is "New", which is
   // still there beside it.
-  const save = $('#form-role button[type="submit"]');
+  const save = $('#role-submit');
   if (save) save.hidden = shipped;
+  swapTheLabel(save, 'action.save', 'Save');
 
   // Drawn again on a language change rather than declared with a key, which is
   // how the other form titles do it: this message carries the role's name, and
@@ -6359,8 +6405,10 @@ function resetRoleForm() {
   form.elements.name.readOnly = false;
   form.elements.description.readOnly = false;
 
-  const save = $('#form-role button[type="submit"]');
+  // Made with Create, as every other new record is; Save is for one that exists.
+  const save = $('#role-submit');
   if (save) save.hidden = false;
+  swapTheLabel(save, 'action.create', 'Create');
 
   renderPermissionCheckboxes();
 
@@ -7089,10 +7137,97 @@ function wireQuickEntry() {
     booking.elements.projectId.value = read.project ? String(read.project.id) : '';
     booking.elements.description.value = read.description;
 
+    // Booked through the form, so the form's own limits hold. One the line
+    // broke is shown on the form, where its field can say what is wrong: the
+    // form not drawn, its field could say nothing and the press did nothing.
+    if (!booking.checkValidity()) {
+      chooseBookingWay('form');
+      booking.reportValidity();
+
+      return;
+    }
+
     form.reset();
     drawQuickPreview();
     booking.requestSubmit();
   });
+
+  $('#quick-template-save')?.addEventListener('click', saveLineAsTemplate);
+}
+
+/**
+ * Keeps a line as a template, as the form's fields can be kept: its project, its
+ * hours and its words, without its day. Asked for by the maintainer on
+ * 2026-12-02. A line naming a project there is no knowing keeps nothing, and
+ * the line under it says why; one with no hours keeps the rest, as a template
+ * kept from the form may.
+ */
+function saveLineAsTemplate() {
+  const form = $('#form-quick');
+  if (!form) return;
+
+  const read = readQuickEntry(form.elements.line.value, todayISO(), cache.projects);
+
+  drawQuickPreview();
+
+  if (read.problems.some((problem) => problem.code !== 'noHours')) {
+    form.elements.line.focus();
+
+    return;
+  }
+
+  const body = {
+    projectId: read.project ? read.project.id : null,
+    durationHours: read.hours,
+    description: read.description || null,
+  };
+
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
+    t('tpl.saved', 'Saved as a template'), loadTemplates);
+}
+
+/**
+ * Draws one of the booking card's two ways - 'form' or 'line' - and presses
+ * its half of the switch. Kept for the account in this browser unless told
+ * otherwise: the tour shows the other way without changing the one somebody
+ * chose, and the sign-in puts back the one kept.
+ */
+function chooseBookingWay(way, { remember = true } = {}) {
+  const card = $('#booking-card');
+  if (!card) return;
+
+  card.dataset.way = way;
+  $('#booking-mode-form').setAttribute('aria-pressed', String(way === 'form'));
+  $('#booking-mode-line').setAttribute('aria-pressed', String(way === 'line'));
+
+  if (!remember || !me.user) return;
+
+  try {
+    localStorage.setItem(bookingWayKey(), way);
+  } catch {
+    // The choice holds for this page; storage that refuses keeps no more.
+  }
+}
+
+/** The way of booking this account chose in this browser, the form where none was kept. */
+function keptBookingWay() {
+  try {
+    return localStorage.getItem(bookingWayKey()) === 'line' ? 'line' : 'form';
+  } catch {
+    return 'form';
+  }
+}
+
+/** Per account, as a table's page size is, so two people sharing a browser do not inherit each other's. */
+function bookingWayKey() {
+  return `timepulse_bookingway_${me.user?.id ?? 0}`;
+}
+
+function wireBookingWays() {
+  if (!$('#booking-card')) return;
+
+  $('#booking-mode-form').addEventListener('click', () => chooseBookingWay('form'));
+  $('#booking-mode-line').addEventListener('click', () => chooseBookingWay('line'));
 }
 
 /** Keeps what the booking form holds - all but the date - as a template. */
@@ -8052,11 +8187,31 @@ function renderCalendarGrid(first, last, byDay, marks) {
   $('#calendar-days').replaceChildren(...cells);
   $('#calendar-summary').textContent =
     `${t('cal.monthTotal', 'Month total')}: ${fmtHours(monthTotal)}`;
-  $('#calendar-day-card').hidden = true;
+
+  // A day left open shows what it holds now - an entry corrected or deleted from
+  // its window has just been saved - and closes once it holds nothing.
+  const open = calendarDayOpen;
+
+  if (open && byDay.get(open)?.length) showCalendarDay(open, byDay.get(open));
+  else if (open) closeCalendarDay();
 }
 
-/** Shows the entries behind one day. */
+/** The day whose entries stand in a window over the month, or null. */
+let calendarDayOpen = null;
+
+/**
+ * Shows the entries behind one day, in a window over the month.
+ *
+ * Asked for by the maintainer on 2026-12-02: they opened in a card under the
+ * month, below the fold on most screens, where pressing a day seemed to do
+ * nothing. A correction opened from it stands over it, and the day stays open
+ * underneath, drawn again once the correction is saved.
+ */
 function showCalendarDay(iso, entries) {
+  const card = $('#calendar-day-card');
+  const fresh = calendarDayOpen === null;
+
+  calendarDayOpen = iso;
   $('#calendar-day-title').textContent = fmtDate(iso);
 
   const rows = entries.map((entry) => {
@@ -8094,7 +8249,21 @@ function showCalendarDay(iso, entries) {
   });
 
   fillTable($('#table-calendar-day tbody'), rows, 4, t('ot.empty', 'No bookings in this period.'));
-  $('#calendar-day-card').hidden = false;
+  card.hidden = false;
+  openFormPopup(card, closeCalendarDay);
+
+  // Into the window when it opens, and back into it when a redraw took away
+  // the row a correction had been opened from.
+  if (fresh || !card.contains(document.activeElement)) $('#calendar-day-close').focus();
+}
+
+/** Closes the window of a day, and puts its card back in its place, hidden. */
+function closeCalendarDay() {
+  const card = $('#calendar-day-card');
+
+  calendarDayOpen = null;
+  card.hidden = true;
+  closeFormPopup(card);
 }
 
 function wireCalendar() {
@@ -8113,7 +8282,7 @@ function wireCalendar() {
     calendarMonth = monthOf(todayISO());
     mutate(loadCalendar, null, null);
   });
-  $('#calendar-day-close').addEventListener('click', () => { $('#calendar-day-card').hidden = true; });
+  $('#calendar-day-close').addEventListener('click', closeCalendarDay);
 }
 
 /**
@@ -8704,6 +8873,10 @@ function drawYearMap() {
   const grid = $('#year-tiles');
   grid.replaceChildren(...tiles);
   grid.setAttribute('aria-label', `${$('#year-title').textContent}: ${summary}`);
+
+  // The weeks the year spans, which the tiles and the months above them share
+  // the card's width between.
+  grid.parentElement.style.setProperty('--weeks', String(Math.ceil(tiles.length / 7)));
 
   // Each month's name above the column its first day falls in.
   const months = t('cal.months',
@@ -11554,10 +11727,17 @@ async function submitLogin(e) {
 
   try {
     result = await api('/auth/login', { method: 'POST', body: JSON.stringify(body) });
-  } catch {
+  } catch (err) {
     // The server deliberately does not say which part was wrong, so neither
-    // does the interface.
-    showLogin(t('login.failed', 'Email address or password is not correct.'));
+    // does the interface - except where nothing was wrong. A sign-in turned
+    // away because the installation is out of service is answered 503 rather
+    // than 401 for that reason, and "not correct" sent somebody to reset a
+    // password that worked.
+    const closed = err?.status === 503 && err?.refusal?.maintenance;
+
+    showLogin(closed
+      ? t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.')
+      : t('login.failed', 'Email address or password is not correct.'));
     form.elements.password.value = '';
 
     return;
@@ -11963,7 +12143,7 @@ function forgetTheLastAccount() {
   // draws over them - loadCalendar returns first.
   $('#calendar-days').replaceChildren();
   $('#calendar-summary').textContent = '';
-  $('#calendar-day-card').hidden = true;
+  closeCalendarDay();
 
   // And the greeting, which names whoever it greeted beside their day's hours
   // and last entries, and is drawn again only when somebody arrives on it.
@@ -12376,8 +12556,18 @@ const TOUR_STEPS = [
       + 'arranges and puts away, and it can start this walk again.'),
   },
   {
+    target: '#dock',
+    view: null,
+    media: '(max-width: 900px)',
+    title: () => t('tour.dock.title', 'Everything lives down here'),
+    text: () => t('tour.dock.text',
+      'The greeting, the week, the stopwatch in the middle and the calendar are one press away, '
+      + 'and More holds every other place. You only see the ones your role allows.'),
+  },
+  {
     target: '#tabs',
     view: null,
+    media: '(min-width: 901px)',
     title: () => t('tour.nav.title', 'Everything lives up here'),
     text: () => t('tour.nav.text',
       'These tabs are the whole application. You only see the ones your role allows, '
@@ -12403,17 +12593,6 @@ const TOUR_STEPS = [
       + 'server rather than in this tab.'),
   },
   {
-    target: '#form-quick',
-    view: 'timesheets',
-    permission: 'timesheets:write:own',
-    title: () => t('tour.quick.title', 'Booking in one line'),
-    text: () => t('tour.quick.text',
-      'Write what you did as one line - 2.5h yesterday, a project, a few words - and press '
-      + 'Enter. The line under it says what will be booked. It is read in your browser by a '
-      + 'fixed way of writing, so the same line always books the same, and nothing of it '
-      + 'leaves the installation.'),
-  },
-  {
     target: '#form-timesheet',
     view: 'timesheets',
     permission: 'timesheets:write:own',
@@ -12422,6 +12601,17 @@ const TOUR_STEPS = [
       'Pick a date, enter the hours, done. A project is optional, so hours can be recorded '
       + 'now and sorted later. What you write is what is stored, to the minute: nothing '
       + 'here rounds to a quarter of an hour.'),
+  },
+  {
+    target: '#form-quick',
+    view: 'timesheets',
+    permission: 'timesheets:write:own',
+    title: () => t('tour.quick.title', 'Booking in one line'),
+    text: () => t('tour.quick.text',
+      'The other way to book: write what you did as one line - 2.5h yesterday, a project, a '
+      + 'few words - and press Enter. The line under it says what will be booked. Read by '
+      + 'fixed rules in your browser, the same line always books the same, and none of it '
+      + 'leaves the installation.'),
   },
   {
     target: '#table-timesheets',
@@ -12937,10 +13127,16 @@ const TOUR_STEPS = [
 /** Where we are in the tour, and the steps that apply to this person. */
 let tour = { steps: [], index: 0, active: false };
 
-/** Drops steps this person cannot reach, so the tour never points at nothing. */
+/**
+ * Drops steps this person cannot reach, so the tour never points at nothing - a
+ * step for a width this screen is not at among them: the places to go are a dock
+ * at the foot of a telephone and a row of tabs on a wide screen, and each has a
+ * step that says where it is.
+ */
 function applicableTourSteps() {
   return TOUR_STEPS.filter((step) => {
     if (step.permission && !can(...step.permission.split(','))) return false;
+    if (step.media && !window.matchMedia(step.media).matches) return false;
 
     return tourTargetIsReachable($(step.target));
   });
@@ -13902,6 +14098,16 @@ function putAwayTiles() {
 }
 
 /**
+ * The tiles that stand on the board while it is being customized, in their
+ * order: every one this account may see, the ones put away included, because a
+ * tile put away keeps its place then. A move counts these, so that a tile
+ * moved by a place lands where it is seen to land.
+ */
+function standingTiles() {
+  return dashboardTiles().filter((tile) => !tile.hidden);
+}
+
+/**
  * Puts the tiles in the order an arrangement names: the ones it names first, in
  * its order, then every other in the order the screen ships with - and puts away
  * the ones it names with a "-" before them. A name the screen does not have is
@@ -13942,7 +14148,7 @@ function offerTheShippedOrder() {
 let dashboardEditing = false;
 
 /**
- * Starts customizing the dashboard, or finishes it: the handles, the crosses and
+ * Starts customizing the dashboard, or finishes it: the handles, the eyes and
  * what is said about them come and go with it, and the link that starts it says
  * Done meanwhile. A new page starts with it finished, whatever the last one did.
  */
@@ -13960,29 +14166,15 @@ function customizeDashboard(on) {
 
 /**
  * Offers the dashboard to be customized once any tile is on screen or put away,
- * and while it is: says how the tiles are moved and offers each one put away
- * back, named after its heading, so it follows a heading the script rewrites and
- * the language it is read in.
+ * and while it is says how the tiles are moved. A tile put away is brought back
+ * from where it stands, by the closed eye on it.
  */
 function showTheDashboardFoot() {
-  const away = putAwayTiles();
-  const anything = shownTiles().length > 0 || away.length > 0;
+  const anything = shownTiles().length > 0 || putAwayTiles().length > 0;
   const edit = $('#dashboard-edit');
 
   if (edit) edit.hidden = !anything;
   $('#dashboard-foot').hidden = !dashboardEditing || !anything;
-
-  const list = $('#dashboard-put-away');
-  if (!list) return;
-
-  list.hidden = away.length === 0;
-  list.replaceChildren(list.firstElementChild, ...away.map((tile) => el('button', {
-    type: 'button',
-    class: 'link',
-    id: `tile-back-${tile.dataset.tile}`,
-    text: tile.querySelector('h3')?.textContent.trim() ?? tile.dataset.tile,
-    onclick: () => putTheTileAway(tile, false),
-  })));
 }
 
 /**
@@ -14001,7 +14193,7 @@ function putTheTileAway(tile, away) {
     ? fillIn(t('dashboard.putAwaySaid', '{0}: put away'), [name])
     : fillIn(t('dashboard.backSaid', '{0}: back on the screen'), [name]);
 
-  (away ? $(`#tile-back-${tile.dataset.tile}`) : $(`#tile-grip-${tile.dataset.tile}`))?.focus();
+  (away ? $(`#tile-show-${tile.dataset.tile}`) : $(`#tile-grip-${tile.dataset.tile}`))?.focus();
 }
 
 /**
@@ -14021,28 +14213,28 @@ function keepTheArrangement() {
 }
 
 /**
- * Moves a tile among the ones on screen to the place where answers from its
+ * Moves a tile among the ones standing to the place where answers from its
  * place and how many there are, and says nothing when it is already there.
  */
 function moveTile(tile, where) {
-  const shown = shownTiles();
-  const from = shown.indexOf(tile);
-  const to = Math.max(0, Math.min(shown.length - 1, where(from, shown.length)));
+  const standing = standingTiles();
+  const from = standing.indexOf(tile);
+  const to = Math.max(0, Math.min(standing.length - 1, where(from, standing.length)));
 
   if (from < 0 || to === from) return false;
 
-  if (to > from) shown[to].after(tile);
-  else shown[to].before(tile);
+  if (to > from) standing[to].after(tile);
+  else standing[to].before(tile);
 
   return true;
 }
 
 /** Says where a tile moved by the keyboard now stands, for whoever cannot see it. */
 function sayWhereTheTileIs(tile) {
-  const shown = shownTiles();
+  const standing = standingTiles();
 
   $('#dashboard-said').textContent = fillIn(t('dashboard.moved', '{0}: place {1} of {2}'),
-    [tile.querySelector('h3')?.textContent.trim() ?? '', shown.indexOf(tile) + 1, shown.length]);
+    [tile.querySelector('h3')?.textContent.trim() ?? '', standing.indexOf(tile) + 1, standing.length]);
 }
 
 /** What the arrow keys and the ends do to a tile, by key. */
@@ -14056,29 +14248,62 @@ const TILE_KEYS = {
 };
 
 /**
- * Drags a tile by its handle: it takes the place of the tile under the pointer
- * as the pointer reaches it, and the order is kept when the button is let go -
- * or put back, with Escape. Followed on the document rather than captured by
- * the handle, because moving the tile takes the handle out of the document for
- * a moment, and a capture ends with that.
+ * Drags a tile by its handle, or with a mouse by its face: it takes the place of
+ * the tile under the pointer as the pointer reaches it, and the order is kept
+ * when the button is let go - or put back, with Escape. Followed on the document
+ * rather than captured by the handle, because moving the tile takes the handle
+ * out of the document for a moment, and a capture ends with that.
  */
 function dragTile(tile, start) {
   const board = $('#dashboard');
-  const before = dashboardTiles().map((candidate) => candidate.dataset.tile);
+
+  // With the tiles put away marked, so that Escape puts back exactly this: put
+  // back by name alone, every tile put away came back with it.
+  const before = arrangementOnScreen();
+
+  // A copy of the tile under the pointer, where it was taken hold of, while the
+  // tile itself marks the place it will land. Lifted once the pointer moves, so
+  // that a press on a tile's face that moves nothing shows nothing. Without
+  // ids, which belong to the tile, and kept from a screen reader, which hears
+  // the tile.
+  const box = tile.getBoundingClientRect();
+  const hold = { x: start.clientX - box.left, y: start.clientY - box.top };
+  let ghost = null;
+
+  const lift = () => {
+    ghost = tile.cloneNode(true);
+    ghost.removeAttribute('id');
+    for (const node of ghost.querySelectorAll('[id]')) node.removeAttribute('id');
+    ghost.classList.add('tile-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.width = `${box.width}px`;
+    ghost.style.height = `${box.height}px`;
+    document.body.append(ghost);
+    tile.classList.add('dragging');
+  };
 
   const follow = (move) => {
+    if (!ghost) {
+      if (Math.hypot(move.clientX - start.clientX, move.clientY - start.clientY) < 4) return;
+      lift();
+    }
+
+    ghost.style.left = `${move.clientX - hold.x}px`;
+    ghost.style.top = `${move.clientY - hold.y}px`;
+
     const over = document.elementsFromPoint(move.clientX, move.clientY)
       .map((node) => node.closest('#dashboard > .tile'))
       .find((candidate) => candidate && candidate !== tile && !candidate.hidden);
 
     if (!over) return;
 
-    const shown = shownTiles();
-    if (shown.indexOf(over) > shown.indexOf(tile)) over.after(tile);
+    const standing = standingTiles();
+    if (standing.indexOf(over) > standing.indexOf(tile)) over.after(tile);
     else over.before(tile);
   };
 
   const finish = (putBack) => {
+    ghost?.remove();
     document.removeEventListener('pointermove', follow);
     document.removeEventListener('pointerup', letGo);
     document.removeEventListener('pointercancel', letGo);
@@ -14088,7 +14313,7 @@ function dragTile(tile, start) {
 
     if (putBack) {
       arrangeDashboard(before);
-    } else if (dashboardTiles().map((candidate) => candidate.dataset.tile).join() !== before.join()) {
+    } else if (arrangementOnScreen().join() !== before.join()) {
       keepTheArrangement();
     }
   };
@@ -14101,7 +14326,6 @@ function dragTile(tile, start) {
 
   start.preventDefault();
   board.classList.add('arranging');
-  tile.classList.add('dragging');
   document.addEventListener('pointermove', follow);
   document.addEventListener('pointerup', letGo);
   document.addEventListener('pointercancel', letGo);
@@ -14150,8 +14374,9 @@ function wireDashboard() {
       if (event.button === 0) dragTile(tile, event);
     });
 
-    // Beside the handle, for a tile its owner does not need: it waits under the
-    // tiles to be brought back. Named after the tile as the handle is.
+    // Beside the handle, for a tile its owner does not need: it keeps its place
+    // under a pale ground while the dashboard is being customized, and leaves
+    // the greeting otherwise. Named after the tile as the handle is.
     const hide = el('button', {
       type: 'button',
       class: 'tile-hide',
@@ -14165,9 +14390,39 @@ function wireDashboard() {
     });
 
     hide.setAttribute('aria-labelledby', `${hide.id} ${tile.getAttribute('aria-labelledby')}`);
+    hide.append(spriteIcon('icon-eye', 'tile-eye'));
     hide.addEventListener('click', () => putTheTileAway(tile, true));
 
     tile.querySelector('.welcome-recent-head').append(grip, hide);
+
+    // On a tile put away, over its pale ground: the way to bring it back. First
+    // in the tile, which is where the keyboard reaches it before the rest, and
+    // so that the link stays the last thing in the tile, at its foot.
+    const show = el('button', {
+      type: 'button',
+      class: 'tile-show',
+      id: `tile-show-${tile.dataset.tile}`,
+      'aria-label': t('dashboard.show', 'Bring back'),
+      'data-i18n-aria': 'dashboard.show',
+      'data-i18n-aria-source': 'Bring back',
+      title: t('dashboard.show', 'Bring back'),
+      'data-i18n-title': 'dashboard.show',
+      'data-i18n-title-source': 'Bring back',
+    });
+
+    show.setAttribute('aria-labelledby', `${show.id} ${tile.getAttribute('aria-labelledby')}`);
+    show.append(spriteIcon('icon-eye-off', 'tile-eye'));
+    show.addEventListener('click', () => putTheTileAway(tile, false));
+    tile.prepend(show);
+
+    // A mouse moves a tile by its face too; a finger keeps to the handle, which
+    // scrolls nothing, because its drag on a face is how the page scrolls.
+    tile.addEventListener('pointerdown', (event) => {
+      if (!dashboardEditing || event.button !== 0 || event.pointerType !== 'mouse') return;
+      if (event.target.closest('button, a, input, select, textarea')) return;
+
+      dragTile(tile, event);
+    });
   }
 
   $('#dashboard-edit')?.addEventListener('click', () => customizeDashboard(!dashboardEditing));
@@ -14251,6 +14506,7 @@ function wireWelcome() {
     ['#glance-version-open', 'admin', '#update-card'],
     ['#glance-backup-open', 'admin', '#backup-card'],
     ['#glance-changes-open', 'admin', '#changes-card'],
+    ['#welcome-week-open', 'week', '#week-card'],
   ]) {
     $(button).addEventListener('click', () => openTheCardOn(view, card));
   }
@@ -17186,18 +17442,54 @@ function closeImportDialog(dialog) {
 const importDialogOpeners = new WeakMap();
 
 /**
- * wireImportDialog closes a check by its own way back and by Escape. The file
- * stays chosen, so pressing the check again opens it again.
+ * wireImportDialog gives a check its ways back - its own button, Escape and a
+ * press beside it - and each gives the file up as well, through giveUp, so the
+ * card stands as it did before a file was chosen. The file used to stay chosen
+ * for a second look, until the maintainer found on 2026-12-02 a card still
+ * offering to check a file he had given up.
  */
-function wireImportDialog(dialog) {
+function wireImportDialog(dialog, giveUp) {
   if (!dialog) return;
 
-  dialog.querySelector('.import-close')?.addEventListener('click', () => closeImportDialog(dialog));
-  pressBeside(dialog, () => closeImportDialog(dialog));
+  dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
+  pressBeside(dialog, giveUp);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !dialog.hidden) closeImportDialog(dialog);
+    if (e.key === 'Escape' && !dialog.hidden) giveUp();
   });
+}
+
+/**
+ * importWords is how a check names what a file holds where the file holds only
+ * identifiers. A file of roles heads a column per right with the right's
+ * identifier and names a shipped role by the identifier it is stored under,
+ * with the English the database keeps for its purpose; the legend and the
+ * Roles screen give those their titles and purposes in the reader's language,
+ * and the check does the same, with the identifier as the tooltip because that
+ * is what the file says. A description the file changes is shown as written,
+ * being what the import would write.
+ */
+function importWords(spec) {
+  const plain = { heading: (column) => ({ text: column }), cell: (cells, i) => ({ text: cells[i] || '–' }) };
+  if (spec.key !== 'roles') return plain;
+
+  // The role sheet's own columns come first - name, description, system - and
+  // a column per right after them: see spreadsheet.RoleColumns.
+  const shipped = (name) => cache.roles.find((role) => role.name === name && (role.isSystem || role.isDefault));
+
+  return {
+    heading: (column) => (PERMISSION_TITLES[column] === undefined
+      ? { text: column }
+      : { text: permissionTitle(column), title: column }),
+    cell: (cells, i) => {
+      const role = shipped(cells[0]);
+
+      if (role && i === 0) return { text: roleTitle(role.name), title: role.name };
+      if (role && i === 1 && cells[1] === role.description) return { text: roleDescription(role), title: cells[1] };
+
+      return plain.cell(cells, i);
+    },
+  };
 }
 
 /** Says what is chosen in the time entries' file, and offers the import while anything is. */
@@ -17305,7 +17597,7 @@ function wireWorkbook() {
     closeImportDialog($('#wb-dialog'));
   });
 
-  wireImportDialog($('#wb-dialog'));
+  wireImportDialog($('#wb-dialog'), resetWorkbookCard);
 
   // Through redrawable, because the preview's columns and its refusals are
   // translated and the file it describes is not going to be sent again on a
@@ -18181,7 +18473,7 @@ function addExportsAndImport(spec) {
     }))));
 
   dialog.hidden = true;
-  wireImportDialog(dialog);
+  wireImportDialog(dialog, () => reset());
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',
@@ -18245,11 +18537,12 @@ function addExportsAndImport(spec) {
 
   const preview = (result) => {
     const columns = result?.columns ?? [];
+    const words = importWords(spec);
 
     headRow.replaceChildren(
       choice.head(),
       el('th', { text: t('wb.row', 'Row') }),
-      ...columns.map((column) => el('th', { text: column })),
+      ...columns.map((column) => el('th', words.heading(column))),
       el('th', { text: t('wb.outcome', 'Outcome') }),
     );
 
@@ -18257,7 +18550,7 @@ function addExportsAndImport(spec) {
       el('td', { class: 'num', text: String(row.row) }),
       // Padded to the column count, because a row the file could not be read at
       // all has no cells and would otherwise leave the table ragged.
-      ...columns.map((_, i) => el('td', { text: (row.cells ?? [])[i] || '–' })),
+      ...columns.map((_, i) => el('td', words.cell(row.cells ?? [], i))),
     ]));
 
     fillTable(body, rows, columns.length + 3, t('wb.empty', 'The file has no entries in it.'));
@@ -19079,6 +19372,23 @@ function applyTimerForgotten() {
 }
 
 /**
+ * drawDockClock shows the running time on the dock's stopwatch, hours unpadded
+ * because the face is small, or no time while no clock runs. Called by
+ * renderTimer's every paint, so the dock and the card cannot disagree.
+ */
+function drawDockClock(seconds) {
+  const clock = $('#dock-clock');
+  if (!clock) return;
+
+  const running = seconds !== null;
+  const mm = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+
+  clock.classList.toggle('running', running);
+  $('#dock-clock-time').textContent = running ? `${Math.floor(seconds / 3600)}:${mm}:${ss}` : '';
+}
+
+/**
  * Renders the clock's state.
  *
  * The elapsed time is counted here rather than polled, because a request per
@@ -19108,6 +19418,7 @@ function renderTimer() {
 
   if (!running) {
     $('#timer-elapsed').textContent = '';
+    drawDockClock(null);
 
     if (timerTick) {
       clearInterval(timerTick);
@@ -19136,6 +19447,7 @@ function renderTimer() {
     const ss = String(seconds % 60).padStart(2, '0');
 
     $('#timer-elapsed').textContent = `${hh}:${mm}:${ss}`;
+    drawDockClock(seconds);
 
     // Acted on when it changes, which is once: on the first paint of a clock,
     // and again if one runs on past the limit while the page is open.
@@ -20806,9 +21118,9 @@ function wireNavigationMenu() {
     toggle.focus();
   });
 
-  // The shade beside the drawer is the bar's own ::after, so a press on it
-  // reaches here as a press on the bar: what keeps the drawer open is a press in
-  // it or on its burger, not one anywhere in the bar.
+  // The shade around the menu is the bar's own ::after, so a press on it reaches
+  // here as a press on the bar: what keeps the menu open is a press in it or on
+  // More, not one anywhere in the bar.
   document.addEventListener('click', (e) => {
     if (!navigationMenuIsOpen() || tabs.contains(e.target) || toggle.contains(e.target)) return;
 
@@ -20834,7 +21146,7 @@ function wireNavigationMenu() {
  * Out here rather than a closure inside the wiring because the walk through
  * opens the same fold before pointing into it. Two places setting the class
  * would be two places to remember that the control's aria-expanded says the
- * same thing - and a burger that claims to be closed over an open menu is the
+ * same thing - and a More that claims to be closed over an open menu is the
  * half a screen reader is given.
  */
 function showNavigationMenu(open) {
@@ -20854,6 +21166,47 @@ function showNavigationMenu(open) {
 /** navigationMenuIsOpen answers whether the fold is open. */
 function navigationMenuIsOpen() {
   return $('.topbar')?.classList.contains('nav-open') === true;
+}
+
+/**
+ * wireDock makes a telephone's dock go where it says. More is the navigation's
+ * own toggle, wired with the fold; the places in the dock go through switchView,
+ * which asks of each the permission its tab carries.
+ */
+function wireDock() {
+  const dock = $('#dock');
+  if (!dock) return;
+
+  dock.addEventListener('click', (e) => {
+    const item = e.target.closest('.dock-item[data-view]');
+    if (item) switchView(item.dataset.view);
+  });
+
+  $('#dock-clock')?.addEventListener('click', pressTheDockClock);
+}
+
+/**
+ * pressTheDockClock leads to the stopwatch, and on it presses the card's Start
+ * or Stop and book. The card's own button rather than a request of its own, so
+ * starting and stopping from the dock go through exactly what the card does -
+ * its checks, the window for a clock past what an entry holds, its notices. Not
+ * from another screen: a press that books an entry somebody cannot see being
+ * booked is a press they could not take back.
+ */
+function pressTheDockClock() {
+  const card = $('#timer-card');
+  if (!card) return;
+
+  const onIt = $('#view-timesheets')?.hidden === false && card.closest('[role="tabpanel"]')?.hidden !== true;
+
+  if (!onIt) {
+    switchView('timesheets');
+    openTheTabOf(card);
+
+    return;
+  }
+
+  (runningTimer ? $('#timer-stop') : $('#timer-start'))?.click();
 }
 
 /**
@@ -21140,6 +21493,11 @@ function openTheTabOf(node) {
   const view = panel?.closest('.view');
 
   if (panel?.hidden && view) chooseScreenTab(view, panel.dataset.cardPanel);
+
+  // And the way of booking it is, where the booking card draws the other one -
+  // without keeping it, since nobody chose it.
+  const way = node?.closest('#booking-card > form');
+  if (way) chooseBookingWay(way.id === 'form-quick' ? 'line' : 'form', { remember: false });
 }
 
 /** Whether an element is on a tab of its screen that is not the chosen one. */
@@ -21185,6 +21543,12 @@ function switchView(name) {
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
+
+  // The dock says the same, and More stands for every place the dock does not
+  // show, so a telephone always marks where it is.
+  const docked = $$('#dock [data-view]');
+  docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
+  $('#nav-toggle')?.classList.toggle('current', !docked.some((item) => item.dataset.view === name && !item.hidden));
 
   // In the address bar, so a reload comes back to the same screen and a link to
   // one can be sent to somebody. replaceState rather than assigning to
@@ -22079,6 +22443,7 @@ async function init() {
   try {
     wireForms();
     wireQuickEntry();
+    wireBookingWays();
     wireTOTP();
     wireCalendar();
     wireAbsences();
@@ -22106,6 +22471,7 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wireDock();
     wireAccountMenu();
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');

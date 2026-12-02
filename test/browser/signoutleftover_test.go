@@ -268,6 +268,9 @@ func TestASignOutTakesTheCalendarAndTheGreetingWithIt(t *testing.T) {
 	p.readyWorker()
 	p.bookAnHourOn(t, "A project of somebody else's")
 
+	p.run("be greeted", p.click("#app-title"))
+	p.waitForFilled("#welcome-title")
+
 	// Booked behind the screen's back, so the screen is asked to catch up.
 	p.run("look at the month", chromedp.Evaluate(`void refreshAll()`, nil),
 		p.click(`.tab[data-view="calendar"]`),
@@ -277,10 +280,11 @@ func TestASignOutTakesTheCalendarAndTheGreetingWithIt(t *testing.T) {
 	p.run("open the day", p.click(`#calendar-days .cal-projects`))
 	p.waitShown("#calendar-day-card")
 
-	p.run("be greeted", p.click("#app-title"))
-	p.waitForFilled("#welcome-title")
-
-	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	// With the day's window still open, as a session that ends elsewhere does:
+	// the day opens in a window since 2026-12-02, and the window covers the way
+	// out somebody would press.
+	p.run("sign out", chromedp.Evaluate(`void doLogout()`, nil),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left []string
 
@@ -297,6 +301,7 @@ func TestASignOutTakesTheCalendarAndTheGreetingWithIt(t *testing.T) {
 		}
 
 		if (!document.querySelector('#calendar-day-card').hidden) left.push('the day card is open');
+		if (document.querySelector('.form-overlay')) left.push('a window still stands over the sign-in screen');
 
 		return left;
 	})()`, &left))

@@ -366,6 +366,22 @@ body {
 
 .account.open > .topbar-controls { display: flex; }
 
+/* Whose account it is, at the head of its controls where the bar shows only the
+   initials - on a telephone, see .who there. Hidden where the name is written
+   out beside it, which is everywhere else. */
+.account-head {
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  display: none;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 4px 10px;
+}
+
+.account-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
+
 /* The way out on one line. The automatic minimum above is the widest the
    selects' longest options and the button's longest word make it, so the button
    could still shrink to "Sign" with "out" under it - which it did from 932 to
@@ -542,7 +558,7 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   display: inline-flex;
   font: inherit;
   gap: 7px;
-  padding: 6px 12px;
+  padding: 6px 9px;
 }
 
 /* Where the navigation's marks are kept. Taken out of the flow and given no
@@ -561,24 +577,17 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
    node of a translated element, and an element sitting in that position gets
    overwritten by the new words instead.
 
-   It carries the accent, like the mark beside the title, so the row reads as
-   part of the application rather than as grey furniture. Not in the current
-   tab: that tab is filled with the accent, and an accent-coloured mark on it
-   would be a mark nobody can see. There it takes the colour the label has. */
+   In the colour of its words: grey beside grey words, white on the current
+   tab's neon. Every mark carried the accent until the maintainer chose filled
+   marks on 2026-12-02, drawn that way; how each part of one is drawn is said
+   by its symbol. */
 .tab-icon {
-  color: var(--accent);
-  fill: none;
+  fill: currentColor;
   flex: none;
   height: 16px;
   order: -1;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
   width: 16px;
 }
-
-.tab[aria-current="true"] .tab-icon { color: #fff; }
 
 .tab:hover { color: var(--text); }
 
@@ -671,6 +680,25 @@ main {
 .card-head h2 { margin: 0; }
 
 .filters { display: flex; gap: var(--button-space); flex-wrap: wrap; }
+
+/* Booking, two ways in one card: the switch at its head draws the form or the
+   line and not the other. A correction takes the form out of the card into its
+   window, where this does not reach, so it is drawn there whichever way the
+   card shows - which is why the way is the card's and not a hidden on a form. */
+#booking-card[data-way="line"] > #form-timesheet,
+#booking-card:not([data-way="line"]) > #form-quick { display: none; }
+
+/* In the card, the card's title says what the form is for; the form's own is
+   for the window a correction opens it in. */
+#booking-card > #form-timesheet > #timesheet-form-title { display: none; }
+
+/* The way shown, pressed as the current tab of a screen is. */
+.booking-ways > button[aria-pressed="true"] {
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 4px 14px var(--neon-glow);
+  color: #fff;
+}
 
 .grid {
   display: grid;
@@ -955,16 +983,16 @@ button {
    weak as the rule above, so each of those wins with a rule of its own. The
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)) {
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)) {
   min-height: var(--control);
   padding: 0 22px;
 }
 
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
-button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle,
-  .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)) {
+button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item, .dock-clock,
+  .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -975,8 +1003,8 @@ button:hover { filter: brightness(1.08); }
 /* And lifted a pixel, floating as in the example the maintainer chose - asked
    for on 2026-12-01, when a button only grew lighter under the pointer. Not one
    that is turned off, and not where somebody asked for less motion. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)):hover {
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
   transform: translateY(-1px);
 }
 
@@ -1666,19 +1694,17 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
 .form-popup.wide { width: min(1100px, 100%); }
 
 /* The way to save or give up stays in sight while a long form scrolls inside
-   its window, on the window's own glass: on a telephone the project form's
-   buttons were scrolled out of reach under its fields. Narrow windows only - a
-   wide one's forms fit, but for the role's switches, under which the buttons
-   stand where a role was always saved from. */
-@media (max-width: 900px) {
-  .form-popup > form.card > .row:has(> button[type="submit"]) {
-    background: var(--glass-pinned);
-    bottom: -18px;
-    margin-inline: -18px;
-    padding: 12px 18px;
-    position: sticky;
-    z-index: 1;
-  }
+   its window, on the window's own glass. On a telephone the project form's
+   buttons were scrolled out of reach under its fields; on a laptop the role's
+   stood under its switches, out of sight until every switch had been scrolled
+   past, which the maintainer found on 2026-12-02 - so at every width. */
+.form-popup > form.card > .row:has(> button[type="submit"]) {
+  background: var(--glass-pinned);
+  bottom: -18px;
+  margin-inline: -18px;
+  padding: 12px 18px;
+  position: sticky;
+  z-index: 1;
 }
 body:has(.form-overlay) { overflow: hidden; }
 
@@ -1984,6 +2010,27 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   position: relative;
   text-align: left;
   text-wrap: pretty;
+
+  /* As wide as the cards, its words still in a column of their own: in the
+     page's column, which centres what it holds, a notice took the width of its
+     sentence and stood as a strip over cards twice as wide. */
+  width: 100%;
+}
+
+/* A sentence that has to be read where it stands - who may sign in while the
+   installation is out of service - on a ground of its own, in the screen's
+   text colour. A muted line straight on the backdrop was half lost in its
+   drawing, which the maintainer found on 2026-12-02. */
+.callout {
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: color-mix(in srgb, var(--accent) 12%, var(--glass-pinned));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  padding: 10px 16px;
 }
 
 .banner::before {
@@ -2238,8 +2285,10 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 
 /* Bounded to the card's width so a long notice does not stretch across a wide
- * screen into a single unreadable line. */
-#login-maintenance {
+ * screen into a single unreadable line - and who may still sign in under it,
+ * as wide. */
+#login-maintenance,
+#login-maintenance-who {
   max-width: 680px;
   width: 100%;
 }
@@ -2663,13 +2712,28 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 /* The year as tiles: a column a week and a row a weekday, scrolled sideways on a
  * telephone rather than squeezed. One hue, light to dark, by the hours booked; a
  * public holiday is outlined and a day away outlined in dashes, so neither rests
- * on colour alone. */
+ * on colour alone.
+ *
+ * As wide as the card, as the table under it is: the weeks share the width, a
+ * tile square at whatever width it gets. A tile was twelve pixels at every
+ * width, so on a desktop the year took 742 pixels of a card whose table ran its
+ * whole width, and the maintainer asked on 2026-12-02 for the two to be alike.
+ * Never under ten pixels, at which a telephone scrolls the year and a tablet
+ * held upright still has all of it in view - at twelve the end of December lay
+ * past the card's edge there, behind a swipe nothing announced. The script says
+ * how many weeks the year spans, so the months above share them alike. */
 .year-wrap { overflow-x: auto; padding-bottom: 4px; }
 .year-months,
-.year-tiles { display: grid; gap: 2px; grid-auto-columns: 12px; grid-auto-flow: column; }
+.year-tiles {
+  display: grid;
+  gap: 2px;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(var(--weeks, 53), minmax(10px, 1fr));
+}
 .year-months { color: var(--muted); font-size: 11px; grid-template-rows: 14px; white-space: nowrap; }
-.year-tiles { grid-template-rows: repeat(7, 12px); }
+.year-tiles { grid-template-rows: repeat(7, auto); }
 .year-tile { border-radius: 2px; display: inline-block; height: 12px; width: 12px; }
+.year-tiles > .year-tile { aspect-ratio: 1; height: auto; width: 100%; }
 .year-tile.level-0 { background: color-mix(in srgb, var(--border) 70%, transparent); }
 .year-tile.level-1 { background: color-mix(in srgb, var(--accent) 30%, var(--bg)); }
 .year-tile.level-2 { background: color-mix(in srgb, var(--accent) 48%, var(--bg)); }
@@ -2681,16 +2745,6 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .year-tile.away { outline: 1px dashed var(--text); outline-offset: -1px; }
 .year-tile.today { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Ten pixels a tile on a narrow window, which a tablet held upright is: at twelve
-   the fifty-three weeks came to 742 pixels and the card has 690 there, so the end
-   of December was past its edge behind a swipe nothing announced. At ten they are
-   636, and a telephone still scrolls them. */
-@media (max-width: 900px) {
-  .year-months,
-  .year-tiles { grid-auto-columns: 10px; }
-  .year-tiles { grid-template-rows: repeat(7, 10px); }
-  .year-tile { height: 10px; width: 10px; }
-}
 .year-legend { align-items: center; color: var(--muted); display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px; }
 .cal-away { color: var(--muted); font-size: 11px; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -3641,38 +3695,129 @@ a.tab:hover {
 /* The way into the navigation when it does not fit.
    Nothing above the breakpoint: the points are on screen there, and a control
    that opens what is already open is a control that has to be explained. */
-.nav-toggle { display: none; }
+/* The dock, see its markup: only where the navigation is folded away. */
+.dock { display: none; }
 
 @media (max-width: 900px) {
+  :root { --dock-height: 72px; }
+
   .topbar { gap: 16px; }
 
-  .nav-toggle {
+  /* A pane of the cards' glass floating at the foot of the screen, clear of a
+     telephone's own gesture bar. Above the shade the open menu casts, so More
+     still shows that it is open and closes it again. */
+  .dock {
+    align-items: center;
+    backdrop-filter: blur(18px) saturate(1.5);
+    background: var(--glass);
+    border: 1px solid var(--glass-line);
+    border-radius: 28px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow: var(--float);
+    display: flex;
+    height: var(--dock-height);
+    justify-content: space-around;
+    left: 12px;
+    padding: 0 4px;
+    position: fixed;
+    right: 12px;
+    z-index: 32;
+  }
+
+  .dock-item,
+  .dock-clock {
     align-items: center;
     background: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--text);
+    border: 0;
+    color: var(--muted);
     cursor: pointer;
-    display: inline-flex;
-    flex: none;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    gap: 3px;
     justify-content: center;
-    padding: 7px;
+    min-height: 64px;
+    min-width: 0;
+    padding: 0;
   }
 
-  .nav-toggle svg {
-    fill: none;
-    height: 20px;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-width: 2;
-    width: 20px;
+  /* The mark above the words, in their grey, and in the accent on a pill the
+     accent's tint fills where the place is the one on screen. After the words
+     in the markup, as the tabs' marks are, so a change of language replaces the
+     words alone. */
+  .dock-icon {
+    border-radius: 15px;
+    box-sizing: content-box;
+    fill: currentColor;
+    flex: none;
+    height: 24px;
+    order: -1;
+    padding: 3px 14px;
+    width: 24px;
   }
 
-  .nav-toggle[aria-expanded="true"] {
+  .dock-item[aria-current="true"],
+  .dock-item[aria-expanded="true"],
+  .dock-item.current,
+  .dock-clock[aria-current="true"] { color: var(--text); font-weight: 700; }
+
+  .dock-item[aria-current="true"] .dock-icon,
+  .dock-item[aria-expanded="true"] .dock-icon,
+  .dock-item.current .dock-icon {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    color: var(--accent);
+  }
+
+  /* The stopwatch: a round neon button standing out of the dock, its caption
+     under it on the dock's line. While a clock runs it shows the time, with a
+     square to stop by in place of its mark. */
+  .dock-clock {
+    justify-content: flex-end;
+    padding-bottom: 9px;
+    position: relative;
+  }
+
+  .dock-clock-face {
+    align-items: center;
     background: var(--neon);
-    border-color: transparent;
+    border: 4px solid var(--surface);
+    border-radius: 50%;
+    box-shadow: 0 8px 22px var(--neon-glow);
+    box-sizing: border-box;
     color: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    height: 64px;
+    justify-content: center;
+    left: 50%;
+    position: absolute;
+    top: -30px;
+    transform: translateX(-50%);
+    width: 64px;
   }
+
+  .dock-clock-face .dock-icon { color: #fff; padding: 0; }
+  .dock-clock.running .dock-icon { display: none; }
+
+  .dock-clock.running .dock-clock-face::before {
+    background: #fff;
+    border-radius: 3px;
+    content: '';
+    height: 11px;
+    width: 11px;
+  }
+
+  .dock-clock-time { font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .dock-clock-time:empty { display: none; }
+
+  /* Clear of the dock: the end of a screen scrolls up from under it, and a
+     notice stands above it rather than on it. */
+  body { padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+  .toast-stack { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
 
   /* The points, folded away until asked for.
 
@@ -3688,34 +3833,45 @@ a.tab:hover {
      how many there are. */
   #tabs { display: none; }
 
-  /* Asked for, a drawer, the way a telephone's own applications open theirs: a
-     column at the left under the bar, with the rest of the screen dimmed beside
-     it, where a press closes it. The bar used to unfold to the height of the
-     window instead, which on a telephone covered the screen and left nowhere
-     beside the menu to press.
+  /* Asked for by More, a card of glass standing on the dock, with the rest of
+     the screen dimmed above it, where a press closes it. It was a drawer at the
+     left under the bar while the burger opened it from the top; opened from the
+     foot of the screen, it opens where the thumb already is. Before that the
+     bar unfolded to the height of the window, which on a telephone covered the
+     screen and left nowhere beside the menu to press.
 
-     Never taller than the window: what does not fit scrolls inside the drawer
-     rather than the page under it. Above the page's own layers whether the bar
-     stays at the top or goes with the page, as it does on a short window. */
+     Never taller than the room between the bar and the dock: what does not fit
+     scrolls inside the card rather than the page under it. Above the page's own
+     layers whether the bar stays at the top or goes with the page, as it does
+     on a short window. */
   .topbar.nav-open #tabs {
     backdrop-filter: blur(18px);
     background: color-mix(in srgb, var(--surface) 88%, transparent);
-    border-right: 1px solid var(--border);
-    bottom: 0;
+    border: 1px solid var(--glass-line);
+    border-radius: 26px;
+    bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
     display: flex;
     flex-direction: column;
     flex-wrap: nowrap;
     gap: 2px;
-    left: 0;
+    left: 12px;
+    max-height: calc(100dvh - var(--topbar-height, 0px) - var(--dock-height) - 40px - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 12px;
     position: fixed;
-    top: var(--topbar-height, 0);
-    width: min(320px, 84vw);
+    right: 12px;
     z-index: 31;
   }
+
+  /* What the dock holds is not repeated behind More - where the dock shows it.
+     A place whose dock button a role withholds while it keeps the tab stays
+     behind More, or it would be nowhere: the time entries, for an account that
+     may read them and keeps no stopwatch. */
+  .topbar:has(.dock-item[data-view="week"]:not([hidden])) #tabs .tab[data-view="week"],
+  .topbar:has(.dock-item[data-view="calendar"]:not([hidden])) #tabs .tab[data-view="calendar"],
+  .topbar:has(#dock-clock:not([hidden])) #tabs .tab[data-view="timesheets"] { display: none; }
 
   .topbar.nav-open::after {
     background: rgb(0 0 0 / 0.4);
@@ -3761,8 +3917,8 @@ a.tab:hover {
     width: min(320px, calc(100% - 40px));
   }
 
-  /* Each group wraps rather than widening the bar: the burger, the mark and a
-     logo on the left, the account's name on the right. */
+  /* Each group wraps rather than widening the bar: the mark and a logo on the
+     left, the account on the right. */
   .topbar-side { flex-wrap: wrap; }
 
   /* Back to one wrapping row. The columns of the wide bar would squeeze the
@@ -3777,10 +3933,59 @@ a.tab:hover {
   .topbar-side:empty { display: none; }
   .topbar-side-end { justify-content: flex-start; }
 
-  /* A line of its own here, so nothing to cut it short for. */
+  /* Where nothing stands for the name - sign-in switched off - it has a line of
+     its own, so nothing to cut it short for. */
   .who { margin-left: 0; max-width: none; text-align: left; white-space: normal; }
-}
 
+  /* The account as its initials, at the end of the first row beside the title.
+     Written out, the name and the role took a row of their own, and the bar was
+     125 pixels tall on every screen where 65 hold everything; the first name
+     alone broke the row again at 360 pixels. Drawn from data-initials rather
+     than written into the button, and the words hidden from sight but not from
+     a screen reader, so the button is still named by the account's whole name.
+     Chosen by the maintainer on 2026-12-01. */
+  .topbar-side-end:has(> .account > .who[data-initials]) { margin-left: auto; }
+
+  .who[data-initials] {
+    align-items: center;
+    background: var(--neon);
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    display: inline-flex;
+    flex: none;
+    font-size: 15px;
+    font-weight: 600;
+    height: 44px;
+    justify-content: center;
+    letter-spacing: 0.02em;
+    padding: 0;
+    width: 44px;
+  }
+
+  .who[data-initials]::before { content: attr(data-initials) / ""; }
+  .who[data-initials]::after { display: none; }
+
+  .who[data-initials] > * {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .who[data-initials]:hover,
+  .who[data-initials][aria-expanded="true"] {
+    background: var(--neon);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  /* Under the initials, from the bar's right edge, and headed by the name and
+     the role they stand for. */
+  .account:has(> .who[data-initials]) > .topbar-controls { left: auto; right: 20px; }
+  .account:has(> .who[data-initials]) .account-head { display: flex; }
+}
 /* A line of air over the buttons, so Save and New are not the next thing after
    the switches. They sit above the legend rather than below it: pressing view
    jumps to the rights, and the way out of a role that is only being shown has
@@ -3842,7 +4047,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   gap: 12px;
 }
 
-/* The heading takes the room, so what follows it - a total, a link, the handle
+/* The heading takes the room, so what follows it - a total, the handle
    - stands at the right. */
 .welcome-recent-head h3 {
   flex: 1;
@@ -3998,38 +4203,27 @@ input[readonly]:focus, textarea[readonly]:focus {
 .tile-grip:hover,
 .tile-grip:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
 
-/* The cross a tile is put away with, beside its handle and the same size, drawn
-   rather than a character for the reason the handle's dots are. */
+/* The eye a tile is put away with, beside its handle and the same height: open
+   on a tile on the greeting, closed on one put away, the pair of a switch. */
 .tile-hide {
+  align-items: center;
   background: none;
   border-radius: 6px;
   color: var(--muted);
+  display: inline-flex;
   flex: none;
   height: 28px;
+  justify-content: center;
   padding: 0;
-  position: relative;
-  width: 24px;
+  width: 28px;
 }
 
-.tile-hide::before,
-.tile-hide::after {
-  background: currentColor;
-  border-radius: 1px;
-  content: '';
-  height: 2px;
-  left: 50%;
-  position: absolute;
-  top: 50%;
-  width: 12px;
-}
-
-.tile-hide::before { transform: translate(-50%, -50%) rotate(45deg); }
-.tile-hide::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.dashboard-area.editing .tile.put-away .tile-hide { visibility: hidden; }
 
 .tile-hide:hover,
 .tile-hide:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
 
-/* The handles and the crosses only while the dashboard is being customized: the
+/* The handles and the eyes only while the dashboard is being customized: the
    screen is opened to read figures, and arranging them is the exception. */
 .dashboard-area:not(.editing) :is(.tile-grip, .tile-hide) { display: none; }
 
@@ -4065,18 +4259,80 @@ input[readonly]:focus, textarea[readonly]:focus {
 }
 
 /* A tile its owner put away. A class of its own rather than hidden, which the
-   rights decide and every reading of the account sets again. */
-.dashboard > .tile.put-away { display: none; }
+   rights decide and every reading of the account sets again. Gone from the
+   greeting, and while the dashboard is being customized kept in its place under
+   a pale ground with the closed eye that brings it back - where it stood in a
+   list of links under the tiles, away from where it had been, until the
+   maintainer asked on 2026-12-02 for it to stay where it was. */
+.dashboard-area:not(.editing) .dashboard > .tile.put-away { display: none; }
 
-/* The tiles put away, each a link that brings it back, on one line that wraps. */
-.dashboard-put-away { display: flex; flex-wrap: wrap; gap: var(--button-space, 12px); align-items: baseline; }
+.dashboard-area.editing .dashboard > .tile { position: relative; }
 
-/* While a tile is dragged: it is marked as the one moving, and nothing on the
-   board is selected or shows a hand that points. */
+.dashboard-area.editing .dashboard > .tile.put-away::after {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: 1;
+}
+
+.tile-show { display: none; }
+
+.dashboard-area.editing .tile.put-away .tile-show {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  box-shadow: var(--float);
+  color: var(--accent);
+  display: flex;
+  height: 56px;
+  justify-content: center;
+  left: 50%;
+  padding: 0;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  z-index: 2;
+}
+
+.tile-eye {
+  fill: none;
+  height: 22px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 22px;
+}
+
+.tile-show .tile-eye { height: 28px; width: 28px; }
+
+/* With a mouse a tile is moved by its face as well as by its handle; a finger
+   keeps to the handle, because its drag on a tile's face scrolls the page. */
+@media (hover: hover) {
+  .dashboard-area.editing .dashboard > .tile { cursor: grab; }
+}
+
+/* While a tile is dragged: it is marked as the place it will land, a copy of it
+   follows the pointer, and nothing on the board is selected or shows a hand that
+   points. */
 .dashboard.arranging,
 .dashboard.arranging * { cursor: grabbing; user-select: none; }
 
-.tile.dragging { opacity: 0.6; outline: 2px dashed var(--accent); outline-offset: 2px; }
+.tile.dragging { opacity: 0.45; outline: 2px dashed var(--accent); outline-offset: 2px; }
+
+.tile-ghost {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.25);
+  margin: 0;
+  opacity: 0.94;
+  pointer-events: none;
+  position: fixed;
+  transform: rotate(1.2deg);
+  z-index: 50;
+}
 
 /* Under the tiles, as far from them as a button keeps from anything: the board's
    own 20 pixels under it, less 8. */
@@ -4133,7 +4389,19 @@ input[readonly]:focus, textarea[readonly]:focus {
    Padded so that its words stand at least a line under what is above them, with
    the tile's gap, as the link to the Android app does - the measure since
    2026-12-01. */
-.glance-tile > button.link { margin: auto 0 0 -6px; padding: 6px; }
+.tile > button.link { align-self: flex-start; margin: auto 0 0 -6px; padding: 6px; }
+
+/* The week and the last entries as columns too, so their link stands at their
+   foot where the figure tiles keep theirs - on 2026-12-02 the last entries had
+   theirs in their heading and the week had none. They have no gap, whose space
+   their own margins already give, so what stands above the link keeps the
+   button space under it instead. */
+.welcome-week,
+.welcome-recent { display: flex; flex-direction: column; }
+
+.welcome-week > .week-bars,
+.welcome-recent > .welcome-recent-list,
+.welcome-recent > p.muted { margin-bottom: var(--button-space); }
 
 /* Big enough to hit with a thumb.
 
@@ -4162,8 +4430,8 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
-  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)),
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);

@@ -211,7 +211,7 @@ func TestTheFoldsStandTheSameSpaceAtEveryWidth(t *testing.T) {
 		p.run("a window of "+at, chromedp.EmulateViewport(size.w, size.h, how...))
 
 		p.run("open the time entries", chromedp.Evaluate(`switchView('timesheets')`, nil))
-		p.showTabOf("#form-quick")
+		p.bookInOneLine()
 		p.waitShown("#form-quick .quick-how")
 		p.checkFolds(t, "the time entries at "+at)
 

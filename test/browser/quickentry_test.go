@@ -118,7 +118,7 @@ func TestAQuickEntryBooksThroughTheForm(t *testing.T) {
 	const line = `#form-quick input[name="line"]`
 
 	p.run("open the time entries", p.click(`.tab[data-view="timesheets"]`))
-	p.showTabOf("#form-quick")
+	p.bookInOneLine()
 
 	// Without hours: said, and nothing booked.
 	p.run("write a line without hours", chromedp.SendKeys(line, "Kundentermin", chromedp.ByQuery))
@@ -197,7 +197,7 @@ func TestAQuickEntrysLineFollowsTheLanguage(t *testing.T) {
 	p.readyWorker()
 
 	p.run("open the time entries", p.click(`.tab[data-view="timesheets"]`))
-	p.showTabOf("#form-quick")
+	p.bookInOneLine()
 	p.run("write a booking", chromedp.SendKeys(`#form-quick input[name="line"]`, "2,5h gestern Kundentermin", chromedp.ByQuery))
 	p.waitForText("#quick-preview", "2.50 h")
 
@@ -205,10 +205,11 @@ func TestAQuickEntrysLineFollowsTheLanguage(t *testing.T) {
 	p.waitForText("#quick-preview", "2,50 Std.")
 }
 
-// The button that books a line stands where the booking form below it puts its
-// own: in a row of its own under the field, at the field's left edge. It stood
-// at the end of the field, the one button on the tab to be looked for at the
-// right.
+// The button that books a line stands where the booking form puts its own: in
+// a row of its own under the field, at the field's left edge. It stood at the
+// end of the field, the one button on the tab to be looked for at the right.
+// The two share a card since 2026-12-02 and are drawn one at a time, so each is
+// measured with its way chosen.
 func TestAQuickEntrysButtonStandsWhereTheBookingFormsDoes(t *testing.T) {
 	t.Parallel()
 
@@ -216,7 +217,8 @@ func TestAQuickEntrysButtonStandsWhereTheBookingFormsDoes(t *testing.T) {
 	p.readyWorker()
 
 	p.run("open the time entries", p.click(`.tab[data-view="timesheets"]`))
-	p.showTabOf("#form-quick")
+	p.showTabOf("#form-timesheet")
+	p.waitShown("#form-timesheet")
 
 	type placed struct {
 		Left      float64 `json:"left"`
@@ -224,16 +226,13 @@ func TestAQuickEntrysButtonStandsWhereTheBookingFormsDoes(t *testing.T) {
 		InActions bool    `json:"inActions"`
 	}
 
-	var layout struct {
-		Quick   placed `json:"quick"`
-		Booking placed `json:"booking"`
-	}
+	// How far the submit button stands right of the form's leftmost field, and
+	// how far under its lowest one.
+	measure := func(selector string) placed {
+		var got placed
 
-	p.evalJSON(`JSON.stringify((() => {
-		// How far the submit button stands right of the form's leftmost field,
-		// and how far under its lowest one.
-		const measure = (selector) => {
-			const form = document.querySelector(selector);
+		p.evalJSON(`JSON.stringify((() => {
+			const form = document.querySelector('`+selector+`');
 			const fields = [...form.querySelectorAll('input:not([type="hidden"]), select, textarea')]
 				.map((field) => field.getBoundingClientRect()).filter((box) => box.width > 0);
 			const button = form.querySelector('button[type="submit"]');
@@ -244,10 +243,21 @@ func TestAQuickEntrysButtonStandsWhereTheBookingFormsDoes(t *testing.T) {
 				below: box.top - Math.max(...fields.map((field) => field.bottom)),
 				inActions: Boolean(button.closest('.form-actions')),
 			};
-		};
+		})())`, &got)
 
-		return { quick: measure('#form-quick'), booking: measure('#form-timesheet') };
-	})())`, &layout)
+		return got
+	}
+
+	var layout struct {
+		Quick   placed
+		Booking placed
+	}
+
+	layout.Booking = measure("#form-timesheet")
+
+	p.bookInOneLine()
+
+	layout.Quick = measure("#form-quick")
 
 	if !layout.Booking.InActions || math.Abs(layout.Booking.Left) > 1 || layout.Booking.Below <= 0 {
 		t.Fatalf("the booking form's own button measures %+v, so this is not measuring what it was written for", layout.Booking)

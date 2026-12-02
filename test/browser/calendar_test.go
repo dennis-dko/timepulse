@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
 // Clicking a time entry in the calendar has to open it for correcting.
@@ -107,5 +108,69 @@ func TestACalendarEntryOpensForEditing(t *testing.T) {
 	// correction the window is gone, or it was never closed.
 	if p.whereFormStands("#form-timesheet").InPopup {
 		t.Error("the correction's window still stands over the calendar after saving")
+	}
+}
+
+// A day chosen in the calendar opens in a window over the month, and stays
+// open, showing what it holds now, while one of its entries is corrected.
+//
+// Asked for by the maintainer on 2026-12-02: the day's entries opened in a card
+// under the month, below the fold on most screens, where pressing a day seemed
+// to do nothing. Escape closes the window on top and only that one - with the
+// correction open over the day, every window listening for the key closed at
+// once.
+func TestAChosenDayOpensInAWindow(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	p.run("book an entry",
+		chromedp.Click(`.tab[data-view="timesheets"]`, chromedp.ByQuery),
+		chromedp.WaitVisible("#form-timesheet", chromedp.ByID),
+		chromedp.SetValue(`#form-timesheet input[name="durationHours"]`, "3.5", chromedp.ByQuery),
+		p.click(`#form-timesheet button[type="submit"]`),
+	)
+
+	p.run("open today in the calendar",
+		chromedp.Click(`.tab[data-view="calendar"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(".cal-day.has-entries", chromedp.ByQuery),
+		p.click(".cal-day.has-entries"),
+		chromedp.WaitVisible("#table-calendar-day tbody tr.clickable", chromedp.ByQuery),
+	)
+
+	if where := p.whereFormStands("#calendar-day-card"); !where.InPopup || !where.Covers || !where.Modal {
+		t.Fatalf("the chosen day stands %+v, want it in a window over the month", where)
+	}
+
+	// The correction opens over the day, and Escape gives up the correction alone.
+	p.run("open the entry", p.click("#table-calendar-day tbody tr.clickable td"))
+	p.waitShown("#form-timesheet")
+	p.run("give the correction up", chromedp.KeyEvent(kb.Escape))
+	p.waitFor("the correction to close", func() bool { return !p.whereFormStands("#form-timesheet").InPopup })
+
+	if where := p.whereFormStands("#calendar-day-card"); !where.InPopup || !p.visible("#calendar-day-card") {
+		t.Fatalf("Escape on the correction closed the day under it as well: the day stands %+v", where)
+	}
+
+	// Corrected, the day shows the entry as it is now.
+	p.run("open the entry again", p.click("#table-calendar-day tbody tr.clickable td"))
+	p.waitShown("#form-timesheet")
+	p.run("correct the hours",
+		chromedp.SetValue(`#form-timesheet input[name="durationHours"]`, "4.25", chromedp.ByQuery),
+		p.click(`#form-timesheet button[type="submit"]`),
+	)
+	p.waitForText("#table-calendar-day tbody", "4.25")
+
+	if !p.whereFormStands("#calendar-day-card").InPopup {
+		t.Error("the day's window closed when one of its entries was corrected")
+	}
+
+	p.run("close the day", chromedp.KeyEvent(kb.Escape))
+	p.waitFor("the day's window to close", func() bool { return !p.whereFormStands("#calendar-day-card").InPopup })
+
+	if p.visible("#calendar-day-card") || p.count(".form-overlay") != 0 {
+		t.Errorf("after closing, the day is shown: %v, and %d windows stand over the screen",
+			p.visible("#calendar-day-card"), p.count(".form-overlay"))
 	}
 }

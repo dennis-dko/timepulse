@@ -36,10 +36,12 @@
 
   <!-- The navigation's marks, drawn once and used by reference.
 
-       One family: the same 24-unit box, the same stroke weight, the same round
-       ends, so nine tabs read as one row rather than as nine borrowed pictures.
-       They carry the text colour, which is what makes them right in both
-       appearances and white in the tab that is current, without a second rule.
+       One family: the same 24-unit box, each a filled shape with what it shows
+       cut out of it, so ten tabs read as one row rather than as ten borrowed
+       pictures - the maintainer's choice on 2026-12-02 of three looks drawn side
+       by side, over the lines they had been drawn with. They carry the colour of
+       the words beside them, which is what makes them right in both appearances
+       and white in the tab that is current, without a second rule.
 
        Marked hidden from assistive technology: the tab already says what it is,
        and a tab that announces "image, calendar, Calendar" is worse than one
@@ -67,49 +69,136 @@
         </g>
       </symbol>
 
+      <!-- Drawn filled, each a shape with what it shows cut out of it: the lines
+           of a sheet, the bars of a week, the hands of a clock. A cut is a hole
+           through a mask rather than white paint, so it shows whatever the mark
+           stands on - glass, the neon of the current tab or of the stopwatch,
+           the dark look - where white paint would be a white detail on all of
+           them. -->
       <symbol id="icon-timesheets" viewBox="0 0 24 24">
-        <path d="M3 6h10M3 12h6.5M3 18h4.5"/>
-        <circle cx="16.5" cy="15.5" r="5.2"/><path d="M16.5 12.6v2.9l2 1.3"/>
+        <mask id="icon-timesheets-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 7.8h5.2M7 11.3h3M16.8 14.2v2.3l1.6 1"/>
+            <circle cx="16.8" cy="16.4" r="5.4"/>
+          </g>
+        </mask>
+        <g fill="currentColor" mask="url(#icon-timesheets-cut)">
+          <rect x="3.5" y="3" width="12.5" height="16" rx="3.2"/>
+          <circle cx="16.8" cy="16.4" r="5.4"/>
+        </g>
       </symbol>
       <symbol id="icon-week" viewBox="0 0 24 24">
-        <rect x="3" y="5" width="18" height="14.5" rx="2.5"/>
-        <path d="M3 10.2h18M9 10.2v9.3M15 10.2v9.3"/>
+        <mask id="icon-week-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M3.5 9.4h17M8 13.8v3M12 12.8v4M16 14.8v2" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <rect x="3.5" y="4" width="17" height="16.5" rx="3.8" fill="currentColor" mask="url(#icon-week-cut)"/>
       </symbol>
       <symbol id="icon-calendar" viewBox="0 0 24 24">
-        <rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>
-        <path d="M3.5 10h17M8 3v4M16 3v4"/>
-        <circle cx="12" cy="15.2" r="1.9" fill="currentColor" stroke="none"/>
+        <mask id="icon-calendar-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M3.5 9.6h17" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="10" y="13" width="4.4" height="4" rx="1.2" fill="#000"/>
+        </mask>
+        <g mask="url(#icon-calendar-cut)">
+          <rect x="3.5" y="4.5" width="17" height="16" rx="3.8" fill="currentColor"/>
+          <path d="M8 2.6v3.2M16 2.6v3.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
       </symbol>
       <symbol id="icon-overtime" viewBox="0 0 24 24">
-        <circle cx="11" cy="14" r="6.8"/><path d="M11 10.4V14l2.4 1.5"/>
-        <path d="M18.5 3.6v4.8M16.1 6h4.8"/>
+        <mask id="icon-overtime-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M11 9.4v3.8l2.6 1.7" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <g mask="url(#icon-overtime-cut)">
+          <circle cx="11" cy="13.2" r="8" fill="currentColor"/>
+          <path d="M19.2 2.8v4.4M17 5h4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
       </symbol>
       <symbol id="icon-projects" viewBox="0 0 24 24">
-        <path d="M3.5 7.6a2 2 0 0 1 2-2h3.4l2.1 2.7h7.5a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>
+        <mask id="icon-projects-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M3.2 10.4h17.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <path d="M3.2 7.4a3.2 3.2 0 0 1 3.2-3.2h3.2l2.3 2.6h5.7a3.2 3.2 0 0 1 3.2 3.2v7.6a3.2 3.2 0 0 1-3.2 3.2H6.4a3.2 3.2 0 0 1-3.2-3.2z" fill="currentColor" mask="url(#icon-projects-cut)"/>
       </symbol>
       <symbol id="icon-users" viewBox="0 0 24 24">
-        <rect x="2.5" y="5" width="19" height="14" rx="2.6"/>
-        <circle cx="8.2" cy="11" r="2.2"/>
-        <path d="M4.8 16.4a3.6 3.6 0 0 1 6.8 0"/>
-        <path d="M14.6 10h4.6M14.6 14h3.2"/>
+        <g fill="currentColor">
+          <circle cx="9" cy="8.6" r="3.6"/><path d="M3 19.6a6 6 0 0 1 12 0z"/>
+          <circle cx="17" cy="9.6" r="2.8"/><path d="M15.4 19.6h5.8a4.6 4.6 0 0 0-6.4-4.3 7.3 7.3 0 0 1 .6 4.3z"/>
+        </g>
       </symbol>
       <symbol id="icon-roles" viewBox="0 0 24 24">
-        <path d="M12 2.8 20 6v6.1c0 4.5-3.2 7.8-8 9.1-4.8-1.3-8-4.6-8-9.1V6z"/>
-        <path d="m8.8 11.9 2.3 2.4 4.3-4.7"/>
+        <mask id="icon-roles-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="m8.7 12 2.4 2.5 4.5-4.8" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <path d="M12 2.8 19.8 5.8v5.8c0 4.8-3.2 8.2-7.8 9.8-4.6-1.6-7.8-5-7.8-9.8V5.8z" fill="currentColor" mask="url(#icon-roles-cut)"/>
       </symbol>
       <symbol id="icon-report" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="8.6"/>
-        <path d="M12 3.4V12h8.6"/>
+        <mask id="icon-report-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M8 16.2v-3M12 16.2V8.4M16 16.2v-5.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4.8" fill="currentColor" mask="url(#icon-report-cut)"/>
       </symbol>
       <symbol id="icon-account" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9"/>
-        <circle cx="12" cy="9.8" r="3.2"/>
-        <path d="M5.9 19.1a7 7 0 0 1 12.2 0"/>
+        <mask id="icon-account-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="#000">
+            <circle cx="12" cy="10" r="3.4"/><path d="M6.4 18.6a7.4 7.4 0 0 1 11.2 0 9 9 0 0 1-11.2 0z"/>
+          </g>
+        </mask>
+        <circle cx="12" cy="12" r="9.4" fill="currentColor" mask="url(#icon-account-cut)"/>
       </symbol>
       <symbol id="icon-admin" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="4"/>
-        <path d="M12 5.6V2.8M12 21.2v-2.8M18.4 12H21.2M2.8 12h2.8"/>
-        <path d="m16.5 7.5 2-2M5.5 18.5l2-2M16.5 16.5l2 2M5.5 5.5l2 2"/>
+        <mask id="icon-admin-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="#000">
+            <circle cx="14" cy="7" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="16" cy="17" r="1.1"/>
+          </g>
+        </mask>
+        <g mask="url(#icon-admin-cut)">
+          <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <g fill="currentColor">
+            <circle cx="14" cy="7" r="2.8"/><circle cx="9" cy="12" r="2.8"/><circle cx="16" cy="17" r="2.8"/>
+          </g>
+        </g>
+      </symbol>
+      <!-- What a telephone's dock adds to the navigation's own marks: the
+           greeting, the way to every other place, and the stopwatch. -->
+      <symbol id="icon-home" viewBox="0 0 24 24">
+        <mask id="icon-home-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M10 20.4v-4a2 2 0 0 1 4 0v4" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <path d="M3.6 10.2 12 3.4l8.4 6.8v8.7a2.2 2.2 0 0 1-2.2 2.2H5.8a2.2 2.2 0 0 1-2.2-2.2z" fill="currentColor" mask="url(#icon-home-cut)"/>
+      </symbol>
+      <symbol id="icon-more" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <rect x="4" y="4" width="6.8" height="6.8" rx="2.2"/><rect x="13.2" y="4" width="6.8" height="6.8" rx="2.2"/>
+          <rect x="4" y="13.2" width="6.8" height="6.8" rx="2.2"/><rect x="13.2" y="13.2" width="6.8" height="6.8" rx="2.2"/>
+        </g>
+      </symbol>
+      <symbol id="icon-stopwatch" viewBox="0 0 24 24">
+        <mask id="icon-stopwatch-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M12 13.6V9.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <g mask="url(#icon-stopwatch-cut)">
+          <circle cx="12" cy="13.6" r="8" fill="currentColor"/>
+          <path d="M10 2.6h4M12 2.6v3.2M18.6 6.4l1.5-1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+      </symbol>
+      <!-- The eye a tile on the greeting is put away with, and the closed one
+           that brings it back: lines, as the pair of a switch, not places to
+           go. -->
+      <symbol id="icon-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="icon-eye-off" viewBox="0 0 24 24">
+        <path d="M3 12.5c2.2 2.6 5.2 4.2 9 4.2s6.8-1.6 9-4.2M5.8 15.3l-1.6 2.2M10 16.6l-.5 2.6M14 16.6l.5 2.6M18.2 15.3l1.6 2.2"/>
       </symbol>
       <!-- The marks a notice opens with: done, and something that went wrong - a
            shape as well as a colour, so the two are told apart without either. -->
@@ -132,16 +221,6 @@
          fitTheBar decides and the stylesheet describes at .topbar. -->
     <div class="topbar-row">
       <span class="topbar-side">
-        <!-- The way to the navigation on a screen too narrow to hold it on the
-             bar, and to nothing else: the appearance, the language and the way
-             out are behind the account's name at every width. Hidden above the
-             breakpoint, where the navigation is on the bar. -->
-        <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false"
-                aria-controls="tabs" data-i18n-aria="nav.menu" aria-label="Menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M4 7h16M4 12h16M4 17h16"/>
-          </svg>
-        </button>
         <!-- What stands where a logo would, until one is uploaded.
         
              It was this application's own mark, and only one of it and the one
@@ -209,11 +288,15 @@
              at every width. Three controls beside a name made the bar too wide
              to hold the navigation on the same line, and they are chosen
              rarely; the name answers a question without being pressed, so it is
-             what stays in view. -->
+             what stays in view - as its initials on a telephone, see .who
+             there. -->
         <div class="account" id="account">
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
           <div id="topbar-controls" class="topbar-controls">
+            <!-- Whose account it is, where the bar shows only its initials.
+                 Filled by loadMe, and empty while sign-in is switched off. -->
+            <p id="account-head" class="account-head"></p>
             <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
               <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
               <option value="light" data-i18n="theme.light">Light</option>
@@ -225,6 +308,31 @@
         </div>
       </span>
     </div>
+
+    <!-- The places to go on a screen too narrow to hold them on the bar: a dock
+         at the foot of the screen, where a thumb reaches, the way a telephone's
+         own applications keep theirs. The greeting, the week, the stopwatch in
+         the middle, the calendar, and More for every other place - which opens
+         the navigation above, so there is one list of places and one rule for
+         who sees which. Chosen by the maintainer on 2026-12-01 from four drawn
+         ways to do it, in place of the burger. Hidden above the breakpoint,
+         where the navigation is on the bar; in the bar's markup so that it
+         stands in the bar's layer, above the page and under every window. -->
+    <nav id="dock" class="dock" data-i18n-aria="dock.label" aria-label="Main places">
+      <button type="button" class="dock-item" data-view="welcome" data-i18n="dock.start">Start<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg></button>
+      <button type="button" class="dock-item" data-view="week" data-perm="timesheets:read:own" data-own-only data-i18n="nav.week">Week<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-week"/></svg></button>
+      <!-- The stopwatch, with its running time while a clock runs. It leads to
+           the stopwatch, and pressed there it presses the card's Start or Stop
+           and book: see pressTheDockClock. The time is its description rather
+           than part of its name, so the name a reader hears - and the word the
+           app's camera looks for - stays Stopwatch while a clock runs. -->
+      <button type="button" id="dock-clock" class="dock-clock" data-view="timesheets" data-perm="timesheets:write:own" data-own-only aria-describedby="dock-clock-time">
+        <span class="dock-clock-face" aria-hidden="true"><svg class="dock-icon" focusable="false"><use href="#icon-stopwatch"/></svg><span id="dock-clock-time" class="dock-clock-time"></span></span>
+        <span class="dock-clock-caption" data-i18n="dock.clock">Stopwatch</span>
+      </button>
+      <button type="button" class="dock-item" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
+      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg></button>
+    </nav>
   </header>
 
   <!-- A stack rather than one slot: two failures in a row used to show only the
@@ -491,7 +599,7 @@
     <!-- Who may still sign in, beside the installation's own notice. Without it
          somebody refused reads "back at 14:00" and tries their password again,
          because nothing on the screen says the refusal is not about them. -->
-    <p id="login-maintenance-who" class="muted" hidden data-i18n="maint.signInWho">Only administrators can sign in while this lasts.</p>
+    <p id="login-maintenance-who" class="callout" hidden data-i18n="maint.signInWho">Only administrators can sign in while this lasts.</p>
     <!-- That the installation cannot be reached, where that is why nobody is
          signed in: the installed application opens from what sw.js kept, and
          without this the form would read as a session that ended. -->
@@ -615,6 +723,8 @@
             <p class="welcome-week-today" id="welcome-week-today"></p>
             <div class="meter" id="welcome-today-meter"><span class="seg taken"></span></div>
             <ol class="week-bars" id="welcome-week-bars"></ol>
+            <button type="button" class="link" id="welcome-week-open"
+                    data-i18n="nav.week">Week</button>
           </section>
 
           <!-- The figures somebody comes back for, each leading to the card that
@@ -660,11 +770,11 @@
                    aria-labelledby="welcome-recent-title">
             <div class="welcome-recent-head">
               <h3 id="welcome-recent-title" data-i18n="welcome.recent">Your last entries</h3>
-              <button type="button" class="link" id="welcome-recent-all"
-                      data-i18n="welcome.recentAll">All time entries</button>
             </div>
             <ul class="welcome-recent-list" id="welcome-recent-list"></ul>
             <p class="muted" id="welcome-recent-empty" hidden data-i18n="welcome.recentNone">Nothing recorded in the last 90 days.</p>
+            <button type="button" class="link" id="welcome-recent-all"
+                    data-i18n="welcome.recentAll">All time entries</button>
           </section>
 
           <!-- How the installation stands, for whoever may run it: the version it
@@ -706,14 +816,12 @@
         </div>
 
         <!-- While the dashboard is being customized: how the tiles are moved and
-             put away, said once under them; the tiles put away, each to be brought
-             back; and the way back to the arrangement the screen ships with,
-             offered only once there is another. -->
+             put away, said once under them, and the way back to the arrangement
+             the screen ships with, offered only once there is another. A tile
+             put away keeps its place meanwhile, under a pale ground with the
+             closed eye that brings it back. -->
         <div class="dashboard-foot" id="dashboard-foot" hidden>
-          <p class="muted" data-i18n="dashboard.hint">Move a tile by dragging its handle, or with the arrow keys on the handle. Put away one you do not need with its cross; it waits here to be brought back.</p>
-          <p class="dashboard-put-away" id="dashboard-put-away" hidden>
-            <span class="muted" data-i18n="dashboard.putAway">Put away:</span>
-          </p>
+          <p class="callout" data-i18n="dashboard.hint">Move a tile by dragging it – with a finger, by its handle – or with the arrow keys on its handle. Put away one you do not need with its eye; it keeps its place here, and a press on the closed eye brings it back.</p>
           <button type="button" class="link" id="dashboard-reset" hidden
                   data-i18n="dashboard.reset">Back to the original arrangement</button>
         </div>
@@ -829,65 +937,86 @@
         </form>
       </div>
 
-      <!-- A booking written as one line, read in this browser by a fixed way of
-           writing rather than guessed at, so nothing of it leaves the
-           installation. Enter fills the form below with what was read and books
-           it the way the form books - for the account on screen, kept on the
-           device without a connection - so the two cannot book differently.
-           Kept out of the drafts: a line already booked, put back by a reload,
-           would book a second time at the next Enter. -->
-      <form method="post" id="form-quick" class="card form" data-perm="timesheets:write:own" data-tab="record" data-no-draft>
-        <h2 data-i18n="quick.title">Booking in one line</h2>
-        <div class="grid">
-          <label class="wide" data-i18n="quick.line">What you did<input type="text" name="line" maxlength="2000"
-                 autocomplete="off" data-i18n-placeholder="quick.example"
-                 placeholder="2.5h yesterday Website relaunch #meeting Client call"></label>
+      <!-- Booking, two ways in one card: the form, and the line. The switch at its
+           head chooses which is drawn, and the browser keeps the choice for the
+           account; both stay in the page, because the line books through the
+           form. They were two cards one under the other, for one thing done two
+           ways, until the maintainer asked on 2026-12-02 for one card with a
+           switch. -->
+      <div class="card" id="booking-card" data-perm="timesheets:write:own" data-tab="record" data-way="form">
+        <div class="card-head">
+          <h2 id="booking-title" data-i18n="ts.book">Book time</h2>
+          <div class="filters booking-ways" id="booking-modes" role="group" aria-label="How to book"
+               data-i18n-aria="ts.ways">
+            <button type="button" class="secondary" id="booking-mode-form" aria-pressed="true"
+                    aria-controls="form-timesheet" data-i18n="ts.way.form">Form</button>
+            <button type="button" class="secondary" id="booking-mode-line" aria-pressed="false"
+                    aria-controls="form-quick" data-i18n="ts.way.line">One line</button>
+          </div>
         </div>
-        <div class="form-actions">
-          <button type="submit" data-i18n="action.book">Book</button>
-          <p class="quick-preview muted" id="quick-preview" role="status"></p>
-        </div>
-        <details class="quick-how">
-          <summary data-i18n="quick.how">How to write it</summary>
-          <ul class="muted">
-            <li data-i18n="quick.how.hours">Hours with their unit - 2.5h, 2h30, 90min - or the time worked: 9-11:30.</li>
-            <li data-i18n="quick.how.day">A day: today, yesterday, a weekday such as monday, or a date such as 23.11. - today if none is named.</li>
-            <li data-i18n="quick.how.project">A project by its name, or by @ and the beginning of it: @web - none if none is named.</li>
-            <li data-i18n="quick.how.rest">Everything else is the description, #activities included.</li>
-          </ul>
-        </details>
-      </form>
 
-      <form method="post" id="form-timesheet" class="card form" data-perm="timesheets:write:own" data-tab="record">
-        <h2 id="timesheet-form-title" data-i18n="ts.book">Book time</h2>
-        <input type="hidden" name="id">
-        <!-- Shown once somebody has kept a template. Choosing one fills the
-             fields below and books nothing - that is still the button. Unnamed,
-             so it is never part of what the form sends or of its draft. -->
-        <div class="grid" id="ts-template-row" data-own-only hidden>
-          <label class="wide" data-i18n="tpl.fill">Fill in from a template<select id="ts-template"></select></label>
-        </div>
-        <div class="grid">
-          <label data-i18n="field.projectOptional">Project (optional)<select name="projectId"></select>
-          </label>
-          <label data-i18n="field.date">Date<input type="date" name="date" required>
-          </label>
-          <!-- step="any", because the point of recording time is recording the
-               time that was worked. step="0.25" did not round anything - it made
-               the browser refuse the submit outright, so 1.37 h could not be
-               entered at all while the API accepted it perfectly well from a
-               token client. min matches the API and the OpenAPI document. -->
-          <label data-i18n="field.hours">Hours<input type="number" name="durationHours" step="any" min="0.01" max="24" required>
-          </label>
-          <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional">
-          </label>
-        </div>
-        <div class="form-actions">
-          <button type="submit" id="timesheet-submit" data-i18n="action.book">Book</button>
-          <button type="button" class="secondary" id="ts-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
-          <button type="button" class="link" id="timesheet-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
-        </div>
-      </form>
+        <form method="post" id="form-timesheet" class="form" data-perm="timesheets:write:own">
+          <!-- The form's own title, for the window a correction opens it in; in
+               the card, the card's says what it is for. -->
+          <h2 id="timesheet-form-title" data-i18n="ts.book">Book time</h2>
+          <input type="hidden" name="id">
+          <!-- Shown once somebody has kept a template. Choosing one fills the
+               fields below and books nothing - that is still the button. Unnamed,
+               so it is never part of what the form sends or of its draft. -->
+          <div class="grid" id="ts-template-row" data-own-only hidden>
+            <label class="wide" data-i18n="tpl.fill">Fill in from a template<select id="ts-template"></select></label>
+          </div>
+          <div class="grid">
+            <label data-i18n="field.projectOptional">Project (optional)<select name="projectId"></select>
+            </label>
+            <label data-i18n="field.date">Date<input type="date" name="date" required>
+            </label>
+            <!-- step="any", because the point of recording time is recording the
+                 time that was worked. step="0.25" did not round anything - it made
+                 the browser refuse the submit outright, so 1.37 h could not be
+                 entered at all while the API accepted it perfectly well from a
+                 token client. min matches the API and the OpenAPI document. -->
+            <label data-i18n="field.hours">Hours<input type="number" name="durationHours" step="any" min="0.01" max="24" required>
+            </label>
+            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="timesheet-submit" data-i18n="action.book">Book</button>
+            <button type="button" class="secondary" id="ts-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
+            <button type="button" class="link" id="timesheet-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+
+        <!-- A booking written as one line, read in this browser by a fixed way of
+             writing rather than guessed at, so nothing of it leaves the
+             installation. Enter fills the form below with what was read and books
+             it the way the form books - for the account on screen, kept on the
+             device without a connection - so the two cannot book differently.
+             Kept out of the drafts: a line already booked, put back by a reload,
+             would book a second time at the next Enter. -->
+        <form method="post" id="form-quick" class="form" data-perm="timesheets:write:own" data-no-draft>
+          <div class="grid">
+            <label class="wide" data-i18n="quick.line">What you did<input type="text" name="line" maxlength="2000"
+                   autocomplete="off" data-i18n-placeholder="quick.example"
+                   placeholder="2.5h yesterday Website relaunch #meeting Client call"></label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" data-i18n="action.book">Book</button>
+            <button type="button" class="secondary" id="quick-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
+            <p class="quick-preview muted" id="quick-preview" role="status"></p>
+          </div>
+          <details class="quick-how">
+            <summary data-i18n="quick.how">How to write it</summary>
+            <ul class="muted">
+              <li data-i18n="quick.how.hours">Hours with their unit - 2.5h, 2h30, 90min - or the time worked: 9-11:30.</li>
+              <li data-i18n="quick.how.day">A day: today, yesterday, a weekday such as monday, or a date such as 23.11. - today if none is named.</li>
+              <li data-i18n="quick.how.project">A project by its name, or by @ and the beginning of it: @web - none if none is named.</li>
+              <li data-i18n="quick.how.rest">Everything else is the description, #activities included.</li>
+            </ul>
+          </details>
+        </form>
+      </div>
 
       <div class="card" id="entries-card" data-tab="entries">
         <div class="card-head">
@@ -1129,6 +1258,8 @@
         </div>
       </div>
 
+      <!-- The entries of a day chosen in the month, opened in a window over it;
+           its place on the month's tab is where the card waits meanwhile. -->
       <div class="card" id="calendar-day-card" data-tab="month" hidden>
         <div class="card-head">
           <h2 id="calendar-day-title"></h2>
@@ -1534,7 +1665,7 @@
              role: the switches are fixed while a shipped role is open, and the
              button that unlocks them was nowhere on screen. -->
         <div class="row">
-          <button type="submit" data-i18n="action.save">Save</button>
+          <button type="submit" id="role-submit" data-i18n="action.create">Create</button>
           <button type="button" id="role-done" hidden data-i18n="action.done">Done</button>
           <button type="button" class="link" id="role-reset" data-i18n="action.cancel">Cancel</button>
         </div>
