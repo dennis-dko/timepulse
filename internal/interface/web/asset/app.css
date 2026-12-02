@@ -577,24 +577,17 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
    node of a translated element, and an element sitting in that position gets
    overwritten by the new words instead.
 
-   It carries the accent, like the mark beside the title, so the row reads as
-   part of the application rather than as grey furniture. Not in the current
-   tab: that tab is filled with the accent, and an accent-coloured mark on it
-   would be a mark nobody can see. There it takes the colour the label has. */
+   In the colour of its words: grey beside grey words, white on the current
+   tab's neon. Every mark carried the accent until the maintainer chose filled
+   marks on 2026-12-02, drawn that way; how each part of one is drawn is said
+   by its symbol. */
 .tab-icon {
-  color: var(--accent);
-  fill: none;
+  fill: currentColor;
   flex: none;
   height: 16px;
   order: -1;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
   width: 16px;
 }
-
-.tab[aria-current="true"] .tab-icon { color: #fff; }
 
 .tab:hover { color: var(--text); }
 
@@ -3727,22 +3720,18 @@ a.tab:hover {
     padding: 0;
   }
 
-  /* The mark above the words, in a pill the accent's tint fills where the place
-     is the one on screen. After the words in the markup, as the tabs' marks
-     are, so a change of language replaces the words alone. */
+  /* The mark above the words, in their grey, and in the accent on a pill the
+     accent's tint fills where the place is the one on screen. After the words
+     in the markup, as the tabs' marks are, so a change of language replaces the
+     words alone. */
   .dock-icon {
     border-radius: 15px;
     box-sizing: content-box;
-    color: var(--accent);
-    fill: none;
+    fill: currentColor;
     flex: none;
     height: 24px;
     order: -1;
     padding: 3px 14px;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
     width: 24px;
   }
 
@@ -3753,7 +3742,10 @@ a.tab:hover {
 
   .dock-item[aria-current="true"] .dock-icon,
   .dock-item[aria-expanded="true"] .dock-icon,
-  .dock-item.current .dock-icon { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+  .dock-item.current .dock-icon {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    color: var(--accent);
+  }
 
   /* The stopwatch: a round neon button standing out of the dock, its caption
      under it on the dock's line. While a clock runs it shows the time, with a
