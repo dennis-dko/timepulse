@@ -7152,6 +7152,38 @@ function wireQuickEntry() {
     booking.requestSubmit();
   });
 
+  $('#quick-template-save')?.addEventListener('click', saveLineAsTemplate);
+}
+
+/**
+ * Keeps a line as a template, as the form's fields can be kept: its project, its
+ * hours and its words, without its day. Asked for by the maintainer on
+ * 2026-12-02. A line naming a project there is no knowing keeps nothing, and
+ * the line under it says why; one with no hours keeps the rest, as a template
+ * kept from the form may.
+ */
+function saveLineAsTemplate() {
+  const form = $('#form-quick');
+  if (!form) return;
+
+  const read = readQuickEntry(form.elements.line.value, todayISO(), cache.projects);
+
+  drawQuickPreview();
+
+  if (read.problems.some((problem) => problem.code !== 'noHours')) {
+    form.elements.line.focus();
+
+    return;
+  }
+
+  const body = {
+    projectId: read.project ? read.project.id : null,
+    durationHours: read.hours,
+    description: read.description || null,
+  };
+
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
+    t('tpl.saved', 'Saved as a template'), loadTemplates);
 }
 
 /**
@@ -12578,8 +12610,9 @@ const TOUR_STEPS = [
     text: () => t('tour.quick.text',
       'The switch at the head of the card shows the other way: write what you did as one '
       + 'line - 2.5h yesterday, a project, a few words - and press Enter. The line under it '
-      + 'says what will be booked. It is read in your browser by a fixed way of writing, so '
-      + 'the same line always books the same, and nothing of it leaves the installation.'),
+      + 'says what will be booked, and a line can be kept as a template too. It is read in '
+      + 'your browser by a fixed way of writing, so the same line always books the same, and '
+      + 'nothing of it leaves the installation.'),
   },
   {
     target: '#table-timesheets',

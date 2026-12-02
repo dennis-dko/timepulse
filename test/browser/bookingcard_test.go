@@ -104,3 +104,65 @@ func TestBothWaysOfBookingShareOneCard(t *testing.T) {
 		t.Errorf("after the correction the card shows %+v, want the line it was left on", got)
 	}
 }
+
+// A line can be kept as a template, as the form's fields can: its project, its
+// hours and its words, without the day. A line naming a project there is no
+// knowing keeps nothing and says why.
+//
+// Asked for by the maintainer on 2026-12-02.
+func TestALineCanBeKeptAsATemplate(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var project int
+
+	p.awaitJSON(`(async () => {
+		const made = await api('/projects', { method: 'POST', body: JSON.stringify({
+			name: 'Website relaunch', startDate: todayISO().slice(0, 4) + '-01-01' }) });
+		await loadProjects();
+		return made.id;
+	})()`, &project)
+
+	const line = `#form-quick input[name="line"]`
+
+	p.run("open the time entries", p.click(`.tab[data-view="timesheets"]`))
+	p.bookInOneLine()
+
+	p.run("write a line nobody can read a project from", chromedp.SendKeys(line, "1h @nowhere", chromedp.ByQuery))
+	p.run("keep it as a template", p.click("#quick-template-save"))
+	p.waitForText("#quick-preview", "nowhere")
+
+	// Read once nothing is on its way, so a save that was sent has landed.
+	p.atRest()
+
+	var none int
+
+	p.awaitJSON(`api('/me/templates').then((answer) => answer.items.length)`, &none)
+
+	if none != 0 {
+		t.Fatalf("a line naming no project there is kept %d templates", none)
+	}
+
+	p.run("write a line", chromedp.Evaluate(`document.querySelector('#form-quick input[name="line"]').value = ''`, nil),
+		chromedp.SendKeys(line, "2,5h Website relaunch #meeting Kundentermin", chromedp.ByQuery))
+	p.run("keep it as a template", p.click("#quick-template-save"))
+
+	var kept []struct {
+		Project     int     `json:"projectId"`
+		Hours       float64 `json:"durationHours"`
+		Description string  `json:"description"`
+	}
+
+	p.waitFor("the template to be kept", func() bool {
+		p.awaitJSON(`api('/me/templates').then((answer) => answer.items)`, &kept)
+
+		return len(kept) > 0
+	})
+
+	if len(kept) != 1 || kept[0].Project != project || kept[0].Hours != 2.5 || kept[0].Description != "#meeting Kundentermin" {
+		t.Errorf("the line was kept as %+v, want one template for project %d, 2.5 hours, \"#meeting Kundentermin\"",
+			kept, project)
+	}
+}
