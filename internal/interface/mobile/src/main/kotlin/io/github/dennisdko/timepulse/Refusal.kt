@@ -23,6 +23,7 @@ class TokenRefused(message: String) : Refused(message)
  */
 val refusalValues: Map<String, Map<Int, String>> = mapOf(
     "archiveNeedsCompleted" to mapOf(0 to "statusName"),
+    "entryExists" to mapOf(0 to "fmtDate"),
     "notFound" to mapOf(0 to "entityName"),
     "overDailyLimit" to mapOf(2 to "fmtDate"),
     "projectClosedForBooking" to mapOf(1 to "statusName"),
