@@ -272,17 +272,21 @@ func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
 	}
 }
 
-// On a telephone the account is its initials, beside the title in the bar's
-// first row, and its name and role head the controls it opens.
+// The account is its initials in a circle, beside the title in the bar's first
+// row on a telephone, and its name and role head the controls it opens - at
+// every width.
 //
-// The name and the role had a row of their own there, because they did not fit
-// beside the burger, the mark and the title: the bar was 125 pixels tall on
-// every screen, where 65 hold everything. The maintainer chose the initials on
+// On a telephone the name and the role had a row of their own, because they did
+// not fit beside the burger, the mark and the title: the bar was 125 pixels tall
+// on every screen, where 65 hold everything. The maintainer chose the initials on
 // 2026-12-01 from pictures of three ways to do it. A first name alone fitted at
 // 390 pixels and broke the row again at 360, and a longer one would at any
-// width; two letters fit whatever somebody is called. The button still carries
-// the whole name for a screen reader, and on a wide screen it stays written out.
-func TestOnAPhoneTheAccountIsItsInitialsBesideTheTitle(t *testing.T) {
+// width; two letters fit whatever somebody is called. On a wide screen the name
+// stayed written out until 2026-12-02, when the role in a German bar at 1,280
+// pixels was cut to "Benu..." and the maintainer chose the round mark there too,
+// with a picture of the account's own in place of the initials where there is
+// one. The button still carries the whole name for a screen reader.
+func TestTheAccountIsItsInitialsAndItsMenuNamesIt(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -404,14 +408,17 @@ func TestOnAPhoneTheAccountIsItsInitialsBesideTheTitle(t *testing.T) {
 
 	p.run("a laptop", chromedp.EmulateViewport(1280, 800))
 
-	if a := read(); !drawsNothing(a.Drawn) || a.Width < 100 {
-		t.Errorf("1280px: the account is %.0f pixels wide and the bar draws %s, want the name written out", a.Width, a.Drawn)
+	if a := read(); a.Initials != "EM" || drawsNothing(a.Drawn) || a.Width < 44 ||
+		a.Width-a.Height > 1 || a.Height-a.Width > 1 {
+		t.Errorf("1280px: the account is %.0f by %.0f pixels and the bar draws %s, want EM in a circle",
+			a.Width, a.Height, a.Drawn)
 	}
 
 	p.run("open the account", p.click("#who"))
 
-	if p.visible("#account-head") {
-		t.Errorf("1280px: the open account repeats the name written beside it")
+	if head := p.text("#account-head"); !p.visible("#account-head") ||
+		!strings.Contains(head, "Erika Mustermann") || !strings.Contains(head, "User") {
+		t.Errorf("1280px: the open account says %q, want the name and the role", head)
 	}
 }
 

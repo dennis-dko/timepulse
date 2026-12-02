@@ -366,9 +366,9 @@ body {
 
 .account.open > .topbar-controls { display: flex; }
 
-/* Whose account it is, at the head of its controls where the bar shows only the
-   initials - on a telephone, see .who there. Hidden where the name is written
-   out beside it, which is everywhere else. */
+/* Whose account it is, at the head of its controls, the bar showing only the
+   account's round mark - see .who[data-initials]. Hidden where there is no
+   account to name, an installation without sign-in. */
 .account-head {
   border-bottom: 1px solid var(--border);
   color: var(--muted);
@@ -381,6 +381,8 @@ body {
 }
 
 .account-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
+
+.account:has(> .who[data-initials]) .account-head { display: flex; }
 
 /* The way out on one line. The automatic minimum above is the widest the
    selects' longest options and the button's longest word make it, so the button
@@ -2041,15 +2043,103 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   }
 }
 
-/* Where the bar has room to spare an ordinary account is no longer cut: at 12em
-   "Erika · Benutzer & Administrator" lost its last letters even at 2,560 pixels.
-   From 1,800 rather than from 1,440, where the bar had room in this machine's
-   face: in the CI runner's wider one the right-hand column then needed more than
-   its half at 1,600, and the title stood 25 pixels left of the middle. */
-@media (min-width: 1800px) {
-  .who { max-width: 22em; }
-}
 .who strong { color: var(--text); font-weight: 600; }
+
+/* The account as a round mark at the end of the bar, at every width: its picture
+   where it has one, its initials where it has not. The maintainer's choice on
+   2026-12-02, after the name and the role written out were cut to "Benu..." in
+   a German bar at 1,280 pixels; on a telephone it had been the initials since
+   2026-12-01, where the name and the role took a row of their own. The name,
+   the role and the way out are in the menu it opens. Drawn from data-initials
+   rather than written into the button, and the words kept in it, hidden from
+   sight but not from a screen reader, so the button is named by the account's
+   whole name. The rule above stays for an installation without sign-in, where
+   the bar says so in words. */
+.who[data-initials] {
+  align-items: center;
+  background: var(--neon);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  height: 44px;
+  justify-content: center;
+  letter-spacing: 0.02em;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  width: 44px;
+}
+
+.who[data-initials]::before { content: attr(data-initials) / ""; }
+.who[data-initials]::after { display: none; }
+
+.who[data-initials] > :not(.who-picture) {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.who[data-initials][aria-expanded="true"] {
+  background: var(--neon);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+@media (hover: hover) {
+  .who[data-initials]:hover {
+    background: var(--neon);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+/* The picture fills the round, its initials gone from behind it. */
+.who[data-picture] { background: var(--surface); }
+.who[data-picture]::before { content: none; }
+.who[data-picture][aria-expanded="true"] { background: var(--surface); }
+
+@media (hover: hover) {
+  .who[data-picture]:hover { background: var(--surface); }
+}
+
+.who-picture {
+  border-radius: 50%;
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+/* The picture on My account, round as the bar draws it and large enough to be
+   judged, with the initials standing in until there is one. */
+.picture-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--button-space);
+}
+
+.picture-preview {
+  align-items: center;
+  background: var(--neon);
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 30px;
+  font-weight: 600;
+  height: 96px;
+  justify-content: center;
+  overflow: hidden;
+  width: 96px;
+}
+
+.picture-preview > img { display: block; height: 100%; object-fit: cover; width: 100%; }
 
 .muted { color: var(--muted); font-size: 13px; }
 
@@ -4036,60 +4126,11 @@ a.tab {
      its own, so nothing to cut it short for. */
   .who { margin-left: 0; max-width: none; text-align: left; white-space: normal; }
 
-  /* The account as its initials, at the end of the first row beside the title.
-     Written out, the name and the role took a row of their own, and the bar was
-     125 pixels tall on every screen where 65 hold everything; the first name
-     alone broke the row again at 360 pixels. Drawn from data-initials rather
-     than written into the button, and the words hidden from sight but not from
-     a screen reader, so the button is still named by the account's whole name.
-     Chosen by the maintainer on 2026-12-01. */
+  /* The account's round mark at the end of the first row beside the title -
+     see .who[data-initials] - and its menu under it, from the bar's right edge. */
   .topbar-side-end:has(> .account > .who[data-initials]) { margin-left: auto; }
 
-  .who[data-initials] {
-    align-items: center;
-    background: var(--neon);
-    border: 0;
-    border-radius: 50%;
-    color: #fff;
-    display: inline-flex;
-    flex: none;
-    font-size: 15px;
-    font-weight: 600;
-    height: 44px;
-    justify-content: center;
-    letter-spacing: 0.02em;
-    padding: 0;
-    width: 44px;
-  }
-
-  .who[data-initials]::before { content: attr(data-initials) / ""; }
-  .who[data-initials]::after { display: none; }
-
-  .who[data-initials] > * {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-    width: 1px;
-  }
-
-  .who[data-initials][aria-expanded="true"] {
-    background: var(--neon);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-
-  @media (hover: hover) {
-    .who[data-initials]:hover {
-      background: var(--neon);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-    }
-  }
-
-  /* Under the initials, from the bar's right edge, and headed by the name and
-     the role they stand for. */
   .account:has(> .who[data-initials]) > .topbar-controls { left: auto; right: 20px; }
-  .account:has(> .who[data-initials]) .account-head { display: flex; }
 }
 /* A line of air over the buttons, so Save and New are not the next thing after
    the switches. They sit above the legend rather than below it: pressing view
