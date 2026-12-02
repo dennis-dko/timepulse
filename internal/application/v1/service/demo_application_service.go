@@ -217,7 +217,7 @@ func (s *DemoService) Seed(ctx context.Context, language string) (DemoSummary, e
 		description := demoText(words, template.project, template.description)
 		hours := template.hours
 
-		if _, err := s.templates.Keep(ctx, model.EntryTemplate{
+		if _, _, err := s.templates.Keep(ctx, model.EntryTemplate{
 			UserID: admin.ID, ProjectID: &ids[template.project], DurationHours: &hours, Description: &description,
 		}); err != nil {
 			return summary, fmt.Errorf("keeping the template %q: %w", description, err)

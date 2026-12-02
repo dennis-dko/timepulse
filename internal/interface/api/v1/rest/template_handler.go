@@ -24,12 +24,14 @@ func NewTemplateHandler(templates *service.TemplateService, authz *Authorizer) *
 }
 
 // TemplateResponse is one template. Each of its three parts is null where it
-// fills nothing in.
+// fills nothing in. AlreadyKept answers a save of a template that was kept
+// already, and is left out everywhere else.
 type TemplateResponse struct {
 	ID            uint     `json:"id"`
 	ProjectID     *uint    `json:"projectId"`
 	DurationHours *float64 `json:"durationHours"`
 	Description   *string  `json:"description"`
+	AlreadyKept   bool     `json:"alreadyKept,omitempty"`
 }
 
 // TemplateRequest is a template to keep: any of the three, at least one of them.
@@ -69,7 +71,7 @@ func (h *TemplateHandler) List(c *gofr.Context) (any, error) {
 }
 
 // Save handles POST /api/v1/me/templates, which keeps a template - or answers
-// with the one already kept that fills the form the same way.
+// with the one already kept that fills the form the same way, saying so.
 func (h *TemplateHandler) Save(c *gofr.Context) (any, error) {
 	principal, err := h.authz.Require(c, model.PermTimesheetWriteOwn)
 	if err != nil {
@@ -81,7 +83,7 @@ func (h *TemplateHandler) Save(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	kept, err := h.templates.Keep(c, model.EntryTemplate{
+	kept, already, err := h.templates.Keep(c, model.EntryTemplate{
 		UserID:        principal.User.ID,
 		ProjectID:     req.ProjectID,
 		DurationHours: req.DurationHours,
@@ -91,7 +93,10 @@ func (h *TemplateHandler) Save(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newTemplateResponse(*kept), nil
+	answer := newTemplateResponse(*kept)
+	answer.AlreadyKept = already
+
+	return answer, nil
 }
 
 // Delete handles DELETE /api/v1/me/templates/{id}.

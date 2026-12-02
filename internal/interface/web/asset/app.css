@@ -1921,6 +1921,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 .toast-note.ok .toast-icon,
 .toast-note.ok .toast-timer { color: #2e9e5b; }
 
+.toast-note.info .toast-icon,
+.toast-note.info .toast-timer { color: var(--accent); }
+
 .toast-note.error { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 
 .toast-note.error .toast-icon,

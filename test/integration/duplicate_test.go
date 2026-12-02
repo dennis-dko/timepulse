@@ -21,6 +21,37 @@ func codeOf(r response) string {
 	return envelope.Error.Code
 }
 
+// A template saved again is said to be kept already.
+//
+// The second save was always answered with the template already kept rather than
+// a second one, but in words nobody could tell from the first answer: the page
+// said "Saved as a template" both times, and somebody who saved a template they
+// had just chosen from the list believed they now had two. The maintainer asked
+// on 2026-12-02 to be told it is there already.
+func TestATemplateSavedAgainSaysItWasAlreadyKept(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	daily := map[string]any{"durationHours": 0.25, "description": "Daily"}
+
+	var first, again struct {
+		ID          uint `json:"id"`
+		AlreadyKept bool `json:"alreadyKept"`
+	}
+
+	worker.must(worker.api(http.MethodPost, "/me/templates", daily), http.StatusCreated, http.StatusOK).Data(t, &first)
+	worker.must(worker.api(http.MethodPost, "/me/templates", daily), http.StatusCreated, http.StatusOK).Data(t, &again)
+
+	if first.AlreadyKept {
+		t.Error("the first save of a template says it was kept already")
+	}
+
+	if !again.AlreadyKept || again.ID != first.ID {
+		t.Errorf("the same template saved again answered %+v, want template %d said to be kept already", again, first.ID)
+	}
+}
+
 // A second project of the same name is refused, for whoever already has one.
 //
 // A project is found by its name wherever somebody types one: in a file of

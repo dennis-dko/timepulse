@@ -1446,8 +1446,9 @@ function toast(message, kind = 'ok', detail = '') {
 
   const timer = el('span', { class: 'toast-timer', 'aria-hidden': 'true' });
 
-  note.append(spriteIcon(kind === 'error' ? 'icon-toast-error' : 'icon-toast-ok', 'toast-icon'),
-    body, dismiss, timer);
+  const mark = { error: 'icon-toast-error', info: 'icon-toast-info' }[kind] ?? 'icon-toast-ok';
+
+  note.append(spriteIcon(mark, 'toast-icon'), body, dismiss, timer);
   stack.append(note);
 
   // Stacked rather than replaced. A single slot meant two failures in a row
@@ -7379,8 +7380,20 @@ function saveLineAsTemplate() {
     description: read.description || null,
   };
 
-  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
-    t('tpl.saved', 'Saved as a template'), loadTemplates);
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }), null, sayTemplateKept);
+}
+
+/**
+ * Says what keeping a template did. The same one asked for again is the one
+ * already kept, and is said to be there - "saved" both times made somebody who
+ * saved a template just chosen from the list believe there were two of it, which
+ * the maintainer asked about on 2026-12-02.
+ */
+async function sayTemplateKept(kept) {
+  if (kept?.alreadyKept) toast(t('tpl.exists', 'This template is kept already.'), 'info');
+  else toast(t('tpl.saved', 'Saved as a template'), 'ok');
+
+  await loadTemplates();
 }
 
 /**
@@ -7440,8 +7453,7 @@ function saveAsTemplate() {
     description: description.value.trim() || null,
   };
 
-  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
-    t('tpl.saved', 'Saved as a template'), loadTemplates);
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }), null, sayTemplateKept);
 }
 
 /** Forgets the templates the picker and the card showed, for an account that has signed out. */

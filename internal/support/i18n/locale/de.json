@@ -1521,6 +1521,7 @@
   "tpl.closed": "ihr Projekt nimmt keine Buchungen an",
   "tpl.deleted": "Vorlage gelöscht",
   "tpl.empty": "Noch keine Vorlagen.",
+  "tpl.exists": "Diese Vorlage gibt es schon.",
   "tpl.fill": "Aus einer Vorlage ausfüllen",
   "tpl.hint": "Buchungen, die du oft machst, gespeichert mit „Als Vorlage speichern“ im Formular oben. Eine Vorlage füllt das Formular nur aus: Gebucht wird erst, wenn du auf „Buchen“ drückst.",
   "tpl.one": "Vorlage",
