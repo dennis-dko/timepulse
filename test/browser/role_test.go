@@ -260,7 +260,9 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 	}
 
 	// The buttons come after the switches and before the legend, with a line of
-	// air over them.
+	// air over them - measured where they stand in the form, scrolled to its end,
+	// because since 2026-12-02 they stay at the window's foot while the switches
+	// scroll past them.
 	//
 	// Under the legend they were a screen and a half below where this jump lands,
 	// which is what made the application look unable to create a role at all: the
@@ -274,10 +276,14 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 	}
 
 	p.evalJSON(`JSON.stringify((() => {
+		const form = document.querySelector('#form-role');
+		const was = form.scrollTop;
+		form.scrollTop = form.scrollHeight;
 		const rights = document.querySelector('#form-role .perms').getBoundingClientRect();
 		const buttons = document.querySelector('#form-role .row');
 		const box = buttons.getBoundingClientRect();
 		const legend = document.querySelector('#permission-legend');
+		form.scrollTop = was;
 
 		return {
 			air: box.top - rights.bottom,

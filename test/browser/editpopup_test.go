@@ -307,3 +307,77 @@ func TestALongFormKeepsItsButtonsInSightInItsWindow(t *testing.T) {
 		t.Error("the buttons stay in sight on no ground of their own, so the fields scroll through them")
 	}
 }
+
+// Every window with something to save shows its way to save and to give up
+// directly, at every width, and names creating Create and correcting Save.
+//
+// Asked for by the maintainer on 2026-12-02. The role's window stood its
+// buttons under its switches, out of sight on a laptop until every switch had
+// been scrolled past, because the buttons stayed at a window's foot only on a
+// telephone; and it offered a new role with Save where every other new record
+// is made with Create.
+func TestAWindowShowsItsWayToSaveAndToGiveUpDirectly(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("a laptop", chromedp.EmulateViewport(1280, 720))
+
+	inSight := func(form, submit, cancel, want string) {
+		t.Helper()
+
+		var sight struct {
+			Says   string `json:"says"`
+			Cancel string `json:"cancel"`
+			Submit bool   `json:"submit"`
+			GiveUp bool   `json:"giveUp"`
+		}
+
+		p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
+			const form = document.querySelector(%q);
+			form.scrollTop = 0;
+			const frame = form.getBoundingClientRect();
+			const seen = (button) => {
+				const r = button.getBoundingClientRect();
+				return r.width > 0 && r.top >= frame.top - 1 && r.bottom <= frame.bottom + 1;
+			};
+			const submit = document.querySelector(%q);
+			const cancel = document.querySelector(%q);
+			return { says: submit.textContent.trim(), cancel: cancel.textContent.trim(), submit: seen(submit), giveUp: seen(cancel) };
+		})())`, form, submit, cancel), &sight)
+
+		if sight.Says != want || !sight.Submit || !sight.GiveUp {
+			t.Errorf("%s offers %q (in sight: %v) and %q (in sight: %v), want %q and a way to give up, both in sight",
+				form, sight.Says, sight.Submit, sight.Cancel, sight.GiveUp, want)
+		}
+	}
+
+	p.showView("users")
+	p.run("start a new user", p.startCreating("user"))
+	inSight("#form-user", "#user-submit", "#user-cancel", "Create")
+	p.run("give it up", p.click("#user-cancel"))
+	p.waitGone("#form-user")
+
+	p.showView("roles")
+	p.run("start a new role", p.startCreating("role"))
+	inSight("#form-role", `#form-role button[type="submit"]`, "#role-reset", "Create")
+	p.run("give it up", p.click("#role-reset"))
+	p.waitGone("#form-role")
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/roles', { method: 'POST', body: JSON.stringify({
+			name: 'reviewer', description: 'Reads their own time', permissions: ['timesheets:read:own'],
+		}) });
+		await loadRoles();
+		return true;
+	})()`, &made)
+
+	p.run("correct the role", chromedp.Evaluate(`(() => {
+		const row = [...document.querySelectorAll('#table-roles tbody tr')].find((tr) => tr.textContent.includes('reviewer'));
+		[...row.querySelectorAll('button')].find((b) => /edit/i.test(b.textContent)).click();
+	})()`, nil))
+	p.waitShown("#form-role")
+	inSight("#form-role", `#form-role button[type="submit"]`, "#role-reset", "Save")
+}
