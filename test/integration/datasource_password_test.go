@@ -43,8 +43,17 @@ func TestTheKeptPasswordGoesOnlyToItsOwnServer(t *testing.T) {
 		}
 	}
 
-	admin.must(admin.api(http.MethodPut, "/settings/datasource",
-		connection("timepulse", "the-stored-secret")), http.StatusOK)
+	// Stored without a save: a save keeps only a connection that answers, and this
+	// listener refuses every password it collects. What is asked here is what the
+	// connection test sends, not what a save keeps.
+	stored := appconfig.Datasource{
+		Dialect: "postgres", Name: "timepulse", Host: "127.0.0.1", Port: port,
+		User: "timepulse", Password: "the-stored-secret", SSLMode: "disable",
+	}
+
+	if err := appconfig.SaveDatasource(filepath.Join(a.Dir(), appconfig.DatasourceFile), stored); err != nil {
+		t.Fatal(err)
+	}
 
 	// Its own server and user: the kept password is what an untouched field means.
 	admin.must(admin.api(http.MethodPost, "/settings/datasource/test", connection("timepulse", "")),
