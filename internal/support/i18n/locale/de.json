@@ -764,6 +764,7 @@
   "log.upTo": "Bis Zeile",
   "login.email": "E-Mail",
   "login.failed": "E-Mail-Adresse oder Passwort ist nicht korrekt.",
+  "login.maintenance": "Die Anmeldedaten stimmen – aber während der Wartung können sich nur Administratoren anmelden.",
   "login.password": "Passwort",
   "login.submit": "Anmelden",
   "login.totp": "Code der Authenticator-App",

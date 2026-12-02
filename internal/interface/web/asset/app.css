@@ -1998,6 +1998,27 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   position: relative;
   text-align: left;
   text-wrap: pretty;
+
+  /* As wide as the cards, its words still in a column of their own: in the
+     page's column, which centres what it holds, a notice took the width of its
+     sentence and stood as a strip over cards twice as wide. */
+  width: 100%;
+}
+
+/* A sentence that has to be read where it stands - who may sign in while the
+   installation is out of service - on a ground of its own, in the screen's
+   text colour. A muted line straight on the backdrop was half lost in its
+   drawing, which the maintainer found on 2026-12-02. */
+.callout {
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: color-mix(in srgb, var(--accent) 12%, var(--glass-pinned));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  padding: 10px 16px;
 }
 
 .banner::before {
@@ -2252,8 +2273,10 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 
 /* Bounded to the card's width so a long notice does not stretch across a wide
- * screen into a single unreadable line. */
-#login-maintenance {
+ * screen into a single unreadable line - and who may still sign in under it,
+ * as wide. */
+#login-maintenance,
+#login-maintenance-who {
   max-width: 680px;
   width: 100%;
 }
