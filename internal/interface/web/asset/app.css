@@ -972,7 +972,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -980,7 +980,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item, .dock-clock,
-  .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)) {
+  .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -992,7 +992,7 @@ button:hover { filter: brightness(1.08); }
    for on 2026-12-01, when a button only grew lighter under the pointer. Not one
    that is turned off, and not where somebody asked for less motion. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, :disabled)):hover {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
   transform: translateY(-1px);
 }
 
@@ -4187,38 +4187,27 @@ input[readonly]:focus, textarea[readonly]:focus {
 .tile-grip:hover,
 .tile-grip:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
 
-/* The cross a tile is put away with, beside its handle and the same size, drawn
-   rather than a character for the reason the handle's dots are. */
+/* The eye a tile is put away with, beside its handle and the same height: open
+   on a tile on the greeting, closed on one put away, the pair of a switch. */
 .tile-hide {
+  align-items: center;
   background: none;
   border-radius: 6px;
   color: var(--muted);
+  display: inline-flex;
   flex: none;
   height: 28px;
+  justify-content: center;
   padding: 0;
-  position: relative;
-  width: 24px;
+  width: 28px;
 }
 
-.tile-hide::before,
-.tile-hide::after {
-  background: currentColor;
-  border-radius: 1px;
-  content: '';
-  height: 2px;
-  left: 50%;
-  position: absolute;
-  top: 50%;
-  width: 12px;
-}
-
-.tile-hide::before { transform: translate(-50%, -50%) rotate(45deg); }
-.tile-hide::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.dashboard-area.editing .tile.put-away .tile-hide { visibility: hidden; }
 
 .tile-hide:hover,
 .tile-hide:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
 
-/* The handles and the crosses only while the dashboard is being customized: the
+/* The handles and the eyes only while the dashboard is being customized: the
    screen is opened to read figures, and arranging them is the exception. */
 .dashboard-area:not(.editing) :is(.tile-grip, .tile-hide) { display: none; }
 
@@ -4254,11 +4243,56 @@ input[readonly]:focus, textarea[readonly]:focus {
 }
 
 /* A tile its owner put away. A class of its own rather than hidden, which the
-   rights decide and every reading of the account sets again. */
-.dashboard > .tile.put-away { display: none; }
+   rights decide and every reading of the account sets again. Gone from the
+   greeting, and while the dashboard is being customized kept in its place under
+   a pale ground with the closed eye that brings it back - where it stood in a
+   list of links under the tiles, away from where it had been, until the
+   maintainer asked on 2026-12-02 for it to stay where it was. */
+.dashboard-area:not(.editing) .dashboard > .tile.put-away { display: none; }
 
-/* The tiles put away, each a link that brings it back, on one line that wraps. */
-.dashboard-put-away { display: flex; flex-wrap: wrap; gap: var(--button-space, 12px); align-items: baseline; }
+.dashboard-area.editing .dashboard > .tile { position: relative; }
+
+.dashboard-area.editing .dashboard > .tile.put-away::after {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: 1;
+}
+
+.tile-show { display: none; }
+
+.dashboard-area.editing .tile.put-away .tile-show {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  box-shadow: var(--float);
+  color: var(--accent);
+  display: flex;
+  height: 56px;
+  justify-content: center;
+  left: 50%;
+  padding: 0;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  z-index: 2;
+}
+
+.tile-eye {
+  fill: none;
+  height: 22px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 22px;
+}
+
+.tile-show .tile-eye { height: 28px; width: 28px; }
 
 /* While a tile is dragged: it is marked as the one moving, and nothing on the
    board is selected or shows a hand that points. */
@@ -4364,7 +4398,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);

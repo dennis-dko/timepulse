@@ -113,6 +113,12 @@
       </symbol>
       <!-- What a telephone's dock adds to the navigation's own marks: the
            greeting, the way to every other place, and the stopwatch. -->
+      <symbol id="icon-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="icon-eye-off" viewBox="0 0 24 24">
+        <path d="M3 12.5c2.2 2.6 5.2 4.2 9 4.2s6.8-1.6 9-4.2M5.8 15.3l-1.6 2.2M10 16.6l-.5 2.6M14 16.6l.5 2.6M18.2 15.3l1.6 2.2"/>
+      </symbol>
       <symbol id="icon-home" viewBox="0 0 24 24">
         <path d="M4 10.6 12 4l8 6.6V19a1.6 1.6 0 0 1-1.6 1.6H15v-5.4H9v5.4H5.6A1.6 1.6 0 0 1 4 19z"/>
       </symbol>
@@ -739,14 +745,12 @@
         </div>
 
         <!-- While the dashboard is being customized: how the tiles are moved and
-             put away, said once under them; the tiles put away, each to be brought
-             back; and the way back to the arrangement the screen ships with,
-             offered only once there is another. -->
+             put away, said once under them, and the way back to the arrangement
+             the screen ships with, offered only once there is another. A tile
+             put away keeps its place meanwhile, under a pale ground with the
+             closed eye that brings it back. -->
         <div class="dashboard-foot" id="dashboard-foot" hidden>
-          <p class="muted" data-i18n="dashboard.hint">Move a tile by dragging its handle, or with the arrow keys on the handle. Put away one you do not need with its cross; it waits here to be brought back.</p>
-          <p class="dashboard-put-away" id="dashboard-put-away" hidden>
-            <span class="muted" data-i18n="dashboard.putAway">Put away:</span>
-          </p>
+          <p class="callout" data-i18n="dashboard.hint">Move a tile by dragging its handle, or with the arrow keys on the handle. Put away one you do not need with its eye; it keeps its place here, and a press on the closed eye brings it back.</p>
           <button type="button" class="link" id="dashboard-reset" hidden
                   data-i18n="dashboard.reset">Back to the original arrangement</button>
         </div>

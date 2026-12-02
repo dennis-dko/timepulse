@@ -13962,6 +13962,16 @@ function putAwayTiles() {
 }
 
 /**
+ * The tiles that stand on the board while it is being customized, in their
+ * order: every one this account may see, the ones put away included, because a
+ * tile put away keeps its place then. A move counts these, so that a tile
+ * moved by a place lands where it is seen to land.
+ */
+function standingTiles() {
+  return dashboardTiles().filter((tile) => !tile.hidden);
+}
+
+/**
  * Puts the tiles in the order an arrangement names: the ones it names first, in
  * its order, then every other in the order the screen ships with - and puts away
  * the ones it names with a "-" before them. A name the screen does not have is
@@ -14002,7 +14012,7 @@ function offerTheShippedOrder() {
 let dashboardEditing = false;
 
 /**
- * Starts customizing the dashboard, or finishes it: the handles, the crosses and
+ * Starts customizing the dashboard, or finishes it: the handles, the eyes and
  * what is said about them come and go with it, and the link that starts it says
  * Done meanwhile. A new page starts with it finished, whatever the last one did.
  */
@@ -14020,29 +14030,15 @@ function customizeDashboard(on) {
 
 /**
  * Offers the dashboard to be customized once any tile is on screen or put away,
- * and while it is: says how the tiles are moved and offers each one put away
- * back, named after its heading, so it follows a heading the script rewrites and
- * the language it is read in.
+ * and while it is says how the tiles are moved. A tile put away is brought back
+ * from where it stands, by the closed eye on it.
  */
 function showTheDashboardFoot() {
-  const away = putAwayTiles();
-  const anything = shownTiles().length > 0 || away.length > 0;
+  const anything = shownTiles().length > 0 || putAwayTiles().length > 0;
   const edit = $('#dashboard-edit');
 
   if (edit) edit.hidden = !anything;
   $('#dashboard-foot').hidden = !dashboardEditing || !anything;
-
-  const list = $('#dashboard-put-away');
-  if (!list) return;
-
-  list.hidden = away.length === 0;
-  list.replaceChildren(list.firstElementChild, ...away.map((tile) => el('button', {
-    type: 'button',
-    class: 'link',
-    id: `tile-back-${tile.dataset.tile}`,
-    text: tile.querySelector('h3')?.textContent.trim() ?? tile.dataset.tile,
-    onclick: () => putTheTileAway(tile, false),
-  })));
 }
 
 /**
@@ -14061,7 +14057,7 @@ function putTheTileAway(tile, away) {
     ? fillIn(t('dashboard.putAwaySaid', '{0}: put away'), [name])
     : fillIn(t('dashboard.backSaid', '{0}: back on the screen'), [name]);
 
-  (away ? $(`#tile-back-${tile.dataset.tile}`) : $(`#tile-grip-${tile.dataset.tile}`))?.focus();
+  (away ? $(`#tile-show-${tile.dataset.tile}`) : $(`#tile-grip-${tile.dataset.tile}`))?.focus();
 }
 
 /**
@@ -14081,28 +14077,28 @@ function keepTheArrangement() {
 }
 
 /**
- * Moves a tile among the ones on screen to the place where answers from its
+ * Moves a tile among the ones standing to the place where answers from its
  * place and how many there are, and says nothing when it is already there.
  */
 function moveTile(tile, where) {
-  const shown = shownTiles();
-  const from = shown.indexOf(tile);
-  const to = Math.max(0, Math.min(shown.length - 1, where(from, shown.length)));
+  const standing = standingTiles();
+  const from = standing.indexOf(tile);
+  const to = Math.max(0, Math.min(standing.length - 1, where(from, standing.length)));
 
   if (from < 0 || to === from) return false;
 
-  if (to > from) shown[to].after(tile);
-  else shown[to].before(tile);
+  if (to > from) standing[to].after(tile);
+  else standing[to].before(tile);
 
   return true;
 }
 
 /** Says where a tile moved by the keyboard now stands, for whoever cannot see it. */
 function sayWhereTheTileIs(tile) {
-  const shown = shownTiles();
+  const standing = standingTiles();
 
   $('#dashboard-said').textContent = fillIn(t('dashboard.moved', '{0}: place {1} of {2}'),
-    [tile.querySelector('h3')?.textContent.trim() ?? '', shown.indexOf(tile) + 1, shown.length]);
+    [tile.querySelector('h3')?.textContent.trim() ?? '', standing.indexOf(tile) + 1, standing.length]);
 }
 
 /** What the arrow keys and the ends do to a tile, by key. */
@@ -14136,8 +14132,8 @@ function dragTile(tile, start) {
 
     if (!over) return;
 
-    const shown = shownTiles();
-    if (shown.indexOf(over) > shown.indexOf(tile)) over.after(tile);
+    const standing = standingTiles();
+    if (standing.indexOf(over) > standing.indexOf(tile)) over.after(tile);
     else over.before(tile);
   };
 
@@ -14213,8 +14209,9 @@ function wireDashboard() {
       if (event.button === 0) dragTile(tile, event);
     });
 
-    // Beside the handle, for a tile its owner does not need: it waits under the
-    // tiles to be brought back. Named after the tile as the handle is.
+    // Beside the handle, for a tile its owner does not need: it keeps its place
+    // under a pale ground while the dashboard is being customized, and leaves
+    // the greeting otherwise. Named after the tile as the handle is.
     const hide = el('button', {
       type: 'button',
       class: 'tile-hide',
@@ -14228,9 +14225,30 @@ function wireDashboard() {
     });
 
     hide.setAttribute('aria-labelledby', `${hide.id} ${tile.getAttribute('aria-labelledby')}`);
+    hide.append(spriteIcon('icon-eye', 'tile-eye'));
     hide.addEventListener('click', () => putTheTileAway(tile, true));
 
     tile.querySelector('.welcome-recent-head').append(grip, hide);
+
+    // On a tile put away, over its pale ground: the way to bring it back. First
+    // in the tile, which is where the keyboard reaches it before the rest, and
+    // so that the link stays the last thing in the tile, at its foot.
+    const show = el('button', {
+      type: 'button',
+      class: 'tile-show',
+      id: `tile-show-${tile.dataset.tile}`,
+      'aria-label': t('dashboard.show', 'Bring back'),
+      'data-i18n-aria': 'dashboard.show',
+      'data-i18n-aria-source': 'Bring back',
+      title: t('dashboard.show', 'Bring back'),
+      'data-i18n-title': 'dashboard.show',
+      'data-i18n-title-source': 'Bring back',
+    });
+
+    show.setAttribute('aria-labelledby', `${show.id} ${tile.getAttribute('aria-labelledby')}`);
+    show.append(spriteIcon('icon-eye-off', 'tile-eye'));
+    show.addEventListener('click', () => putTheTileAway(tile, false));
+    tile.prepend(show);
   }
 
   $('#dashboard-edit')?.addEventListener('click', () => customizeDashboard(!dashboardEditing));

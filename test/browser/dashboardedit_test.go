@@ -79,7 +79,7 @@ func TestTheTilesAreArrangedOnlyWhileTheDashboardIsBeingCustomized(t *testing.T)
 	}
 
 	if said.Width > 1 || said.Height > 1 {
-		t.Errorf("what putting a tile away did is written on screen (%.0fx%.0f): the tile going is "+
+		t.Errorf("what putting a tile away did is written on screen (%.0fx%.0f): the tile marked is "+
 			"what a reader sees, and the sentence is for a screen reader", said.Width, said.Height)
 	}
 
