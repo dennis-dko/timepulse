@@ -19,10 +19,10 @@ import (
 // A restart into a database that does not answer is refused before anything is
 // promised.
 //
-// Saving a connection does not try it, and the next start probes it before
-// anything else and ends on one that does not answer - so a typo saved and then
-// restarted into was an installation that did not come back, with nothing left
-// in a browser to put it right.
+// The next start probes its connection before anything else and ends on one that
+// does not answer. Saving a changed connection tries it, but only at that moment,
+// and a server gone since was restarted into: an installation that did not come
+// back, with nothing left in a browser to put it right.
 //
 // Only the refusal is asked here, and on purpose: a restart that went ahead would
 // replace this test process with a fresh copy of itself where execve exists.

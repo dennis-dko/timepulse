@@ -307,6 +307,7 @@
   "err.credentialUnreadable": "Der Anmeldeschlüssel konnte nicht gelesen werden.",
   "err.csrfRejected": "Diese Seite ist zu lange geöffnet gewesen. Bitte neu laden und noch einmal versuchen.",
   "err.datasourceInvalid": "Die Datenbank-Verbindung ist unvollständig oder ungültig.",
+  "err.datasourceUnreachable": "Die Datenbank antwortet nicht, deshalb wurde die Verbindung nicht gespeichert. Ein Start würde damit nicht hochkommen.",
   "err.dateFormat": "Das Datum „{0}“ muss YYYY-MM-DD oder RFC 3339 sein.",
   "err.defaultRoleUndeletable": "„{0}“ ist eine mitgelieferte Rolle und kann nicht gelöscht werden.",
   "err.deletionNeedsConfirming": "„{0}“ hat {1} erfasste Zeiteinträge. Sie würden mit dem Konto gelöscht und sind nicht wiederherstellbar – zum Fortfahren bitte bestätigen.",
