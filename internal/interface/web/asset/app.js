@@ -8742,6 +8742,10 @@ function drawYearMap() {
   grid.replaceChildren(...tiles);
   grid.setAttribute('aria-label', `${$('#year-title').textContent}: ${summary}`);
 
+  // The weeks the year spans, which the tiles and the months above them share
+  // the card's width between.
+  grid.parentElement.style.setProperty('--weeks', String(Math.ceil(tiles.length / 7)));
+
   // Each month's name above the column its first day falls in.
   const months = t('cal.months',
     'January,February,March,April,May,June,July,August,September,October,November,December').split(',');

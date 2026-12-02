@@ -106,3 +106,69 @@ func TestTheYearFitsATablet(t *testing.T) {
 		}
 	}
 }
+
+// The year is as wide as the table under it, its tiles still square, and each
+// month's name still over the week it begins in.
+//
+// Asked for by the maintainer on 2026-12-02: a tile was twelve pixels at every
+// width, so on a desktop the year took 742 pixels of a card whose table ran its
+// whole width, and stood beside an empty strip.
+func TestTheYearIsAsWideAsTheTableUnderIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a desktop", chromedp.EmulateViewport(1280, 900))
+	p.readyWorker()
+
+	p.run("open the overtime", p.click(`.tab[data-view="overtime"]`),
+		p.click(`#overtime-tabs [data-card-tab="year"]`),
+		chromedp.WaitVisible("#year-card", chromedp.ByID))
+	p.waitForNode("#year-tiles .year-tile")
+
+	var year struct {
+		Left       float64  `json:"left"`
+		Right      float64  `json:"right"`
+		TableLeft  float64  `json:"tableLeft"`
+		TableRight float64  `json:"tableRight"`
+		Tile       float64  `json:"tile"`
+		Square     bool     `json:"square"`
+		Misplaced  []string `json:"misplaced"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const box = (node) => node.getBoundingClientRect();
+		const tiles = [...document.querySelectorAll('#year-tiles .year-tile')];
+		const table = box(document.querySelector('#table-year'));
+		const first = box(tiles[0]);
+		const lead = tiles.findIndex((tile) => !tile.classList.contains('outside'));
+		const shown = Number(document.querySelector('#year-this').textContent);
+		const misplaced = [...document.querySelectorAll('#year-months > span')].map((label, m) => {
+			const day = lead + Math.round((Date.UTC(shown, m, 1) - Date.UTC(shown, 0, 1)) / 86400000);
+			const under = box(tiles[day]).left;
+			return Math.abs(box(label).left - under) > 1
+				? label.textContent + ' at ' + Math.round(box(label).left) + ' over a week at ' + Math.round(under) : '';
+		}).filter(Boolean);
+		return {
+			left: first.left,
+			right: box(tiles[tiles.length - 1]).right,
+			tableLeft: table.left,
+			tableRight: table.right,
+			tile: first.width,
+			square: Math.abs(first.width - first.height) < 0.5,
+			misplaced,
+		};
+	})())`, &year)
+
+	if year.Left-year.TableLeft > 2 || year.TableRight-year.Right > 2 {
+		t.Errorf("the year runs from %.0f to %.0f over a table from %.0f to %.0f, want it as wide as the table",
+			year.Left, year.Right, year.TableLeft, year.TableRight)
+	}
+
+	if !year.Square {
+		t.Errorf("a tile is no longer square at %.1fpx wide", year.Tile)
+	}
+
+	for _, label := range year.Misplaced {
+		t.Errorf("a month's name stands apart from its first week: %s", label)
+	}
+}
