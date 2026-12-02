@@ -888,6 +888,9 @@
           },
           "403": {
             "description": "Missing permission"
+          },
+          "409": {
+            "description": "The owner already has a project of that name, compared regardless of case and of spaces round it (`projectNameTaken`)"
           }
         }
       }
@@ -927,6 +930,9 @@
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "409": {
+            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`)"
           }
         }
       },

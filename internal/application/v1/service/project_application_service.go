@@ -103,6 +103,10 @@ func (s *ProjectApplicationService) CreateProject(
 		return nil, err
 	}
 
+	if err := s.requireAFreeName(ctx, cmd.OwnerID, cmd.Name, 0); err != nil {
+		return nil, err
+	}
+
 	if err := validateBudget(cmd.BudgetHours); err != nil {
 		return nil, err
 	}
@@ -208,6 +212,33 @@ func (s *ProjectApplicationService) ListProjects(
 	}, nil
 }
 
+// requireAFreeName refuses a name its owner already gives another project, in
+// another case or with spaces round it as the import compares them. A project is
+// found by its name wherever somebody types one - a file of projects matches its
+// rows to projects by name, and every list a booking chooses from shows names -
+// and two of the same name are two the import cannot tell apart: it edited
+// whichever it met last. The maintainer asked on 2026-12-02 for nothing to be
+// created twice by accident. self is the project being renamed, zero for a new
+// one; projects that already share a name keep it.
+func (s *ProjectApplicationService) requireAFreeName(ctx context.Context, ownerID *uint, name string, self uint) error {
+	all, err := s.projectRepository.GetAll(ctx)
+	if err != nil {
+		return err
+	}
+
+	wanted := strings.ToLower(strings.TrimSpace(name))
+
+	for _, project := range all {
+		if project.ID != self && samePointee(project.OwnerID, ownerID) &&
+			strings.ToLower(strings.TrimSpace(project.Name)) == wanted {
+			return apperror.Conflictf("there is already a project named %q", project.Name).
+				WithCode("projectNameTaken", project.Name)
+		}
+	}
+
+	return nil
+}
+
 // UpdateProject processes the command to update a project
 func (s *ProjectApplicationService) UpdateProject(
 	ctx context.Context,
@@ -227,6 +258,10 @@ func (s *ProjectApplicationService) UpdateProject(
 	}
 
 	if cmd.Name != nil {
+		if err := s.requireAFreeName(ctx, existingProject.OwnerID, *cmd.Name, existingProject.ID); err != nil {
+			return nil, err
+		}
+
 		existingProject.Name = *cmd.Name
 	}
 

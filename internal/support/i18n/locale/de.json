@@ -382,6 +382,7 @@
   "err.projectClosedForBooking": "Projekt „{0}“ ist {1} und nimmt keine Zeiteinträge mehr an.",
   "err.projectHasEntries": "Das Projekt hat noch {0} Zeiteinträge und kann nicht gelöscht werden.",
   "err.projectIsBeingTimed": "Bei {0} Person(en) läuft gerade eine Stoppuhr auf dieses Projekt. Es kann gelöscht werden, sobald sie gestoppt haben.",
+  "err.projectNameTaken": "Du hast schon ein Projekt namens „{0}“.",
   "err.pushOff": "Diese Installation schickt keine Erinnerungen per Push.",
   "err.pushServiceUnknown": "Das ist nicht die Adresse eines Push-Dienstes, über den ein Browser Benachrichtigungen empfängt.",
   "err.pushSubscriptionInvalid": "Das sind nicht die Schlüssel des Push-Kanals eines Browsers.",
