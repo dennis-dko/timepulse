@@ -74,7 +74,10 @@ func (s *PictureService) Keep(ctx context.Context, userID uint, dataURI string, 
 		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
 	}
 
-	picture := &model.Picture{UserID: userID, Image: copied, UpdatedAt: s.now().UTC()}
+	// In whole seconds, because MySQL keeps a DATETIME to the second and rounds
+	// what is finer: the version a save answered with and the one /me read back
+	// came out a second apart there.
+	picture := &model.Picture{UserID: userID, Image: copied, UpdatedAt: s.now().UTC().Truncate(time.Second)}
 
 	if err := s.pictures.Replace(ctx, picture); err != nil {
 		return nil, err
