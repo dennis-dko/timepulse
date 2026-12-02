@@ -20,10 +20,10 @@ import (
 // they were folded away: the bar came to 190px, a quarter of the window, on a
 // screen whose navigation had already been folded away for the same reason.
 //
-// What stays on the bar is the account's name, because that is the one thing
-// there that answers a question somebody has without pressing anything, and
-// pressing it opens the three controls under it - on a telephone as on a wide
-// screen. They used to share the burger's drawer on a telephone; see
+// What stays on the bar is the account's name - on a telephone its initials -
+// because that is the one thing there that answers a question somebody has
+// without pressing anything, and pressing it opens the three controls under it
+// - on a telephone as on a wide screen. They used to share the burger's drawer on a telephone; see
 // TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole for why they no longer do.
 func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	t.Parallel()
@@ -269,6 +269,149 @@ func TestOnAPhoneTheBurgerAndTheNameOpenApartAndWhole(t *testing.T) {
 		}
 
 		p.run("close the menu", chromedp.KeyEvent("\u001b"))
+	}
+}
+
+// On a telephone the account is its initials, beside the title in the bar's
+// first row, and its name and role head the controls it opens.
+//
+// The name and the role had a row of their own there, because they did not fit
+// beside the burger, the mark and the title: the bar was 125 pixels tall on
+// every screen, where 65 hold everything. The maintainer chose the initials on
+// 2026-12-01 from pictures of three ways to do it. A first name alone fitted at
+// 390 pixels and broke the row again at 360, and a longer one would at any
+// width; two letters fit whatever somebody is called. The button still carries
+// the whole name for a screen reader, and on a wide screen it stays written out.
+func TestOnAPhoneTheAccountIsItsInitialsBesideTheTitle(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var status string
+
+	p.run("create an account with a first and a last name", chromedp.Evaluate(`(async () => {
+		const csrf = document.cookie.split(';').map(c => c.trim())
+			.find(c => c.startsWith('timepulse_csrf='))?.slice('timepulse_csrf='.length) ?? '';
+		const r = await fetch('/api/v1/users', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+			body: JSON.stringify({ name: 'Erika Mustermann', email: 'erika@example.com', role: 'user',
+				password: 'a-long-enough-password' }),
+		});
+		return String(r.status);
+	})()`, &status, awaitPromise))
+
+	if status != "200" && status != "201" {
+		t.Fatalf("could not create the account: HTTP %s", status)
+	}
+
+	p.run("sign out", pressSignOut(),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("erika@example.com", "a-long-enough-password")
+	p.waitGone("#login-screen")
+	p.settleWelcome()
+
+	type account struct {
+		Apart    float64 `json:"apart"`
+		Width    float64 `json:"width"`
+		Height   float64 `json:"height"`
+		Right    float64 `json:"right"`
+		Initials string  `json:"initials"`
+		Drawn    string  `json:"drawn"`
+		Said     string  `json:"said"`
+	}
+
+	read := func() account {
+		var a account
+
+		p.evalJSON(`JSON.stringify((() => {
+			const box = (e) => e.getBoundingClientRect();
+			const middle = (b) => (b.top + b.bottom) / 2;
+			const who = document.querySelector('#who');
+
+			return {
+				apart: Math.abs(middle(box(who)) - middle(box(document.querySelector('#app-title')))),
+				width: box(who).width,
+				height: box(who).height,
+				right: box(who).right,
+				initials: who.dataset.initials ?? '',
+				drawn: getComputedStyle(who, '::before').content,
+				said: who.textContent,
+			};
+		})())`, &a)
+
+		return a
+	}
+
+	drawsNothing := func(content string) bool { return content == "none" || content == "normal" }
+
+	for _, width := range []int64{360, 390, 412} {
+		at := fmt.Sprintf("%dpx", width)
+
+		p.run("a telephone of "+at,
+			chromedp.EmulateViewport(width, 780, chromedp.EmulateMobile, chromedp.EmulateTouch),
+			chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
+
+		a := read()
+
+		if a.Initials != "EM" || drawsNothing(a.Drawn) {
+			t.Errorf("%s: the account's initials are %q and the bar draws %s, want EM drawn", at, a.Initials, a.Drawn)
+		}
+
+		if a.Apart > 4 {
+			t.Errorf("%s: the account stands %.0fpx off the title's line, on a row of its own", at, a.Apart)
+		}
+
+		if a.Width < 44 || a.Width-a.Height > 1 || a.Height-a.Width > 1 || a.Right > float64(width) {
+			t.Errorf("%s: the account is %.0f by %.0f pixels and ends at %.0f, want a circle a finger can press inside the window",
+				at, a.Width, a.Height, a.Right)
+		}
+
+		if !strings.Contains(a.Said, "Erika Mustermann") {
+			t.Errorf("%s: the button says %q, and no longer carries the name for a screen reader", at, a.Said)
+		}
+
+		p.run("open the account", p.click("#who"))
+
+		var head struct {
+			Text  string `json:"text"`
+			Shown bool   `json:"shown"`
+			Above bool   `json:"above"`
+		}
+
+		p.evalJSON(`JSON.stringify((() => {
+			const head = document.querySelector('#account-head');
+			if (!head) return { text: '', shown: false, above: false };
+
+			const b = head.getBoundingClientRect();
+
+			return {
+				text: head.innerText,
+				shown: b.height > 0,
+				above: b.bottom <= document.querySelector('#theme-picker').getBoundingClientRect().top,
+			};
+		})())`, &head)
+
+		if !head.Shown || !head.Above || !strings.Contains(head.Text, "Erika Mustermann") || !strings.Contains(head.Text, "User") {
+			t.Errorf("%s: the open account says %q above its controls (shown %v, above them %v), want the name and the role",
+				at, head.Text, head.Shown, head.Above)
+		}
+
+		p.run("close the account", chromedp.KeyEvent("\u001b"))
+	}
+
+	p.run("a laptop", chromedp.EmulateViewport(1280, 800))
+
+	if a := read(); !drawsNothing(a.Drawn) || a.Width < 100 {
+		t.Errorf("1280px: the account is %.0f pixels wide and the bar draws %s, want the name written out", a.Width, a.Drawn)
+	}
+
+	p.run("open the account", p.click("#who"))
+
+	if p.visible("#account-head") {
+		t.Errorf("1280px: the open account repeats the name written beside it")
 	}
 }
 

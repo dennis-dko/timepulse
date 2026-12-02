@@ -209,11 +209,15 @@
              at every width. Three controls beside a name made the bar too wide
              to hold the navigation on the same line, and they are chosen
              rarely; the name answers a question without being pressed, so it is
-             what stays in view. -->
+             what stays in view - as its initials on a telephone, see .who
+             there. -->
         <div class="account" id="account">
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
           <div id="topbar-controls" class="topbar-controls">
+            <!-- Whose account it is, where the bar shows only its initials.
+                 Filled by loadMe, and empty while sign-in is switched off. -->
+            <p id="account-head" class="account-head"></p>
             <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
               <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
               <option value="light" data-i18n="theme.light">Light</option>

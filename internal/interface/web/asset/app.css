@@ -366,6 +366,22 @@ body {
 
 .account.open > .topbar-controls { display: flex; }
 
+/* Whose account it is, at the head of its controls where the bar shows only the
+   initials - on a telephone, see .who there. Hidden where the name is written
+   out beside it, which is everywhere else. */
+.account-head {
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  display: none;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 4px 10px;
+}
+
+.account-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
+
 /* The way out on one line. The automatic minimum above is the widest the
    selects' longest options and the button's longest word make it, so the button
    could still shrink to "Sign" with "out" under it - which it did from 932 to
@@ -3777,8 +3793,68 @@ a.tab:hover {
   .topbar-side:empty { display: none; }
   .topbar-side-end { justify-content: flex-start; }
 
-  /* A line of its own here, so nothing to cut it short for. */
+  /* Where nothing stands for the name - sign-in switched off - it has a line of
+     its own, so nothing to cut it short for. */
   .who { margin-left: 0; max-width: none; text-align: left; white-space: normal; }
+
+  /* The account as its initials, at the end of the first row beside the title.
+     Written out, the name and the role took a row of their own, and the bar was
+     125 pixels tall on every screen where 65 hold everything; the first name
+     alone broke the row again at 360 pixels. Drawn from data-initials rather
+     than written into the button, and the words hidden from sight but not from
+     a screen reader, so the button is still named by the account's whole name.
+     Chosen by the maintainer on 2026-12-01. */
+  .topbar-side-end:has(> .account > .who[data-initials]) { margin-left: auto; }
+
+  .who[data-initials] {
+    align-items: center;
+    background: var(--neon);
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    display: inline-flex;
+    flex: none;
+    font-size: 15px;
+    font-weight: 600;
+    height: 44px;
+    justify-content: center;
+    letter-spacing: 0.02em;
+    padding: 0;
+    width: 44px;
+  }
+
+  .who[data-initials]::before { content: attr(data-initials) / ""; }
+  .who[data-initials]::after { display: none; }
+
+  .who[data-initials] > * {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .who[data-initials]:hover,
+  .who[data-initials][aria-expanded="true"] {
+    background: var(--neon);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  /* Under the initials, from the bar's right edge, and headed by the name and
+     the role they stand for. */
+  .account:has(> .who[data-initials]) > .topbar-controls { left: auto; right: 20px; }
+  .account:has(> .who[data-initials]) .account-head { display: flex; }
+}
+
+/* On the narrowest telephones the gaps give way, so the initials keep their
+   place beside the title. Measured at 360 pixels in the CI runner's interface
+   face, whose title is 18 pixels wider than this machine's: with 16-pixel gaps
+   the row needed 336 of its 320 pixels and the initials took a line of their
+   own again. At 8 it has 7 to spare there. */
+@media (max-width: 400px) {
+  .topbar-row,
+  .topbar-side { gap: 8px; }
 }
 
 /* A line of air over the buttons, so Save and New are not the next thing after
