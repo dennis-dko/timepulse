@@ -4995,6 +4995,9 @@ async function loadMe() {
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
 
+  // The way of booking this account left the card on, in this browser.
+  chooseBookingWay(keptBookingWay(), { remember: false });
+
   await applyLanguage(activeLanguage());
   applyAccountTheme();
   applyPermissionVisibility();
@@ -7134,10 +7137,97 @@ function wireQuickEntry() {
     booking.elements.projectId.value = read.project ? String(read.project.id) : '';
     booking.elements.description.value = read.description;
 
+    // Booked through the form, so the form's own limits hold. One the line
+    // broke is shown on the form, where its field can say what is wrong: the
+    // form not drawn, its field could say nothing and the press did nothing.
+    if (!booking.checkValidity()) {
+      chooseBookingWay('form');
+      booking.reportValidity();
+
+      return;
+    }
+
     form.reset();
     drawQuickPreview();
     booking.requestSubmit();
   });
+
+  $('#quick-template-save')?.addEventListener('click', saveLineAsTemplate);
+}
+
+/**
+ * Keeps a line as a template, as the form's fields can be kept: its project, its
+ * hours and its words, without its day. Asked for by the maintainer on
+ * 2026-12-02. A line naming a project there is no knowing keeps nothing, and
+ * the line under it says why; one with no hours keeps the rest, as a template
+ * kept from the form may.
+ */
+function saveLineAsTemplate() {
+  const form = $('#form-quick');
+  if (!form) return;
+
+  const read = readQuickEntry(form.elements.line.value, todayISO(), cache.projects);
+
+  drawQuickPreview();
+
+  if (read.problems.some((problem) => problem.code !== 'noHours')) {
+    form.elements.line.focus();
+
+    return;
+  }
+
+  const body = {
+    projectId: read.project ? read.project.id : null,
+    durationHours: read.hours,
+    description: read.description || null,
+  };
+
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
+    t('tpl.saved', 'Saved as a template'), loadTemplates);
+}
+
+/**
+ * Draws one of the booking card's two ways - 'form' or 'line' - and presses
+ * its half of the switch. Kept for the account in this browser unless told
+ * otherwise: the tour shows the other way without changing the one somebody
+ * chose, and the sign-in puts back the one kept.
+ */
+function chooseBookingWay(way, { remember = true } = {}) {
+  const card = $('#booking-card');
+  if (!card) return;
+
+  card.dataset.way = way;
+  $('#booking-mode-form').setAttribute('aria-pressed', String(way === 'form'));
+  $('#booking-mode-line').setAttribute('aria-pressed', String(way === 'line'));
+
+  if (!remember || !me.user) return;
+
+  try {
+    localStorage.setItem(bookingWayKey(), way);
+  } catch {
+    // The choice holds for this page; storage that refuses keeps no more.
+  }
+}
+
+/** The way of booking this account chose in this browser, the form where none was kept. */
+function keptBookingWay() {
+  try {
+    return localStorage.getItem(bookingWayKey()) === 'line' ? 'line' : 'form';
+  } catch {
+    return 'form';
+  }
+}
+
+/** Per account, as a table's page size is, so two people sharing a browser do not inherit each other's. */
+function bookingWayKey() {
+  return `timepulse_bookingway_${me.user?.id ?? 0}`;
+}
+
+function wireBookingWays() {
+  if (!$('#booking-card')) return;
+
+  $('#booking-mode-form').addEventListener('click', () => chooseBookingWay('form'));
+  $('#booking-mode-line').addEventListener('click', () => chooseBookingWay('line'));
 }
 
 /** Keeps what the booking form holds - all but the date - as a template. */
@@ -12503,17 +12593,6 @@ const TOUR_STEPS = [
       + 'server rather than in this tab.'),
   },
   {
-    target: '#form-quick',
-    view: 'timesheets',
-    permission: 'timesheets:write:own',
-    title: () => t('tour.quick.title', 'Booking in one line'),
-    text: () => t('tour.quick.text',
-      'Write what you did as one line - 2.5h yesterday, a project, a few words - and press '
-      + 'Enter. The line under it says what will be booked. It is read in your browser by a '
-      + 'fixed way of writing, so the same line always books the same, and nothing of it '
-      + 'leaves the installation.'),
-  },
-  {
     target: '#form-timesheet',
     view: 'timesheets',
     permission: 'timesheets:write:own',
@@ -12522,6 +12601,18 @@ const TOUR_STEPS = [
       'Pick a date, enter the hours, done. A project is optional, so hours can be recorded '
       + 'now and sorted later. What you write is what is stored, to the minute: nothing '
       + 'here rounds to a quarter of an hour.'),
+  },
+  {
+    target: '#form-quick',
+    view: 'timesheets',
+    permission: 'timesheets:write:own',
+    title: () => t('tour.quick.title', 'Booking in one line'),
+    text: () => t('tour.quick.text',
+      'The switch at the head of the card shows the other way: write what you did as one '
+      + 'line - 2.5h yesterday, a project, a few words - and press Enter. The line under it '
+      + 'says what will be booked, and a line can be kept as a template too. It is read in '
+      + 'your browser by a fixed way of writing, so the same line always books the same, and '
+      + 'nothing of it leaves the installation.'),
   },
   {
     target: '#table-timesheets',
@@ -21403,6 +21494,11 @@ function openTheTabOf(node) {
   const view = panel?.closest('.view');
 
   if (panel?.hidden && view) chooseScreenTab(view, panel.dataset.cardPanel);
+
+  // And the way of booking it is, where the booking card draws the other one -
+  // without keeping it, since nobody chose it.
+  const way = node?.closest('#booking-card > form');
+  if (way) chooseBookingWay(way.id === 'form-quick' ? 'line' : 'form', { remember: false });
 }
 
 /** Whether an element is on a tab of its screen that is not the chosen one. */
@@ -22348,6 +22444,7 @@ async function init() {
   try {
     wireForms();
     wireQuickEntry();
+    wireBookingWays();
     wireTOTP();
     wireCalendar();
     wireAbsences();

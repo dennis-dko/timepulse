@@ -681,6 +681,25 @@ main {
 
 .filters { display: flex; gap: var(--button-space); flex-wrap: wrap; }
 
+/* Booking, two ways in one card: the switch at its head draws the form or the
+   line and not the other. A correction takes the form out of the card into its
+   window, where this does not reach, so it is drawn there whichever way the
+   card shows - which is why the way is the card's and not a hidden on a form. */
+#booking-card[data-way="line"] > #form-timesheet,
+#booking-card:not([data-way="line"]) > #form-quick { display: none; }
+
+/* In the card, the card's title says what the form is for; the form's own is
+   for the window a correction opens it in. */
+#booking-card > #form-timesheet > #timesheet-form-title { display: none; }
+
+/* The way shown, pressed as the current tab of a screen is. */
+.booking-ways > button[aria-pressed="true"] {
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 4px 14px var(--neon-glow);
+  color: #fff;
+}
+
 .grid {
   display: grid;
   gap: 12px;
