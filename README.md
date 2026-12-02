@@ -254,12 +254,12 @@ open. The address and the token can be typed in instead.
       <p><b>Scanned in the app.</b> Its own camera screen fills the form; it connects only once Connect is pressed.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app: the stopwatch running on a project for an hour and twenty minutes, and the form that books time below it">
+      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app: the stopwatch running on a project for an hour and twenty minutes, and the dock at the foot of the screen with the running time in its middle">
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-menu.png" alt="The web interface's menu opened in the app as a drawer beside the dimmed page, holding the places to go">
-      <p><b>Its menu.</b> The places to go; the appearance, the language and the way out open from the name.</p>
+      <img src="doc/image/app-menu.png" alt="The app with the dock at the foot of the screen, and More opened above it holding the places the dock does not">
+      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the stopwatch in its middle, the rest behind More; the appearance, the language and the way out open from the initials.</p>
     </td>
   </tr>
 </table>
