@@ -14314,6 +14314,7 @@ function wireWelcome() {
     ['#glance-version-open', 'admin', '#update-card'],
     ['#glance-backup-open', 'admin', '#backup-card'],
     ['#glance-changes-open', 'admin', '#changes-card'],
+    ['#welcome-week-open', 'week', '#week-card'],
   ]) {
     $(button).addEventListener('click', () => openTheCardOn(view, card));
   }

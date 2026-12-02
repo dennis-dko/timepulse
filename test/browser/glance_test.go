@@ -315,3 +315,47 @@ func TestTheTilesArePutWhereTheirOwnerWantsThem(t *testing.T) {
 		t.Errorf("after the sign-out the tiles stand %q, the last account's order, want the shipped one", after)
 	}
 }
+
+// Every tile leads to the screen it comes from by a link at its foot, in the
+// same place on every tile.
+//
+// Asked for by the maintainer on 2026-12-02: the figure tiles had theirs at the
+// foot, the last entries had theirs in the heading, and the week had none.
+func TestEveryTileLeadsToItsScreenFromItsFoot(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	p.run("open the greeting", chromedp.Evaluate(`switchView('welcome')`, nil))
+	p.waitShown("#welcome-week")
+	p.atRest()
+
+	var tiles []struct {
+		Name string  `json:"name"`
+		Last string  `json:"last"`
+		Gap  float64 `json:"gap"`
+	}
+
+	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#dashboard > .tile')]
+		.filter((tile) => tile.getBoundingClientRect().height > 0)
+		.map((tile) => {
+			const shown = [...tile.children].filter((child) => child.getBoundingClientRect().height > 0);
+			const last = shown[shown.length - 1];
+			const style = getComputedStyle(tile);
+			return {
+				name: tile.dataset.tile,
+				last: last.matches('button.link') ? 'link' : last.tagName.toLowerCase(),
+				gap: tile.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - last.getBoundingClientRect().bottom,
+			};
+		}))`, &tiles)
+
+	for _, tile := range tiles {
+		if tile.Last != "link" || tile.Gap > 2 {
+			t.Errorf("the %s tile ends with %s, %.0fpx above its foot, want its link at its foot", tile.Name, tile.Last, tile.Gap)
+		}
+	}
+
+	p.run("open the week from its tile", p.click("#welcome-week > button.link"))
+	p.waitShown("#view-week")
+}

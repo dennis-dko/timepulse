@@ -4031,7 +4031,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   gap: 12px;
 }
 
-/* The heading takes the room, so what follows it - a total, a link, the handle
+/* The heading takes the room, so what follows it - a total, the handle
    - stands at the right. */
 .welcome-recent-head h3 {
   flex: 1;
@@ -4322,7 +4322,19 @@ input[readonly]:focus, textarea[readonly]:focus {
    Padded so that its words stand at least a line under what is above them, with
    the tile's gap, as the link to the Android app does - the measure since
    2026-12-01. */
-.glance-tile > button.link { margin: auto 0 0 -6px; padding: 6px; }
+.tile > button.link { align-self: flex-start; margin: auto 0 0 -6px; padding: 6px; }
+
+/* The week and the last entries as columns too, so their link stands at their
+   foot where the figure tiles keep theirs - on 2026-12-02 the last entries had
+   theirs in their heading and the week had none. They have no gap, whose space
+   their own margins already give, so what stands above the link keeps the
+   button space under it instead. */
+.welcome-week,
+.welcome-recent { display: flex; flex-direction: column; }
+
+.welcome-week > .week-bars,
+.welcome-recent > .welcome-recent-list,
+.welcome-recent > p.muted { margin-bottom: var(--button-space); }
 
 /* Big enough to hit with a thumb.
 
