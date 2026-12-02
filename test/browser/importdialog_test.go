@@ -3,11 +3,14 @@
 package browser
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/chromedp/chromedp"
 
+	"github.com/dennis-dko/timepulse/internal/domain/model"
+	"github.com/dennis-dko/timepulse/internal/support/i18n"
 	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
 )
 
@@ -143,5 +146,74 @@ func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
 
 	if p.visible(card+` button[data-i18n="wb.preview"]`) || p.visible(card+` button[data-i18n="wb.clear"]`) {
 		t.Error("after the check's way back the card still offers to check the file and to give it up")
+	}
+}
+
+// A file of roles is checked in the reader's words: each right by the title the
+// legend gives it rather than by its identifier, and a shipped role by its name
+// and purpose in the reader's language. Found by the maintainer on 2026-12-02:
+// the check headed its columns "timesheets:read:own" and the like, and described
+// the shipped roles in English on a German screen. A role of the file's own, or
+// a description the file changes, is shown as the file has it, because that is
+// what the import would write.
+func TestARolesFileIsCheckedInTheReadersWords(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.chooseLanguage("de")
+
+	var user struct {
+		Description string   `json:"description"`
+		Permissions []string `json:"permissions"`
+	}
+
+	p.awaitJSON(`(async () => (await api('/roles')).items.find((role) => role.name === 'user'))()`, &user)
+
+	book, err := spreadsheet.WriteRoles("en", model.AllPermissions(), []spreadsheet.RoleRow{
+		{Name: "user", Description: user.Description, Granted: user.Permissions},
+		{Name: "reviewer", Description: "Reads their own time", Granted: []string{"timesheets:read:own"}},
+	})
+	file := writeBook(t, "roles.xlsx", book, err)
+
+	const card = `#view-roles .card:has(input[type="file"])`
+
+	p.run("check the roles", p.click(`.tab[data-view="roles"]`),
+		chromedp.WaitVisible(card, chromedp.ByQuery),
+		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{file}, chromedp.ByQuery),
+		p.click(card+` button[data-i18n="wb.preview"]`))
+	p.waitShown(card + " .import-overlay")
+	p.waitForText(card+" .import-overlay table.import-preview tbody", "reviewer")
+
+	german := i18n.Dictionary("de")
+
+	var check struct {
+		Headings []string `json:"headings"`
+		Shipped  []string `json:"shipped"`
+		Own      []string `json:"own"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const table = document.querySelector('`+card+` .import-overlay table.import-preview');
+		const row = (word) => [...table.querySelectorAll('tbody tr')]
+			.find((tr) => tr.textContent.includes(word));
+		const words = (tr) => (tr ? [...tr.cells].map((td) => td.textContent.trim()) : []);
+		return {
+			headings: [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim()),
+			shipped: words(row('`+german["role.desc.user"]+`') ?? row('user')),
+			own: words(row('reviewer')),
+		};
+	})())`, &check)
+
+	if !slices.Contains(check.Headings, german["perm.timesheets:read:own"]) || slices.Contains(check.Headings, "timesheets:read:own") {
+		t.Errorf("the check heads its columns %v, want the rights by their titles", check.Headings)
+	}
+
+	if !slices.Contains(check.Shipped, german["role.name.user"]) || !slices.Contains(check.Shipped, german["role.desc.user"]) {
+		t.Errorf("the shipped role reads %v, want its name and purpose in German", check.Shipped)
+	}
+
+	if !slices.Contains(check.Own, "reviewer") || !slices.Contains(check.Own, "Reads their own time") {
+		t.Errorf("the file's own role reads %v, want it as the file has it", check.Own)
 	}
 }
