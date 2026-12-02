@@ -192,3 +192,32 @@ func TestTheMaintenanceQuestionNamesEveryoneWhoMayWork(t *testing.T) {
 		}
 	}
 }
+
+// A sign-in refused because the installation is out of service says so.
+//
+// The server answers such a sign-in 503 rather than 401, because the password
+// was right, and the page put up "email address or password is not correct"
+// for every refusal alike - which sends somebody to reset a password that
+// works, as the maintainer found on 2026-12-02. A wrong password still reads as
+// a wrong password.
+func TestASignInRefusedForMaintenanceSaysSo(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.createOrdinaryAccount(t, workerEmail, workerPassword)
+	switchMaintenanceOn(t, p, "")
+
+	p.run("sign out", pressSignOut(),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn(workerEmail, workerPassword)
+	p.waitShown("#login-error")
+
+	if said := p.text("#login-error"); strings.Contains(said, "not correct") || !strings.Contains(strings.ToLower(said), "admin") {
+		t.Errorf("a right password refused for maintenance reads %q, want it said that only administrators may sign in", said)
+	}
+
+	p.run("start again", chromedp.Evaluate(`document.querySelector('#form-login input[name="email"]').value = ''`, nil))
+	p.signIn(workerEmail, "not-the-password-1")
+	p.waitForText("#login-error", "not correct")
+}

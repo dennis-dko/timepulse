@@ -11591,10 +11591,17 @@ async function submitLogin(e) {
 
   try {
     result = await api('/auth/login', { method: 'POST', body: JSON.stringify(body) });
-  } catch {
+  } catch (err) {
     // The server deliberately does not say which part was wrong, so neither
-    // does the interface.
-    showLogin(t('login.failed', 'Email address or password is not correct.'));
+    // does the interface - except where nothing was wrong. A sign-in turned
+    // away because the installation is out of service is answered 503 rather
+    // than 401 for that reason, and "not correct" sent somebody to reset a
+    // password that worked.
+    const closed = err?.status === 503 && err?.refusal?.maintenance;
+
+    showLogin(closed
+      ? t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.')
+      : t('login.failed', 'Email address or password is not correct.'));
     form.elements.password.value = '';
 
     return;
