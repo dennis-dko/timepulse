@@ -1483,6 +1483,13 @@ th, td {
 td { overflow-wrap: break-word; white-space: normal; }
 td.num, td.pick { white-space: nowrap; }
 
+/* A column of short values keeps each on one line, and in a table that scrolls
+   anyway a column of text claims the room its words ask for - see
+   sizeColumnsToTheirValues and fitOrClaim. */
+td.short { white-space: nowrap; }
+
+table.claiming td.claims { min-width: var(--claim); }
+
 /* The actions fold between one another and never inside one: "Passwort
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
