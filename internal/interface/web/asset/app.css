@@ -1033,8 +1033,8 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
 
 /* A press gives a little under the finger or the mouse while it is down, and
    leaves nothing behind once it is let go; the quieter buttons are tinted in
-   the accent as well, see button.secondary:active. Variant B of three drawn side
-   by side on 2026-12-02. */
+   the accent as well, see button.secondary:active. The maintainer's choice on
+   2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):active {
   transform: scale(0.97);
