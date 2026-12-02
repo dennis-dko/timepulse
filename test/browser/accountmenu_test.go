@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -57,5 +58,27 @@ func TestTheAccountsNameOpensItsControls(t *testing.T) {
 
 	if p.visible("#theme-picker") {
 		t.Error("Escape did not close what the account's name opened")
+	}
+}
+
+// The account's role, beside its name in the bar and at the head of its
+// controls, speaks the language just chosen. It was written once, before the new
+// language's words had arrived, so after a switch from the account's own
+// controls the bar said "Erika · User" on a German screen until the next
+// reload - which is what the README's German calendar showed.
+func TestTheAccountsRoleSpeaksTheLanguageChosen(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	for _, language := range []struct{ code, role, other string }{{"de", "Benutzer", "User"}, {"en", "User", "Benutzer"}} {
+		p.chooseLanguage(language.code)
+
+		for _, place := range []string{"#who", "#account-head"} {
+			if said := p.text(place); !strings.Contains(said, language.role) || strings.Contains(said, language.other) {
+				t.Errorf("in %s, %s says %q, want the role as %s", language.code, place, said, language.role)
+			}
+		}
 	}
 }

@@ -4954,12 +4954,15 @@ function initialsOf(name) {
   return words.length === 1 ? letter(words[0]) : letter(words[0]) + letter(words[words.length - 1]);
 }
 
-async function loadMe() {
-  me = await api('/me');
-  me.permissions = me.permissions ?? [];
-
+/**
+ * drawAccount writes the account into the bar: its name and role, the initials
+ * a telephone's bar draws in their place, and the head of its controls.
+ */
+function drawAccount() {
   const who = $('#who');
   const head = $('#account-head');
+  if (!who || !me) return;
+
   if (me.authEnabled) {
     const role = roleTitle(me.user.role) || t('role.none', 'no role');
 
@@ -4978,6 +4981,16 @@ async function loadMe() {
   const initials = me.authEnabled ? initialsOf(me.user.name) : '';
   if (initials) who.dataset.initials = initials;
   else delete who.dataset.initials;
+}
+
+async function loadMe() {
+  me = await api('/me');
+  me.permissions = me.permissions ?? [];
+
+  // Drawn again on a change of language, because the role is a word in it.
+  // Written once, before the new language's words had arrived, the bar went on
+  // naming the role in the language just left until the next reload.
+  redrawable('account', drawAccount);
 
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
