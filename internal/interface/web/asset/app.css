@@ -3696,6 +3696,16 @@ a.tab {
 .tour-actions { align-items: center; }
 .tour-actions #tour-end { margin-left: auto; }
 
+/* Leaving the tour is the quiet way out, and stays a plain link rather than the
+   chip the other links became on 2026-12-02. As a chip it widened the row until
+   it broke onto a second line on a small telephone on its side, in the CI
+   runner's faces, and the step's words no longer fitted the bubble. */
+.tour-actions > button.link {
+  background: none;
+  font-weight: 500;
+  padding: 2px 6px;
+}
+
 /* Motion is decoration here; the tour works identically without it. */
 @media (prefers-reduced-motion: reduce) {
   .tour-spotlight { transition: none; }
