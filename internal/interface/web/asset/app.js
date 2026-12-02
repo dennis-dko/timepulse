@@ -6022,8 +6022,11 @@ function openFormPopup(form, giveUp) {
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
 
+  // The window on top only: a correction opened from a day's window stands over
+  // it, a question asked from either stands over both, and one Escape closed
+  // every window listening for it.
   const onKey = (e) => {
-    if (e.key === 'Escape') giveUp();
+    if (e.key === 'Escape' && overlay === topmostOverlay()) giveUp();
   };
 
   // Not once something has been typed into it, which a press that missed the
@@ -6076,6 +6079,11 @@ function closeFormPopup(form) {
 
 /** The forms open over the screen, each with its place, its overlay and what had the focus. */
 const formPopups = new Map();
+
+/** The window drawn over every other, the one last put on the page. */
+function topmostOverlay() {
+  return [...document.querySelectorAll('.overlay')].filter((overlay) => !overlay.hidden).at(-1) ?? null;
+}
 
 /**
  * startCreating opens a form that creates a record, empty, over the screen,
@@ -8089,11 +8097,31 @@ function renderCalendarGrid(first, last, byDay, marks) {
   $('#calendar-days').replaceChildren(...cells);
   $('#calendar-summary').textContent =
     `${t('cal.monthTotal', 'Month total')}: ${fmtHours(monthTotal)}`;
-  $('#calendar-day-card').hidden = true;
+
+  // A day left open shows what it holds now - an entry corrected or deleted from
+  // its window has just been saved - and closes once it holds nothing.
+  const open = calendarDayOpen;
+
+  if (open && byDay.get(open)?.length) showCalendarDay(open, byDay.get(open));
+  else if (open) closeCalendarDay();
 }
 
-/** Shows the entries behind one day. */
+/** The day whose entries stand in a window over the month, or null. */
+let calendarDayOpen = null;
+
+/**
+ * Shows the entries behind one day, in a window over the month.
+ *
+ * Asked for by the maintainer on 2026-12-02: they opened in a card under the
+ * month, below the fold on most screens, where pressing a day seemed to do
+ * nothing. A correction opened from it stands over it, and the day stays open
+ * underneath, drawn again once the correction is saved.
+ */
 function showCalendarDay(iso, entries) {
+  const card = $('#calendar-day-card');
+  const fresh = calendarDayOpen === null;
+
+  calendarDayOpen = iso;
   $('#calendar-day-title').textContent = fmtDate(iso);
 
   const rows = entries.map((entry) => {
@@ -8131,7 +8159,21 @@ function showCalendarDay(iso, entries) {
   });
 
   fillTable($('#table-calendar-day tbody'), rows, 4, t('ot.empty', 'No bookings in this period.'));
-  $('#calendar-day-card').hidden = false;
+  card.hidden = false;
+  openFormPopup(card, closeCalendarDay);
+
+  // Into the window when it opens, and back into it when a redraw took away
+  // the row a correction had been opened from.
+  if (fresh || !card.contains(document.activeElement)) $('#calendar-day-close').focus();
+}
+
+/** Closes the window of a day, and puts its card back in its place, hidden. */
+function closeCalendarDay() {
+  const card = $('#calendar-day-card');
+
+  calendarDayOpen = null;
+  card.hidden = true;
+  closeFormPopup(card);
 }
 
 function wireCalendar() {
@@ -8150,7 +8192,7 @@ function wireCalendar() {
     calendarMonth = monthOf(todayISO());
     mutate(loadCalendar, null, null);
   });
-  $('#calendar-day-close').addEventListener('click', () => { $('#calendar-day-card').hidden = true; });
+  $('#calendar-day-close').addEventListener('click', closeCalendarDay);
 }
 
 /**
@@ -12011,7 +12053,7 @@ function forgetTheLastAccount() {
   // draws over them - loadCalendar returns first.
   $('#calendar-days').replaceChildren();
   $('#calendar-summary').textContent = '';
-  $('#calendar-day-card').hidden = true;
+  closeCalendarDay();
 
   // And the greeting, which names whoever it greeted beside their day's hours
   // and last entries, and is drawn again only when somebody arrives on it.
