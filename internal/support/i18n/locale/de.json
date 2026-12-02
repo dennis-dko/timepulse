@@ -232,7 +232,7 @@
   "dashboard.done": "Fertig",
   "dashboard.edit": "Dashboard anpassen",
   "dashboard.hide": "Ausblenden",
-  "dashboard.hint": "Verschiebe eine Kachel, indem du ihren Griff ziehst – oder mit den Pfeiltasten auf dem Griff. Blende eine, die du nicht brauchst, mit ihrem Auge aus; sie bleibt hier an ihrem Platz, und ein Druck auf das geschlossene Auge holt sie zurück.",
+  "dashboard.hint": "Verschiebe eine Kachel, indem du sie ziehst – mit dem Finger an ihrem Griff – oder mit den Pfeiltasten auf ihrem Griff. Blende eine, die du nicht brauchst, mit ihrem Auge aus; sie bleibt hier an ihrem Platz, und ein Druck auf das geschlossene Auge holt sie zurück.",
   "dashboard.move": "Verschieben",
   "dashboard.moved": "{0}: Platz {1} von {2}",
   "dashboard.putAwaySaid": "{0}: ausgeblendet",

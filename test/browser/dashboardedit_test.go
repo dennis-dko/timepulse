@@ -4,6 +4,7 @@ package browser
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -149,6 +150,107 @@ func (p *page) waitForOpacity(selector, want string) {
 	}
 
 	p.t.Errorf("%s is drawn at opacity %s, want %s", selector, got, want)
+}
+
+// With a mouse a tile is dragged by its face, not only by its handle, and a
+// copy of it is carried under the pointer meanwhile.
+//
+// Asked for by the maintainer on 2026-12-02: the tiles were to be moved freely
+// by drag and drop, where only a handle of six dots took hold of one, and
+// nothing moved with the pointer but the order. The handle stays for the
+// keyboard and for a finger, whose drag on a tile's face scrolls the page.
+func TestATileIsDraggedByItsFaceWithAMouse(t *testing.T) {
+	t.Parallel()
+
+	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{aMouse})
+	p.readyWorker()
+
+	p.run("open the greeting", chromedp.Evaluate(`switchView('welcome')`, nil))
+	p.waitShown("#glance-leave")
+	p.atRest()
+	p.run("customize the dashboard", p.click("#dashboard-edit"))
+
+	order := func() []string {
+		var names []string
+
+		p.run("read the order", chromedp.Evaluate(`[...document.querySelectorAll('#dashboard > .tile')]
+			.filter((tile) => tile.getBoundingClientRect().height > 0).map((tile) => tile.dataset.tile)`, &names))
+
+		return names
+	}
+
+	// The copy carried under the pointer is a clone of the tile, and the week's
+	// bars have their heights set by the script: a policy refusing inline styles
+	// would refuse them on the copy. Listened for rather than assumed.
+	p.run("listen for refusals", chromedp.Evaluate(`window.refused = [];
+		document.addEventListener('securitypolicyviolation', (event) => refused.push(event.violatedDirective));`, nil))
+
+	var way struct {
+		FromX float64 `json:"fromX"`
+		FromY float64 `json:"fromY"`
+		X     float64 `json:"x"`
+		Y     float64 `json:"y"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const from = document.querySelector('#welcome-week-bars').getBoundingClientRect();
+		const to = document.querySelector('#glance-leave').getBoundingClientRect();
+		return { fromX: from.left + from.width / 2, fromY: from.top + from.height / 2,
+			x: to.left + to.width / 2, y: to.top + to.height / 2 };
+	})())`, &way)
+
+	moves := []chromedp.Action{chromedp.MouseEvent(input.MousePressed, way.FromX, way.FromY,
+		chromedp.ButtonType(input.Left), chromedp.ClickCount(1))}
+
+	const steps = 6
+
+	for step := 1; step <= steps; step++ {
+		share := float64(step) / steps
+
+		moves = append(moves, chromedp.MouseEvent(input.MouseMoved,
+			way.FromX+(way.X-way.FromX)*share, way.FromY+(way.Y-way.FromY)*share, chromedp.ButtonType(input.Left)))
+	}
+
+	p.run("take the week by its face and carry it onto the leave", moves...)
+
+	var carried struct {
+		Copies int  `json:"copies"`
+		Under  bool `json:"under"`
+	}
+
+	p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
+		const copies = document.querySelectorAll('.tile-ghost');
+		const box = copies[0]?.getBoundingClientRect();
+		return { copies: copies.length,
+			under: Boolean(box) && box.left <= %[1]f && %[1]f <= box.right && box.top <= %[2]f && %[2]f <= box.bottom };
+	})())`, way.X, way.Y), &carried)
+
+	p.run("let go", chromedp.MouseEvent(input.MouseReleased, way.X, way.Y,
+		chromedp.ButtonType(input.Left), chromedp.ClickCount(1)))
+
+	if carried.Copies != 1 || !carried.Under {
+		t.Errorf("while the week is carried there are %d copies of it, one under the pointer: %v - want one, under the pointer",
+			carried.Copies, carried.Under)
+	}
+
+	if names := order(); slices.Index(names, "week") < slices.Index(names, "leave") {
+		t.Errorf("dragging the week by its face onto the leave left the order %v, want the week after the leave", names)
+	}
+
+	var after struct {
+		Copies  int      `json:"copies"`
+		Refused []string `json:"refused"`
+	}
+
+	p.evalJSON(`JSON.stringify({ copies: document.querySelectorAll('.tile-ghost').length, refused })`, &after)
+
+	if after.Copies != 0 {
+		t.Errorf("%d copies of the week are still on screen after it was let go", after.Copies)
+	}
+
+	if len(after.Refused) > 0 {
+		t.Errorf("carrying the week was refused by the page's policy: %v", after.Refused)
+	}
 }
 
 // Escape in the middle of a drag puts the tiles back as they stood, a tile put

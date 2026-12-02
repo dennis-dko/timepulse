@@ -14112,11 +14112,11 @@ const TILE_KEYS = {
 };
 
 /**
- * Drags a tile by its handle: it takes the place of the tile under the pointer
- * as the pointer reaches it, and the order is kept when the button is let go -
- * or put back, with Escape. Followed on the document rather than captured by
- * the handle, because moving the tile takes the handle out of the document for
- * a moment, and a capture ends with that.
+ * Drags a tile by its handle, or with a mouse by its face: it takes the place of
+ * the tile under the pointer as the pointer reaches it, and the order is kept
+ * when the button is let go - or put back, with Escape. Followed on the document
+ * rather than captured by the handle, because moving the tile takes the handle
+ * out of the document for a moment, and a capture ends with that.
  */
 function dragTile(tile, start) {
   const board = $('#dashboard');
@@ -14125,7 +14125,36 @@ function dragTile(tile, start) {
   // back by name alone, every tile put away came back with it.
   const before = arrangementOnScreen();
 
+  // A copy of the tile under the pointer, where it was taken hold of, while the
+  // tile itself marks the place it will land. Lifted once the pointer moves, so
+  // that a press on a tile's face that moves nothing shows nothing. Without
+  // ids, which belong to the tile, and kept from a screen reader, which hears
+  // the tile.
+  const box = tile.getBoundingClientRect();
+  const hold = { x: start.clientX - box.left, y: start.clientY - box.top };
+  let ghost = null;
+
+  const lift = () => {
+    ghost = tile.cloneNode(true);
+    ghost.removeAttribute('id');
+    for (const node of ghost.querySelectorAll('[id]')) node.removeAttribute('id');
+    ghost.classList.add('tile-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.width = `${box.width}px`;
+    ghost.style.height = `${box.height}px`;
+    document.body.append(ghost);
+    tile.classList.add('dragging');
+  };
+
   const follow = (move) => {
+    if (!ghost) {
+      if (Math.hypot(move.clientX - start.clientX, move.clientY - start.clientY) < 4) return;
+      lift();
+    }
+
+    ghost.style.left = `${move.clientX - hold.x}px`;
+    ghost.style.top = `${move.clientY - hold.y}px`;
+
     const over = document.elementsFromPoint(move.clientX, move.clientY)
       .map((node) => node.closest('#dashboard > .tile'))
       .find((candidate) => candidate && candidate !== tile && !candidate.hidden);
@@ -14138,6 +14167,7 @@ function dragTile(tile, start) {
   };
 
   const finish = (putBack) => {
+    ghost?.remove();
     document.removeEventListener('pointermove', follow);
     document.removeEventListener('pointerup', letGo);
     document.removeEventListener('pointercancel', letGo);
@@ -14160,7 +14190,6 @@ function dragTile(tile, start) {
 
   start.preventDefault();
   board.classList.add('arranging');
-  tile.classList.add('dragging');
   document.addEventListener('pointermove', follow);
   document.addEventListener('pointerup', letGo);
   document.addEventListener('pointercancel', letGo);
@@ -14249,6 +14278,15 @@ function wireDashboard() {
     show.append(spriteIcon('icon-eye-off', 'tile-eye'));
     show.addEventListener('click', () => putTheTileAway(tile, false));
     tile.prepend(show);
+
+    // A mouse moves a tile by its face too; a finger keeps to the handle, which
+    // scrolls nothing, because its drag on a face is how the page scrolls.
+    tile.addEventListener('pointerdown', (event) => {
+      if (!dashboardEditing || event.button !== 0 || event.pointerType !== 'mouse') return;
+      if (event.target.closest('button, a, input, select, textarea')) return;
+
+      dragTile(tile, event);
+    });
   }
 
   $('#dashboard-edit')?.addEventListener('click', () => customizeDashboard(!dashboardEditing));
