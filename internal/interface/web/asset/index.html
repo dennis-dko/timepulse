@@ -937,65 +937,85 @@
         </form>
       </div>
 
-      <!-- A booking written as one line, read in this browser by a fixed way of
-           writing rather than guessed at, so nothing of it leaves the
-           installation. Enter fills the form below with what was read and books
-           it the way the form books - for the account on screen, kept on the
-           device without a connection - so the two cannot book differently.
-           Kept out of the drafts: a line already booked, put back by a reload,
-           would book a second time at the next Enter. -->
-      <form method="post" id="form-quick" class="card form" data-perm="timesheets:write:own" data-tab="record" data-no-draft>
-        <h2 data-i18n="quick.title">Booking in one line</h2>
-        <div class="grid">
-          <label class="wide" data-i18n="quick.line">What you did<input type="text" name="line" maxlength="2000"
-                 autocomplete="off" data-i18n-placeholder="quick.example"
-                 placeholder="2.5h yesterday Website relaunch #meeting Client call"></label>
+      <!-- Booking, two ways in one card: the form, and the line. The switch at its
+           head chooses which is drawn, and the browser keeps the choice for the
+           account; both stay in the page, because the line books through the
+           form. They were two cards one under the other, for one thing done two
+           ways, until the maintainer asked on 2026-12-02 for one card with a
+           switch. -->
+      <div class="card" id="booking-card" data-perm="timesheets:write:own" data-tab="record" data-way="form">
+        <div class="card-head">
+          <h2 id="booking-title" data-i18n="ts.book">Book time</h2>
+          <div class="filters booking-ways" id="booking-modes" role="group" aria-label="How to book"
+               data-i18n-aria="ts.ways">
+            <button type="button" class="secondary" id="booking-mode-form" aria-pressed="true"
+                    aria-controls="form-timesheet" data-i18n="ts.way.form">Form</button>
+            <button type="button" class="secondary" id="booking-mode-line" aria-pressed="false"
+                    aria-controls="form-quick" data-i18n="ts.way.line">One line</button>
+          </div>
         </div>
-        <div class="form-actions">
-          <button type="submit" data-i18n="action.book">Book</button>
-          <p class="quick-preview muted" id="quick-preview" role="status"></p>
-        </div>
-        <details class="quick-how">
-          <summary data-i18n="quick.how">How to write it</summary>
-          <ul class="muted">
-            <li data-i18n="quick.how.hours">Hours with their unit - 2.5h, 2h30, 90min - or the time worked: 9-11:30.</li>
-            <li data-i18n="quick.how.day">A day: today, yesterday, a weekday such as monday, or a date such as 23.11. - today if none is named.</li>
-            <li data-i18n="quick.how.project">A project by its name, or by @ and the beginning of it: @web - none if none is named.</li>
-            <li data-i18n="quick.how.rest">Everything else is the description, #activities included.</li>
-          </ul>
-        </details>
-      </form>
 
-      <form method="post" id="form-timesheet" class="card form" data-perm="timesheets:write:own" data-tab="record">
-        <h2 id="timesheet-form-title" data-i18n="ts.book">Book time</h2>
-        <input type="hidden" name="id">
-        <!-- Shown once somebody has kept a template. Choosing one fills the
-             fields below and books nothing - that is still the button. Unnamed,
-             so it is never part of what the form sends or of its draft. -->
-        <div class="grid" id="ts-template-row" data-own-only hidden>
-          <label class="wide" data-i18n="tpl.fill">Fill in from a template<select id="ts-template"></select></label>
-        </div>
-        <div class="grid">
-          <label data-i18n="field.projectOptional">Project (optional)<select name="projectId"></select>
-          </label>
-          <label data-i18n="field.date">Date<input type="date" name="date" required>
-          </label>
-          <!-- step="any", because the point of recording time is recording the
-               time that was worked. step="0.25" did not round anything - it made
-               the browser refuse the submit outright, so 1.37 h could not be
-               entered at all while the API accepted it perfectly well from a
-               token client. min matches the API and the OpenAPI document. -->
-          <label data-i18n="field.hours">Hours<input type="number" name="durationHours" step="any" min="0.01" max="24" required>
-          </label>
-          <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional">
-          </label>
-        </div>
-        <div class="form-actions">
-          <button type="submit" id="timesheet-submit" data-i18n="action.book">Book</button>
-          <button type="button" class="secondary" id="ts-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
-          <button type="button" class="link" id="timesheet-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
-        </div>
-      </form>
+        <form method="post" id="form-timesheet" class="form" data-perm="timesheets:write:own">
+          <!-- The form's own title, for the window a correction opens it in; in
+               the card, the card's says what it is for. -->
+          <h2 id="timesheet-form-title" data-i18n="ts.book">Book time</h2>
+          <input type="hidden" name="id">
+          <!-- Shown once somebody has kept a template. Choosing one fills the
+               fields below and books nothing - that is still the button. Unnamed,
+               so it is never part of what the form sends or of its draft. -->
+          <div class="grid" id="ts-template-row" data-own-only hidden>
+            <label class="wide" data-i18n="tpl.fill">Fill in from a template<select id="ts-template"></select></label>
+          </div>
+          <div class="grid">
+            <label data-i18n="field.projectOptional">Project (optional)<select name="projectId"></select>
+            </label>
+            <label data-i18n="field.date">Date<input type="date" name="date" required>
+            </label>
+            <!-- step="any", because the point of recording time is recording the
+                 time that was worked. step="0.25" did not round anything - it made
+                 the browser refuse the submit outright, so 1.37 h could not be
+                 entered at all while the API accepted it perfectly well from a
+                 token client. min matches the API and the OpenAPI document. -->
+            <label data-i18n="field.hours">Hours<input type="number" name="durationHours" step="any" min="0.01" max="24" required>
+            </label>
+            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="timesheet-submit" data-i18n="action.book">Book</button>
+            <button type="button" class="secondary" id="ts-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
+            <button type="button" class="link" id="timesheet-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+
+        <!-- A booking written as one line, read in this browser by a fixed way of
+             writing rather than guessed at, so nothing of it leaves the
+             installation. Enter fills the form below with what was read and books
+             it the way the form books - for the account on screen, kept on the
+             device without a connection - so the two cannot book differently.
+             Kept out of the drafts: a line already booked, put back by a reload,
+             would book a second time at the next Enter. -->
+        <form method="post" id="form-quick" class="form" data-perm="timesheets:write:own" data-no-draft>
+          <div class="grid">
+            <label class="wide" data-i18n="quick.line">What you did<input type="text" name="line" maxlength="2000"
+                   autocomplete="off" data-i18n-placeholder="quick.example"
+                   placeholder="2.5h yesterday Website relaunch #meeting Client call"></label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" data-i18n="action.book">Book</button>
+            <p class="quick-preview muted" id="quick-preview" role="status"></p>
+          </div>
+          <details class="quick-how">
+            <summary data-i18n="quick.how">How to write it</summary>
+            <ul class="muted">
+              <li data-i18n="quick.how.hours">Hours with their unit - 2.5h, 2h30, 90min - or the time worked: 9-11:30.</li>
+              <li data-i18n="quick.how.day">A day: today, yesterday, a weekday such as monday, or a date such as 23.11. - today if none is named.</li>
+              <li data-i18n="quick.how.project">A project by its name, or by @ and the beginning of it: @web - none if none is named.</li>
+              <li data-i18n="quick.how.rest">Everything else is the description, #activities included.</li>
+            </ul>
+          </details>
+        </form>
+      </div>
 
       <div class="card" id="entries-card" data-tab="entries">
         <div class="card-head">
