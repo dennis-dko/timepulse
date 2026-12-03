@@ -16,13 +16,14 @@ import (
 // it the same wrong way: the everyday role fixed at start-up, whatever the
 // directory settings said.
 //
-// The directory's default role where it names a role that exists and does not
-// administer the installation; fallback otherwise. A role that has gone since it
-// was chosen is not a reason to turn somebody away at the door, and a role that
-// administers is never handed out this way - sign-in refuses to let the directory
-// claim an administering account, and a default that administers would give every
-// entry anybody writes to the directory the installation itself. The settings
-// refuse to store one; this catches a role given those rights afterwards.
+// The directory's default role where it names a role that exists and holds none
+// of the built-in administrator's rights; fallback otherwise. A role that has gone
+// since it was chosen is not a reason to turn somebody away at the door, and a
+// role that administers is never handed out this way - sign-in refuses to let the
+// directory claim an administering account, and a default that administers would
+// give every entry anybody writes to the directory the accounts, the roles or the
+// installation itself. The settings refuse to store one; this catches a role given
+// one of those rights afterwards.
 func roleForArrival(
 	ctx context.Context,
 	roles repository.RoleRepository,
@@ -32,7 +33,7 @@ func roleForArrival(
 		role, err := roles.GetByName(ctx, configured)
 
 		switch {
-		case err == nil && !roleAdministers(role):
+		case err == nil && !roleHoldsAdministration(role):
 			return role, nil
 		case err != nil && apperror.KindOf(err) != apperror.KindNotFound:
 			return nil, err
@@ -52,6 +53,22 @@ func roleForArrival(
 // was locked, and users:write was that door until 2026-11-14.
 func roleAdministers(role *model.Role) bool {
 	return slices.ContainsFunc(model.AdministeringPermissions(), func(right string) bool {
+		return slices.Contains(role.Permissions, right)
+	})
+}
+
+// roleHoldsAdministration reports whether a role holds any of the built-in
+// administrator's rights - over the accounts, the roles or the installation -
+// which keeps it from being the role every account from the directory starts
+// with.
+//
+// Wider than roleAdministers on purpose, and decided by the maintainer on
+// 2026-12-03: an arrival nobody chose one by one is given no administration at
+// all, so reading every account, reading the roles and deleting an account are
+// kept from it as well as the three rights that amount to the installation.
+// Taking a local account over is still asked of roleAdministers.
+func roleHoldsAdministration(role *model.Role) bool {
+	return slices.ContainsFunc(model.SystemAdminPermissions(), func(right string) bool {
 		return slices.Contains(role.Permissions, right)
 	})
 }

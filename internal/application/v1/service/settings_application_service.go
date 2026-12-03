@@ -452,12 +452,12 @@ func (s *SettingsService) SaveLDAP(ctx context.Context, config model.LDAPConfig)
 		return apperror.InvalidFields("defaultRole")
 	}
 
-	// Nor one that administers: every entry anybody writes to the directory would
-	// arrive holding the installation. roleForArrival would hand out the everyday
+	// Nor one holding any administration: every entry anybody writes to the
+	// directory would arrive holding it. roleForArrival would hand out the everyday
 	// role instead, and refusing here is what keeps the screen from saying one
 	// role while the accounts get another.
-	if roleAdministers(role) {
-		return apperror.Invalidf("%q administers this installation and cannot be the "+
+	if roleHoldsAdministration(role) {
+		return apperror.Invalidf("%q holds rights of the administration and cannot be the "+
 			"role every account from the directory starts with", role.Name).
 			WithCode("directoryRoleAdministers", role.Name)
 	}
