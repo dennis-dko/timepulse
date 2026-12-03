@@ -14286,7 +14286,7 @@ function recentEntryRow(entry) {
       // The note where there is one, which is what tells two entries on one
       // project apart.
       ...(entry.description
-        ? [el('span', { class: 'welcome-recent-note', text: entry.description })]
+        ? [el('span', { class: 'welcome-recent-note', text: entry.description, title: entry.description })]
         : [])),
     el('span', { class: 'welcome-recent-hours', text: fmtHours(entry.durationHours) }),
   );
