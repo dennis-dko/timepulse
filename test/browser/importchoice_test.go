@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,23 @@ import (
 // is shown and cannot be ticked, so importing a file again writes nothing
 // twice; a refused row cannot be ticked; a row repeating an earlier one of the
 // file starts unticked; and every row is marked in the colour of what it is.
+
+// refusalsDrawn starts a record of every row of the time entries' preview that is
+// ever drawn as refused, by its line in the file, so that a refusal on screen for
+// no longer than a request is seen as well as one that stays.
+const refusalsDrawn = `(() => {
+	window.refusedRowsDrawn = [];
+
+	const note = () => {
+		for (const line of document.querySelectorAll('#table-workbook tbody tr.state-refused')) {
+			const number = line.cells[1]?.textContent.trim();
+			if (number && !window.refusedRowsDrawn.includes(number)) window.refusedRowsDrawn.push(number);
+		}
+	};
+
+	new MutationObserver(note).observe(document.querySelector('#table-workbook'),
+		{ subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+})()`
 
 // previewRow is a row of an import's preview as somebody sees it.
 type previewRow struct {
@@ -173,15 +191,26 @@ func TestAnEntryRecordedAlreadyCannotBeTickedAndADayMakesRoomForTheTicked(t *tes
 		p.click(`#timesheets-tabs [data-card-tab="entries"]`),
 		chromedp.WaitVisible("#wb-actions", chromedp.ByID),
 		chromedp.SetUploadFiles("#wb-file", []string{file}, chromedp.ByQuery),
+		chromedp.Evaluate(refusalsDrawn, nil),
 		p.click("#wb-preview"))
 
-	// The first check counted the recorded four hours a second time and refused
-	// both new rows; asked again for what is ticked, the three hours fit and the
-	// two after them do not.
+	// Asked for what is ticked, the three hours fit and the two after them do
+	// not. The check before that counted the recorded four hours a second time
+	// and refused both new rows, and its answer is not one the card shows.
 	p.waitEvaluates("the three new hours fit once the recorded ones are left out", `(() => {
 		const said = [...document.querySelectorAll('#table-workbook tbody tr')].map((line) => line.cells[line.cells.length - 1].textContent.trim());
 		return said.slice(0, 2).join('|');
 	})()`, "already recorded|new")
+
+	var drawnRefused []string
+
+	p.evalJSON(`JSON.stringify(window.refusedRowsDrawn)`, &drawnRefused)
+
+	if slices.Contains(drawnRefused, "3") {
+		t.Errorf("row 3 was drawn as refused before the answer for what is ticked came back "+
+			"(rows drawn refused: %v); the three hours fit that day, and the card flashed a refusal "+
+			"nobody would meet", drawnRefused)
+	}
 
 	p.expectAligned(t, "#table-workbook")
 
