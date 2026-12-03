@@ -4289,6 +4289,9 @@ function beingEdited(form) {
   return form?.dataset.editing === 'yes';
 }
 
+/** The forms a person has pressed, typed, pasted or dropped something in; see watchForEditing. */
+const handledForms = new WeakSet();
+
 /**
  * Notices that somebody has started filling a form in.
  *
@@ -4299,6 +4302,11 @@ function beingEdited(form) {
  * touched.
  */
 function watchForEditing(form) {
+  // What a person does in a form before changing anything in it.
+  for (const event of ['keydown', 'pointerdown', 'paste', 'drop', 'compositionstart']) {
+    form.addEventListener(event, () => handledForms.add(form), true);
+  }
+
   for (const event of ['input', 'change']) {
     form.addEventListener(event, (e) => {
       // Unless the control only decides what the form shows. The appearance
@@ -4307,6 +4315,17 @@ function watchForEditing(form) {
       // somebody glanced at would otherwise stop following the server for as
       // long as they left the screen open.
       if (e.target?.dataset?.notAnEdit !== undefined) return;
+
+      // Nor when the browser filled the form in itself. Firefox's password
+      // manager puts the saved sign-in into every pair of a text field and a
+      // password field the moment the page loads, and announces it as typing is
+      // announced - so the directory, provider and database cards counted as
+      // being filled in, their loaders left them alone, and after every reload
+      // they showed nothing that was saved but the sign-in's address in one box.
+      // What the browser does is trusted and comes with no key, press, paste or
+      // drop first; what a script announces - a restored draft - is not trusted,
+      // and counts as it always did.
+      if (e.isTrusted && !handledForms.has(form)) return;
 
       form.dataset.editing = 'yes';
 
