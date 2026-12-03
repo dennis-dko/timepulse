@@ -333,7 +333,7 @@
   "err.directoryAccountHasNoPasskey": "Ein Konto aus dem Verzeichnis meldet sich mit dem Passwort des Verzeichnisses an, damit das Verzeichnis es beenden kann.",
   "err.directoryAccountReadOnly": "„{0}“ stammt aus dem Verzeichnis. Name und Adresse werden von dort übernommen; hier lässt sich nur die Rolle ändern.",
   "err.directoryAccountUndeletable": "„{0}“ stammt aus dem Verzeichnis. Bitte den Eintrag dort entfernen — der nächste Abgleich entfernt dieses Konto.",
-  "err.directoryRoleAdministers": "„{0}“ verwaltet diese Installation und kann nicht die Rolle sein, mit der jedes Konto aus dem Verzeichnis beginnt.",
+  "err.directoryRoleAdministers": "„{0}“ enthält Rechte der Verwaltung und kann nicht die Rolle sein, mit der jedes Konto aus dem Verzeichnis beginnt.",
   "err.documentTooLong": "Die Auswertung ist zu umfangreich für ein Dokument. Bitte einen kürzeren Zeitraum wählen.",
   "err.emailTaken": "Es gibt bereits einen Benutzer mit der E-Mail-Adresse „{0}“.",
   "err.entryAlreadyOnProject": "Der Zeiteintrag ist bereits auf Projekt „{0}“ gebucht.",

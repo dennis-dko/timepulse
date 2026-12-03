@@ -283,12 +283,18 @@
         <label id="viewing-for" class="viewing-for" hidden><span data-i18n="team.viewingFor">Whose time</span>
           <select id="viewing-for-picker"></select>
         </label>
+        <!-- The account's controls at the foot of More's sheet on a telephone,
+             moved here from under its round mark by placeTheAccount and back on
+             a wide screen; empty there, and then not drawn. -->
+        <div id="sheet-account" class="sheet-account"></div>
       </nav>
 
       <span class="topbar-side topbar-side-end">
         <!-- The account: its name, and behind the name the appearance, the
              language and the way out, which open under it when it is pressed,
-             at every width. Three controls beside a name made the bar too wide
+             on a wide screen. On a telephone the round stands in More's place in
+             the dock instead and these open in More's sheet - variant A, the
+             maintainer's choice on 2026-12-03; see placeTheAccount. Three controls beside a name made the bar too wide
              to hold the navigation on the same line, and they are chosen
              rarely; the name answers a question without being pressed, so it is
              what stays in view - as its initials on a telephone, see .who
@@ -326,7 +332,8 @@
          own applications keep theirs. The greeting, the week, the stopwatch in
          the middle, the calendar, and More for every other place - which opens
          the navigation above, so there is one list of places and one rule for
-         who sees which. Chosen by the maintainer on 2026-12-01 from four drawn
+         who sees which. More carries the account's round and its sheet the
+         account's controls too, since 2026-12-03. Chosen by the maintainer on 2026-12-01 from four drawn
          ways to do it, in place of the burger. Hidden above the breakpoint,
          where the navigation is on the bar; in the bar's markup so that it
          stands in the bar's layer, above the page and under every window. -->
@@ -343,7 +350,7 @@
         <span class="dock-clock-caption" data-i18n="dock.clock">Stopwatch</span>
       </button>
       <button type="button" class="dock-item" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
-      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg></button>
+      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span></button>
     </nav>
   </header>
 
@@ -1606,7 +1613,7 @@
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
           <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" required></label>
           <label id="user-role-field" data-i18n="field.role">Role<select name="role" required></select></label>
-          <label id="user-password-field" data-i18n="field.password">Password<input type="password" name="password" minlength="8" maxlength="72"
+          <label id="user-password-field" data-i18n="field.password">Password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72"
                    data-i18n-placeholder="user.initialPassword" placeholder="empty = initial password">
           </label>
         </div>
@@ -1995,8 +2002,8 @@
       <form method="post" id="form-password" class="card form" data-tab="signin">
         <h2 data-i18n="settings.changePassword">Change password</h2>
         <div class="grid">
-          <label data-i18n="settings.currentPassword">Current password<input type="password" name="currentPassword" required></label>
-          <label data-i18n="settings.newPassword">New password<input type="password" name="newPassword" minlength="8" maxlength="72" required></label>
+          <label data-i18n="settings.currentPassword">Current password<input type="password" name="currentPassword" autocomplete="current-password" required></label>
+          <label data-i18n="settings.newPassword">New password<input type="password" name="newPassword" autocomplete="new-password" minlength="8" maxlength="72" required></label>
         </div>
         <button type="submit" data-i18n="settings.changePassword">Change password</button>
       </form>
@@ -2565,7 +2572,7 @@
             </label>
             <label data-i18n="admin.dbUser">User<input type="text" name="user">
             </label>
-            <label data-i18n="admin.dbPassword">Password<input type="password" name="password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
+            <label data-i18n="admin.dbPassword">Password<input type="password" name="password" autocomplete="new-password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
             </label>
           </div>
           <label id="ds-ssl-label" data-i18n="admin.dbSsl">SSL mode<input type="text" name="sslMode" placeholder="disable">
@@ -2592,7 +2599,7 @@
           <label data-i18n="admin.dbPort">Port<input type="number" name="port" min="1" max="65535"></label>
           <label class="wide" data-i18n="admin.baseDn">Base DN<input type="text" name="baseDn" placeholder="dc=example,dc=com"></label>
           <label class="wide" data-i18n="admin.bindDn">Bind DN (optional)<input type="text" name="bindDn"></label>
-          <label data-i18n="admin.bindPassword">Bind password<input type="password" name="bindPassword" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
+          <label data-i18n="admin.bindPassword">Bind password<input type="password" name="bindPassword" autocomplete="new-password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
           </label>
           <label class="wide" data-i18n="admin.userFilter">User filter (%s = login name)<input type="text" name="userFilter" pattern=".*%s.*">
           </label>
@@ -2688,7 +2695,7 @@
         <div class="grid">
           <label class="wide" data-i18n="admin.openidIssuer">Issuer address<input type="url" name="issuer" maxlength="255" placeholder="https://id.example.com/realms/acme"></label>
           <label data-i18n="admin.openidClientId">Client ID<input type="text" name="clientId" maxlength="255"></label>
-          <label data-i18n="admin.openidClientSecret">Client secret<input type="password" name="clientSecret" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
+          <label data-i18n="admin.openidClientSecret">Client secret<input type="password" name="clientSecret" autocomplete="new-password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
           </label>
           <label data-i18n="admin.openidLabel">Name on the sign-in form<input type="text" name="label" maxlength="60" placeholder="Keycloak"></label>
           <label class="wide" data-i18n="admin.openidRedirect">Address to send people back to<input type="text" id="openid-redirect" readonly></label>

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
 
@@ -240,5 +241,70 @@ func TestWhatWasTypedBesideTheClockSurvivesAReload(t *testing.T) {
 	if got := p.value("#timer-description"); got != doing {
 		t.Errorf("the description beside the clock reads %q after a reload; %q was typed",
 			got, doing)
+	}
+}
+
+// A form the browser fills in by itself goes on showing what is saved, and one a
+// person types in is still theirs.
+//
+// Firefox's password manager puts the saved sign-in into every pair of a text
+// field and a password field the moment the page loads - the directory's bind
+// DN and password, the provider's client id and secret, the database's user and
+// password - and announces it with input and change, as typing does. The cards
+// counted as being filled in, their loaders left them alone, and after every
+// reload the maintainer found nothing he had saved in them, on 2026-12-03. The
+// browser's own insertion stands in for the password manager here: trusted, and
+// with no key, press, paste or drop before it.
+func TestAFormTheBrowserFillsInGoesOnShowingWhatIsSaved(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	if status := p.askThePage("PUT", "/settings/ldap", `JSON.stringify({
+		enabled: false, host: 'ldap.example.com', port: 389, baseDn: 'ou=people,dc=example,dc=com',
+		bindDn: 'cn=reader,dc=example,dc=com', userFilter: '(uid=%s)', nameAttribute: 'cn',
+		emailAttribute: 'mail', idAttribute: 'entryUUID', defaultRole: 'user' })`); status != "200" {
+		t.Fatalf("storing a directory answered %s", status)
+	}
+
+	p.run("open Settings", p.openFromTheAccount("admin"))
+	p.showTabOf("#form-ldap")
+	p.run("load what is saved", chromedp.Evaluate(`loadAdmin()`, nil, awaitPromise))
+
+	p.run("the browser fills its sign-in in",
+		chromedp.Evaluate(`(() => {
+			const field = document.querySelector('#form-ldap [name="bindDn"]');
+			field.focus();
+			field.select();
+		})()`, nil),
+		input.InsertText("admin@local"))
+	p.run("the screen refreshes", chromedp.Evaluate(`loadAdmin()`, nil, awaitPromise))
+
+	var card struct {
+		BindDN  string `json:"bindDn"`
+		Editing bool   `json:"editing"`
+		Draft   bool   `json:"draft"`
+	}
+
+	read := `JSON.stringify({
+		bindDn: document.querySelector('#form-ldap').elements.bindDn.value,
+		editing: document.querySelector('#form-ldap').dataset.editing === 'yes',
+		draft: Object.keys(sessionStorage).some((key) => key.endsWith('.form-ldap')),
+	})`
+
+	p.evalJSON(read, &card)
+
+	if card.BindDN != "cn=reader,dc=example,dc=com" || card.Editing || card.Draft {
+		t.Errorf("after the browser filled the bind DN in, the card shows %q, being edited %v, "+
+			"a draft kept %v; want the saved bind DN, followed from the server", card.BindDN, card.Editing, card.Draft)
+	}
+
+	p.run("a person types", chromedp.SendKeys(`#form-ldap [name="host"]`, "-two", chromedp.ByQuery))
+	p.evalJSON(read, &card)
+
+	if !card.Editing || !card.Draft {
+		t.Errorf("after a person typed in the card it is being edited %v with a draft kept %v; want both, "+
+			"so that a refresh does not take what they typed", card.Editing, card.Draft)
 	}
 }

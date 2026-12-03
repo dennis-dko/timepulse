@@ -3839,17 +3839,19 @@ function roleChoices() {
 /**
  * The roles an account from the directory may start with.
  *
- * None that administers the installation: the server refuses to store one as
- * the directory's default, because every entry anybody writes to the directory
- * would arrive holding the installation, so offering it would be offering a
- * refusal. The rights are the server's model.AdministeringPermissions, copied
- * because the page cannot ask for them and held to them by a test. Without the
- * role list - which somebody holding settings:manage but not roles:read never
- * loads - the ordinary role is the only one known not to administer, so it is
- * the one choice.
+ * None holding any of the administration - the accounts, the roles or the
+ * installation: the server refuses to store one as the directory's default,
+ * because every entry anybody writes to the directory would arrive holding it,
+ * so offering it would be offering a refusal. All six of the built-in
+ * administrator's rights since the maintainer's decision of 2026-12-03, a role
+ * of one's own that only reads the accounts included. The rights are the
+ * server's model.SystemAdminPermissions, copied because the page cannot ask for
+ * them and held to them by a test. Without the role list - which somebody
+ * holding settings:manage but not roles:read never loads - the ordinary role is
+ * the only one known not to administer, so it is the one choice.
  */
 function directoryRoleChoices() {
-  const administering = ['settings:manage', 'roles:write', 'users:write'];
+  const administering = ['users:read', 'users:write', 'users:delete', 'roles:read', 'roles:write', 'settings:manage'];
 
   const allowed = cache.roles.length > 0
     ? new Set(cache.roles
@@ -4289,6 +4291,9 @@ function beingEdited(form) {
   return form?.dataset.editing === 'yes';
 }
 
+/** The forms a person has pressed, typed, pasted or dropped something in; see watchForEditing. */
+const handledForms = new WeakSet();
+
 /**
  * Notices that somebody has started filling a form in.
  *
@@ -4299,6 +4304,11 @@ function beingEdited(form) {
  * touched.
  */
 function watchForEditing(form) {
+  // What a person does in a form before changing anything in it.
+  for (const event of ['keydown', 'pointerdown', 'paste', 'drop', 'compositionstart']) {
+    form.addEventListener(event, () => handledForms.add(form), true);
+  }
+
   for (const event of ['input', 'change']) {
     form.addEventListener(event, (e) => {
       // Unless the control only decides what the form shows. The appearance
@@ -4307,6 +4317,17 @@ function watchForEditing(form) {
       // somebody glanced at would otherwise stop following the server for as
       // long as they left the screen open.
       if (e.target?.dataset?.notAnEdit !== undefined) return;
+
+      // Nor when the browser filled the form in itself. Firefox's password
+      // manager puts the saved sign-in into every pair of a text field and a
+      // password field the moment the page loads, and announces it as typing is
+      // announced - so the directory, provider and database cards counted as
+      // being filled in, their loaders left them alone, and after every reload
+      // they showed nothing that was saved but the sign-in's address in one box.
+      // What the browser does is trusted and comes with no key, press, paste or
+      // drop first; what a script announces - a restored draft - is not trusted,
+      // and counts as it always did.
+      if (e.isTrusted && !handledForms.has(form)) return;
 
       form.dataset.editing = 'yes';
 
@@ -5220,7 +5241,9 @@ function drawAccount() {
     const role = roleTitle(me.user.role) || t('role.none', 'no role');
 
     who.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: ` · ${role}` }));
-    head?.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: role }));
+    head?.replaceChildren(
+      el('span', { class: 'account-head-mark', 'aria-hidden': 'true' }),
+      el('span', { class: 'account-head-words' }, el('strong', { text: me.user.name }), el('span', { text: role })));
   } else {
     who.replaceChildren(el('span', { text: t('auth.disabled', 'Authentication disabled') }));
     head?.replaceChildren();
@@ -5243,7 +5266,33 @@ function drawAccount() {
     delete who.dataset.picture;
   }
 
+  // And the same round where a telephone keeps the account: in More's place in
+  // the dock, and at the head of the sheet More opens.
+  drawAccountMark($('#dock-account'), initials);
+  drawAccountMark(head?.querySelector('.account-head-mark'), initials);
+
   drawPictureCard();
+}
+
+/**
+ * drawAccountMark draws the account's round into node: the picture where the
+ * account has one, its initials otherwise, which the stylesheet draws from the
+ * attribute as it does on the bar - and nothing where nobody is signed in.
+ */
+function drawAccountMark(node, initials) {
+  if (!node) return;
+
+  node.replaceChildren();
+
+  if (initials) node.dataset.initials = initials;
+  else delete node.dataset.initials;
+
+  if (initials && accountPicture) {
+    node.dataset.picture = 'yes';
+    node.append(el('img', { class: 'who-picture', src: accountPicture, alt: '' }));
+  } else {
+    delete node.dataset.picture;
+  }
 }
 
 /**
@@ -6334,12 +6383,13 @@ async function loadUsers() {
       roleCell,
       // Where the account is kept. It decides what may be done to it here, and
       // was only visible as a note beside the buttons - which is the wrong place
-      // for the thing that explains why two of them are missing.
+      // for the thing that explains why two of them are missing. Both answers in
+      // the table's ink: the directory's came along from the note still grey, and
+      // read as a lesser answer to the same question.
       el('td', {
         text: u.isExternal
           ? t('user.fromDirectory', 'Directory')
           : t('user.local', 'Local'),
-        class: u.isExternal ? 'muted' : '',
         title: u.isExternal
           ? t('user.directoryHint',
             'Managed in LDAP. The password lives there, and removing the entry there removes this account.')
@@ -9778,13 +9828,14 @@ async function loadOpenIDSettings() {
   // reached it - written whatever is being typed below, since nobody types it.
   $('#openid-redirect').value = config.redirectUri ?? '';
 
+  keepSecret(form.elements.clientSecret, config.hasSecret, !beingEdited(form));
+
   if (beingEdited(form)) return;
 
   form.elements.enabled.checked = Boolean(config.enabled);
   form.elements.issuer.value = config.issuer ?? '';
   form.elements.clientId.value = config.clientId ?? '';
   form.elements.label.value = config.label ?? '';
-  form.elements.clientSecret.value = '';
 }
 
 function openIDPayload() {
@@ -9794,7 +9845,7 @@ function openIDPayload() {
     enabled: form.elements.enabled.checked,
     issuer: form.elements.issuer.value.trim(),
     clientId: form.elements.clientId.value.trim(),
-    clientSecret: form.elements.clientSecret.value,
+    clientSecret: secretOf(form.elements.clientSecret),
     label: form.elements.label.value.trim(),
   };
 }
@@ -10392,6 +10443,61 @@ function showRunningConnection(form, ds) {
  */
 const KEPT_PASSWORD = '\u2022'.repeat(8);
 
+/**
+ * keepSecret makes a box stand for a secret the server keeps, where stored says
+ * there is one - the directory's bind password and the provider's client secret,
+ * as the database card does for its password: the stand-in while nobody types
+ * in it, empty for typing once clicked into, and the stand-in again when left
+ * empty. The maintainer asked on 2026-12-03 for every field to show what was
+ * saved, and an empty box beside a stored secret read as "none stored"; the
+ * secret itself never reaches the page. reset puts a box somebody typed in back
+ * to the stand-in, which is right once their secret has been saved and wrong
+ * while they are still filling the card in.
+ */
+function keepSecret(box, stored, reset) {
+  if (!box) return;
+
+  if (stored) box.dataset.keptSecret = 'yes';
+  else delete box.dataset.keptSecret;
+
+  if (reset && document.activeElement !== box) box.value = '';
+
+  showKeptSecret(box);
+}
+
+/** showKeptSecret fills an untouched box with the stand-in where a secret is kept, and shuts its eye. */
+function showKeptSecret(box) {
+  const typed = box.value !== '' && box.value !== KEPT_PASSWORD;
+  const eye = box.closest('.password-field')?.querySelector('button');
+
+  if (!typed && document.activeElement !== box) {
+    box.value = box.dataset.keptSecret === 'yes' ? KEPT_PASSWORD : '';
+  }
+
+  // Nothing behind the dots to reveal.
+  if (eye) eye.disabled = box.value === KEPT_PASSWORD;
+}
+
+/** secretOf is what a box standing for a kept secret sends: nothing for the stand-in, which keeps the one stored. */
+function secretOf(box) {
+  return box.value === KEPT_PASSWORD ? '' : box.value;
+}
+
+/** wireKeptSecrets empties a kept secret's box for typing when it is clicked into, and fills it again when left empty. */
+function wireKeptSecrets() {
+  for (const box of [$('#form-ldap')?.elements.bindPassword, $('#form-openid')?.elements.clientSecret]) {
+    if (!box) continue;
+
+    box.addEventListener('focus', () => {
+      if (box.value !== KEPT_PASSWORD) return;
+
+      box.value = '';
+      showKeptSecret(box);
+    });
+    box.addEventListener('blur', () => showKeptSecret(box));
+  }
+}
+
 /** The port a database type is reached on when none is given. */
 function defaultPortOf(dialect) {
   if (dialect === 'postgres') return '5432';
@@ -10720,6 +10826,8 @@ async function loadAdmin() {
     // leaves it showing nothing at all.
     ldapForm.elements.defaultRole.value = ldap.defaultRole || ORDINARY_ROLE;
   }
+
+  keepSecret(ldapForm.elements.bindPassword, ldap.hasPassword, !beingEdited(ldapForm));
 
   holdTheDirectoryToTheServersRules(ldapForm);
 
@@ -11599,7 +11707,7 @@ function ldapPayload() {
     port: Number(form.elements.port.value || 389),
     baseDn: form.elements.baseDn.value.trim(),
     bindDn: form.elements.bindDn.value.trim(),
-    bindPassword: form.elements.bindPassword.value,
+    bindPassword: secretOf(form.elements.bindPassword),
     userFilter: form.elements.userFilter.value.trim(),
     nameAttribute: form.elements.nameAttribute.value.trim(),
     emailAttribute: form.elements.emailAttribute.value.trim(),
@@ -13648,6 +13756,18 @@ const TOUR_STEPS = [
   {
     target: '#topbar-controls',
     view: null,
+    media: '(min-width: 901px)',
+    title: () => t('tour.theme.title', 'Your menu'),
+    text: () => t('tour.theme.text',
+      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
+      + 'the language and signing out. That is everything; enjoy.'),
+  },
+  // The same on a telephone, where the picture stands in More's place and these
+  // are at the foot of its sheet.
+  {
+    target: '#sheet-account',
+    view: null,
+    media: '(max-width: 900px)',
     title: () => t('tour.theme.title', 'Your menu'),
     text: () => t('tour.theme.text',
       'Behind your picture: My account and, where your role allows, Settings; light or dark, '
@@ -17587,6 +17707,41 @@ async function downloadWorkbook(doc, name) {
   });
 }
 
+/**
+ * checkWorkbook asks what the time entries' file would do, answered for the
+ * ticks the card starts with.
+ *
+ * The first answer counts every row against its day, as an import that chooses
+ * nothing would, and the rows that start unticked take no room - so where there
+ * are any, the days are asked again with those rows left out, and only that
+ * answer is shown. The card used to show the first one and correct it a moment
+ * later: an entry recorded already was counted twice, so the new rows of its day
+ * were drawn red, over the day's limit, for as long as the second request took,
+ * which read as the import refusing them.
+ *
+ * The rows to leave out are read from the answer rather than from the choice,
+ * whose list of them counts only rows already drawn.
+ */
+async function checkWorkbook() {
+  const result = await sendWorkbook(true);
+  const check = { result, choice: null };
+
+  check.choice = importChoice(result, () => {
+    showWorkbookChoice(check);
+    recheckWorkbook(check);
+  });
+
+  const rows = result?.rows ?? [];
+
+  if (rows.some((row) => !row.problem && !check.choice.has(row.row))) {
+    const unticked = rows.filter((row) => !check.choice.has(row.row)).map((row) => row.row).join(',');
+
+    check.result = await sendWorkbook(true, unticked);
+  }
+
+  return check;
+}
+
 /** Sends the chosen file, either to look or to write, leaving out the rows skip names. */
 async function sendWorkbook(dryRun, skip) {
   const input = $('#wb-file');
@@ -18134,25 +18289,11 @@ function wireWorkbook() {
   // translated and the file it describes is not going to be sent again on a
   // language change.
   $('#wb-preview').addEventListener('click', () => mutate(
-    () => sendWorkbook(true), null,
-    (result) => {
-      const check = { result, choice: null };
-
-      check.choice = importChoice(result, () => {
-        showWorkbookChoice(check);
-        recheckWorkbook(check);
-      });
-
+    () => checkWorkbook(), null,
+    (check) => {
       workbookCheck = check;
       redrawable('workbookPreview', () => renderWorkbookPreview(check));
       openImportDialog($('#wb-dialog'), $('#wb-file').files?.[0]?.name);
-
-      // This check counted every row against its day, as an import that chooses
-      // nothing would. The rows that start unticked take no room, so the days are
-      // asked again for what is ticked.
-      if ((result?.rows ?? []).some((row) => !row.problem && !check.choice.has(row.row))) {
-        recheckWorkbook(check);
-      }
     }));
 
   // One notice, saying what was imported and said before the reload, so a slow
@@ -21687,8 +21828,12 @@ function showNavigationMenu(open) {
 
   // One of the two at a time: the account's controls open under the name, over
   // the top of the drawer, and a drawer left open beneath them is a second menu
-  // somebody has to close.
-  if (open) showAccountMenu(false);
+  // somebody has to close. And the account where this width keeps it before the
+  // sheet shows: see wireAccountPlacing.
+  if (open) {
+    showAccountMenu(false);
+    placeTheAccount();
+  }
 
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
@@ -21714,6 +21859,62 @@ function wireDock() {
   });
 
   $('#dock-clock')?.addEventListener('click', pressTheDockClock);
+}
+
+/** DOCK_REST_MS is how long the page has to be still before the dock comes back. */
+const DOCK_REST_MS = 450;
+
+/** DOCK_GESTURE_MS is how soon after a finger, a wheel or a key a scroll counts as theirs. */
+const DOCK_GESTURE_MS = 600;
+
+/** The keys that scroll a page, which are a scroll somebody started as a finger is. */
+const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+
+/**
+ * wireDockFading fades the dock out while somebody scrolls the page and back in
+ * once the page has come to rest - asked for by the maintainer on 2026-12-03, for
+ * a telephone and the app, so that what is being scrolled to is not read through
+ * the dock.
+ *
+ * A scroll somebody started, and the glide that carries on after the finger has
+ * left the glass: never one the page makes itself, bringing a card into view or
+ * a new screen to its top - which every press on the dock does, so the dock went
+ * out and came back under the very finger that had pressed it. Only where the
+ * dock is drawn, which is a telephone's width; not while More's sheet is open,
+ * whose own list is what moves then; and not for somebody whose system asks for
+ * less motion, for whom a dock coming and going with every scroll is exactly the
+ * motion they asked to be spared - for them it stays.
+ */
+function wireDockFading() {
+  const dock = $('#dock');
+  if (!dock) return;
+
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let gesture = -Infinity;
+  let rest = null;
+
+  const started = () => { gesture = performance.now(); };
+
+  for (const event of ['touchstart', 'touchmove', 'wheel']) {
+    window.addEventListener(event, started, { passive: true });
+  }
+
+  // Not a key typed into a field, which moves the caret rather than the page.
+  window.addEventListener('keydown', (e) => {
+    if (SCROLLING_KEYS.has(e.key) && !e.target.closest?.('input, textarea, select, [contenteditable]')) started();
+  });
+
+  window.addEventListener('scroll', () => {
+    if (calm.matches || navigationMenuIsOpen() || !dock.checkVisibility()) return;
+
+    // Faded already means this is the same scroll gliding on.
+    if (!dock.classList.contains('faded') && performance.now() - gesture > DOCK_GESTURE_MS) return;
+
+    dock.classList.add('faded');
+
+    clearTimeout(rest);
+    rest = setTimeout(() => dock.classList.remove('faded'), DOCK_REST_MS);
+  }, { passive: true });
 }
 
 /**
@@ -21779,7 +21980,10 @@ function wireAccountMenu() {
 
 /** showAccountMenu opens or closes what is behind the account's name, and says which. */
 function showAccountMenu(open) {
-  if (open) showNavigationMenu(false);
+  if (open) {
+    showNavigationMenu(false);
+    placeTheAccount();
+  }
 
   $('#account')?.classList.toggle('open', open);
   $('#who')?.setAttribute('aria-expanded', String(open));
@@ -21788,6 +21992,59 @@ function showAccountMenu(open) {
 /** accountMenuIsOpen answers whether what is behind the account's name is open. */
 function accountMenuIsOpen() {
   return $('#account')?.classList.contains('open') === true;
+}
+
+/** TELEPHONE is the width the dock stands at the foot of the screen, and the account in it. */
+const TELEPHONE = window.matchMedia('(max-width: 900px)');
+
+/**
+ * placeTheAccount puts the account's controls where the width keeps the account:
+ * under its round mark on a wide screen, and in More's sheet on a telephone -
+ * its name at the head of the sheet above the places, its own places, the
+ * appearance, the language and the way out at the foot - so that More, carrying
+ * the account's round, opens one sheet with everything the dock does not show.
+ * Variant A of three drawn on the running page, the maintainer's choice on
+ * 2026-12-03: the round at the top right was out of a thumb's reach, and a sixth
+ * place in the dock would have pushed the stopwatch out of the middle.
+ *
+ * Moved rather than drawn twice, so each control keeps its listeners and its one
+ * id wherever it stands, and nothing that finds one by name needs to know where.
+ * The sheet scrolls rather than breaking into a second column, which is what cut
+ * the controls off the last time they shared it, on 2026-11-30.
+ */
+function placeTheAccount() {
+  const tabs = $('#tabs');
+  const controls = $('#topbar-controls');
+  const head = $('#account-head');
+  const foot = $('#sheet-account');
+  if (!tabs || !controls || !head || !foot) return;
+
+  const parts = ['#account-places', '#theme-picker', '#language-picker', '#logout'].map((part) => $(part)).filter(Boolean);
+
+  if (TELEPHONE.matches) {
+    tabs.prepend(head);
+    foot.append(...parts);
+  } else {
+    controls.prepend(head);
+    controls.append(...parts);
+  }
+}
+
+/**
+ * wireAccountPlacing places the account now and again whenever the width crosses
+ * the telephone's - and the menus place it themselves as they open, because the
+ * page is told of a new width a moment after the window has it, and a sheet
+ * opened in that moment would have held the places without the account.
+ */
+function wireAccountPlacing() {
+  placeTheAccount();
+
+  TELEPHONE.addEventListener('change', () => {
+    // The account's menu has no round to hang from on a telephone.
+    if (TELEPHONE.matches) showAccountMenu(false);
+
+    placeTheAccount();
+  });
 }
 
 /**
@@ -22076,15 +22333,17 @@ function switchView(name) {
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
 
   // The dock says the same, and More stands for every place in the navigation
-  // the dock does not show, so a telephone always marks where it is. The
-  // account's own places are behind its round mark, which is marked instead.
+  // the dock does not show, so a telephone always marks where it is - the
+  // account's own places among them, since the account's round stands in More's
+  // place there. On a wide screen they are behind the round on the bar, which
+  // is marked instead.
   const docked = $$('#dock [data-view]');
   docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
 
   const ownPlace = $$('#account-places .tab').some((tab) => tab.dataset.view === name);
 
   $('#nav-toggle')?.classList.toggle('current',
-    !ownPlace && !docked.some((item) => item.dataset.view === name && !item.hidden));
+    !docked.some((item) => item.dataset.view === name && !item.hidden));
   $('#who')?.classList.toggle('current', ownPlace);
 
   // In the address bar, so a reload comes back to the same screen and a link to
@@ -23021,7 +23280,9 @@ async function init() {
     });
     wireNavigationMenu();
     wireDock();
+    wireDockFading();
     wireAccountMenu();
+    wireAccountPlacing();
     wireBannerSentences();
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
@@ -23041,6 +23302,7 @@ async function init() {
     wireWelcome();
     wirePasskeys();
     wireOpenID();
+    wireKeptSecrets();
     wireWorkDays();
     wireLogViewer();
     wireMaintenance();

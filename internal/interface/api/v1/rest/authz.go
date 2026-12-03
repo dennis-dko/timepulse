@@ -151,9 +151,11 @@ func (unauthorizedError) Response() map[string]any {
 // predicted: roles:write is the installation as well, because whoever holds it can
 // tick settings:manage on a role and assign it, and so is users:write, because
 // whoever holds it can give any account - their own included - a role holding it.
-// model.AdministeringPermissions names the three. Nothing here prevents that, and
-// pretending otherwise would be worse than saying it - so it is said here, where
-// the next reader meets it.
+// Nothing here prevents that, and pretending otherwise would be worse than saying
+// it - so it is said here, where the next reader meets it. What keeps the three
+// from an account nobody chose is elsewhere: they are among
+// model.SystemAdminPermissions, which the directory may neither hand out nor take
+// over.
 //
 // What made it worth paying: an account that administers the accounts but cannot
 // reach the database screen is half an administrator, and the way people worked

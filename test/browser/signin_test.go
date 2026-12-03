@@ -226,7 +226,8 @@ func (p *page) readyAdmin() {
 	p.markTourSeen()
 }
 
-// markTourSeen records the walk through as seen, so it never opens.
+// markTourSeen records the walk through as seen, so it never opens, and puts away
+// one the page had already begun.
 //
 // The same endpoint the "skip" button uses, which is what makes this safe: it is
 // what the application itself does, not a state only the tests can reach.
@@ -257,12 +258,17 @@ func (p *page) markTourSeen() {
 			status, p.app.Log())
 	}
 
-	// Already open, if it got there first. Nothing to wait for when it did not:
-	// the record above is what stops it opening later.
-	if p.visible("#tour-bubble") {
-		p.run("skip the walk through", p.click("#tour-end"))
-		p.waitGone("#tour-bubble")
-	}
+	// Already open, if it got there first - and that cannot be told from whether
+	// its bubble shows. A walk the page began before the record above seals the
+	// page at once and draws its bubble two frames later, so a look in between
+	// saw nothing, moved on, and every press after it went into the blocker: the
+	// ticket case's sign-out spent its whole patience there on main. So the
+	// greeting is waited for and the walk ended, as settleWelcome does; endTour
+	// is a no-op where none is running, and placeTour draws nothing once ended.
+	p.run("wait for the greeting to be decided",
+		chromedp.WaitReady("html[data-greeted='yes']", chromedp.ByQuery))
+	p.run("put the walk through away", chromedp.Evaluate(`endTour()`, nil))
+	p.waitGone("#tour-bubble")
 }
 
 // workerEmail and workerPassword are the account readyWorker signs in as.

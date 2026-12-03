@@ -529,6 +529,38 @@ func TestADirectoryEntryCannotClaimAnAccountEditorsAccount(t *testing.T) {
 	}
 }
 
+// Nor an account holding any other right of the administration, each on its own.
+// Reading every account, reading the roles and deleting an account are not the
+// installation, but they are not a working day either, and whoever writes an
+// entry to the directory would hold them by naming the account's address -
+// decided by the maintainer on 2026-12-03, the same six the directory's default
+// role may not hold.
+func TestADirectoryEntryCannotClaimAnAccountHoldingAnyAdministrationRight(t *testing.T) {
+	for _, right := range model.SystemAdminPermissions() {
+		t.Run(right, func(t *testing.T) {
+			f, sessions := newSessionFixture(t, &service.ExternalUser{
+				ID: "uuid-intruder", Email: "holder@example.com",
+			})
+
+			customRole(t, f, "holder", right)
+			holder := localUserWithRole(t, f, "holder@example.com", "holder")
+
+			if _, err := sessions.Login(context.Background(), "holder@example.com", "anything", ""); err == nil {
+				t.Errorf("the directory signed in as a local account holding %s", right)
+			}
+
+			unchanged, err := f.userRepo.GetByID(context.Background(), holder)
+			if err != nil {
+				t.Fatalf("the account must still exist: %v", err)
+			}
+
+			if unchanged.IsExternal || unchanged.ExternalID != "" {
+				t.Errorf("the directory took over a local account holding %s", right)
+			}
+		})
+	}
+}
+
 // And the migration this is all for still works: an ordinary member of staff
 // with a local password is adopted by the directory, keeping their account.
 func TestAnOrdinaryLocalAccountIsStillAdoptedByTheDirectory(t *testing.T) {
