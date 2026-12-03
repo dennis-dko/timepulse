@@ -2449,6 +2449,8 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   const table = tbody.closest('table');
   const pager = table ? pagerOf(table) : null;
 
+  if (table) sizeColumnsToTheirValues(table, rows);
+
   if (pager && !pager.server) {
     pager.rows = rows;
     pager.texts = rows.map(searchTextOf);
@@ -2473,6 +2475,93 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   // of the previous render: delete two of three, and the bar stayed up saying
   // "3 selected" over a table where nothing was ticked at all.
   if (picking) refreshBulkBar(table);
+}
+
+/**
+ * The length up to which a value is short - a date, a figure, a status, a yes -
+ * and the most a column of text claims: a readable line for a cell, which keeps a
+ * column of descriptions from taking the whole card.
+ */
+const SHORT_VALUE = 14;
+const TEXT_MEASURE = 32;
+
+/**
+ * sizeColumnsToTheirValues works out the room each column of a table asks for, as
+ * the maintainer asked on 2026-12-02: a column of short values keeps each on one
+ * line, and a column whose longest value wraps claims that value's length, up to
+ * a readable measure. Every row is read rather than the page on screen, so a
+ * column keeps its width from page to page. Whether the claims are made is
+ * fitOrClaim's to say.
+ */
+function sizeColumnsToTheirValues(table, rows) {
+  const columns = table.tHead?.rows[0]?.cells.length ?? 0;
+  if (!columns) return;
+
+  const whole = rows.filter((row) => row.cells.length === columns);
+  const longest = Array.from({ length: columns }, () => '');
+
+  for (const row of whole) {
+    [...row.cells].forEach((cell, i) => {
+      if (cell.matches('.actions, .pick') || cell.querySelector('input, select, textarea, button')) return;
+
+      const value = cell.textContent.trim();
+      if (value.length > longest[i].length) longest[i] = value;
+    });
+  }
+
+  // On the cells rather than the heading, whose letters are smaller: a ch is the
+  // width of a character in the face it is measured in.
+  for (const row of whole) {
+    [...row.cells].forEach((cell, i) => {
+      const value = longest[i];
+      const text = value.length > SHORT_VALUE && /\s/.test(value);
+
+      cell.classList.toggle('claims', text);
+      if (text) cell.style.setProperty('--claim', `${Math.min(value.length, TEXT_MEASURE)}ch`);
+      cell.classList.toggle('short', value.length > 0 && value.length <= SHORT_VALUE);
+    });
+  }
+
+  watchTableWidth(table);
+  requestAnimationFrame(() => fitOrClaim(table));
+}
+
+/**
+ * fitOrClaim lets a table that has to scroll anyway give its columns of text the
+ * room their words ask for, and leaves one that fits its card by folding its text
+ * folding, as decided on 2026-10-17 for tables of ordinary data. A table wider
+ * than its window stands every column at its narrowest, its longest word: the
+ * check of a file of roles stood each description in a hundred pixels beside
+ * twenty columns of yes and no. Asked again whenever the box it scrolls in
+ * changes width, which is also when a table on a hidden tab comes into view.
+ */
+function fitOrClaim(table) {
+  const wrap = table.closest('.table-wrap');
+  if (!wrap?.clientWidth) return;
+
+  table.classList.remove('claiming');
+  table.classList.toggle('claiming', table.scrollWidth > wrap.clientWidth + 1);
+}
+
+/** The width each table's box was last asked about at, so a change of height alone asks nothing. */
+const tableWidths = new WeakMap();
+
+const tableWidthWatch = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const width = Math.round(entry.contentRect.width);
+    if (tableWidths.get(entry.target) === width) continue;
+
+    tableWidths.set(entry.target, width);
+
+    const table = entry.target.querySelector('table');
+    if (table) fitOrClaim(table);
+  }
+});
+
+/** Asks fitOrClaim about a table again whenever the box it scrolls in changes width. */
+function watchTableWidth(table) {
+  const wrap = table.closest('.table-wrap');
+  if (wrap) tableWidthWatch.observe(wrap);
 }
 
 // ------------------------------------------------------------------ long tables
