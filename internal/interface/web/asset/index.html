@@ -1025,7 +1025,7 @@
             <button type="button" class="secondary" id="quick-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
             <p class="quick-preview muted" id="quick-preview" role="status"></p>
           </div>
-          <details class="quick-how">
+          <details class="quick-how" open>
             <summary data-i18n="quick.how">How to write it</summary>
             <ul class="muted">
               <li data-i18n="quick.how.hours">Hours with their unit - 2.5h, 2h30, 90min - or the time worked: 9-11:30.</li>
@@ -2014,7 +2014,7 @@
         <div id="totp-setup" hidden>
           <p class="muted" data-i18n="totp.instructions">Scan this code with your authenticator app, or add the key by hand, and confirm the code it shows:</p>
           <img id="totp-qr" class="qr" alt="" hidden>
-          <details id="totp-manual">
+          <details id="totp-manual" open>
             <summary data-i18n="totp.manual">Enter the key by hand instead</summary>
             <pre class="secret" id="totp-secret"></pre>
             <pre class="secret" id="totp-uri"></pre>
