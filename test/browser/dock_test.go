@@ -112,13 +112,14 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 		const bar = document.querySelector('.topbar').getBoundingClientRect();
 
 		return {
-			places: [...document.querySelectorAll('#tabs .tab')]
+			places: [...document.querySelectorAll('#tabs > .tab')]
 				.filter((tab) => tab.getBoundingClientRect().height > 0).map((tab) => tab.dataset.view),
 			above: card.bottom <= dock.top && card.top >= bar.bottom - 1,
 		};
 	})())`, &more)
 
-	// My account is behind the account's round mark since 2026-12-03, not in More.
+	// The places, apart from the account's own: those stand at the sheet's foot
+	// with the account since 2026-12-03, its round in More's place.
 	if want := []string{"overtime", "projects", "report"}; !slices.Equal(more.Places, want) || !more.Above {
 		t.Errorf("More opens %v (between the bar and the dock: %v), want %v there", more.Places, more.Above, want)
 	}
