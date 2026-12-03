@@ -116,6 +116,10 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 		t.Errorf("the tour's own Next stopped working; still on %q", onStep)
 	}
 
+	// The title changes the moment Next is pressed, and the bubble moves to the
+	// new step two frames later. A press on the way out aimed in between lands
+	// where Next has come to stand, and the tour goes on instead of ending.
+	p.tourRing()
 	p.run("leave the tour", p.click("#tour-end"))
 	p.waitGone("#tour-bubble")
 
