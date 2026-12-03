@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -529,36 +530,58 @@ func TestADirectoryEntryCannotClaimAnAccountEditorsAccount(t *testing.T) {
 	}
 }
 
-// Nor an account holding any other right of the administration, each on its own.
+// Nor an account holding any other right beyond its own work, each on its own:
+// every right of model.AllPermissions that model.UserPermissions does not hold,
+// so that a right added later is asked about without anybody remembering to.
+//
 // Reading every account, reading the roles and deleting an account are not the
-// installation, but they are not a working day either, and whoever writes an
-// entry to the directory would hold them by naming the account's address -
-// decided by the maintainer on 2026-12-03, the same six the directory's default
-// role may not hold.
-func TestADirectoryEntryCannotClaimAnAccountHoldingAnyAdministrationRight(t *testing.T) {
-	for _, right := range model.SystemAdminPermissions() {
+// installation, but they are not a working day either - the six rights of the
+// administration, decided by the maintainer on 2026-12-03. A manager's team
+// rights followed the same day. They are what makes a local manager's account
+// worth claiming: it already reaches the accounts an administrator assigned to
+// it, and whoever writes an entry naming its address would read and book their
+// hours.
+func TestADirectoryEntryCannotClaimAnAccountHoldingARightBeyondItsOwnWork(t *testing.T) {
+	refused := func(t *testing.T, what, role string, permissions ...string) {
+		t.Helper()
+
+		f, sessions := newSessionFixture(t, &service.ExternalUser{
+			ID: "uuid-intruder", Email: "holder@example.com",
+		})
+
+		if len(permissions) > 0 {
+			customRole(t, f, role, permissions...)
+		}
+
+		holder := localUserWithRole(t, f, "holder@example.com", role)
+
+		if _, err := sessions.Login(context.Background(), "holder@example.com", "anything", ""); err == nil {
+			t.Errorf("the directory signed in as a local account %s", what)
+		}
+
+		unchanged, err := f.userRepo.GetByID(context.Background(), holder)
+		if err != nil {
+			t.Fatalf("the account must still exist: %v", err)
+		}
+
+		if unchanged.IsExternal || unchanged.ExternalID != "" {
+			t.Errorf("the directory took over a local account %s", what)
+		}
+	}
+
+	for _, right := range model.AllPermissions() {
+		if slices.Contains(model.UserPermissions(), right) {
+			continue
+		}
+
 		t.Run(right, func(t *testing.T) {
-			f, sessions := newSessionFixture(t, &service.ExternalUser{
-				ID: "uuid-intruder", Email: "holder@example.com",
-			})
-
-			customRole(t, f, "holder", right)
-			holder := localUserWithRole(t, f, "holder@example.com", "holder")
-
-			if _, err := sessions.Login(context.Background(), "holder@example.com", "anything", ""); err == nil {
-				t.Errorf("the directory signed in as a local account holding %s", right)
-			}
-
-			unchanged, err := f.userRepo.GetByID(context.Background(), holder)
-			if err != nil {
-				t.Fatalf("the account must still exist: %v", err)
-			}
-
-			if unchanged.IsExternal || unchanged.ExternalID != "" {
-				t.Errorf("the directory took over a local account holding %s", right)
-			}
+			refused(t, "holding "+right, "holder", right)
 		})
 	}
+
+	t.Run("the manager role", func(t *testing.T) {
+		refused(t, "in the manager role", model.RoleManager)
+	})
 }
 
 // And the migration this is all for still works: an ordinary member of staff
