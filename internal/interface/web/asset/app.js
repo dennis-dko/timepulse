@@ -1885,6 +1885,7 @@ function languageName(language) {
  */
 const CROP_SHAPES = {
   banner: { width: 656, height: 192, label: () => t('admin.logoInHeader', 'In the header') },
+  picture: { width: 1, height: 1, label: () => t('picture.title', 'Profile picture') },
 };
 
 /** What has been chosen, per place, while the form is open. */
@@ -1913,6 +1914,9 @@ function openCropChooser(use) {
   croppingFor = use;
   image.src = pendingLogo;
 
+  // The logo's words, which a picture chosen before may have left.
+  swapTheLabel($('#crop-title'), 'crop.title', 'Which part of the logo?');
+  swapTheLabel($('#crop-whole'), 'crop.whole', 'Use the whole logo');
   $('#crop-text').textContent = fillIn(
     t('crop.text', 'Drag to choose the part of the logo used here: {0}.'),
     [CROP_SHAPES[use]?.label() ?? use]);
@@ -1941,6 +1945,38 @@ function openCropChooser(use) {
   // would then be of a box with no width.
   requestAnimationFrame(() => {
     if (croppingFor === use && image.naturalWidth) drawCropBox();
+  });
+}
+
+/**
+ * Opens the same chooser for the picture an account is shown by: its part is
+ * chosen as a logo's is, starting from the largest square, which is what the
+ * round on the bar shows of it.
+ */
+function openPictureChooser() {
+  const overlay = $('#crop-overlay');
+  const image = $('#crop-image');
+  if (!overlay || !image || !pendingPicture) return;
+
+  croppingFor = 'picture';
+  image.src = pendingPicture;
+
+  swapTheLabel($('#crop-title'), 'crop.pictureTitle', 'Which part of the picture?');
+  swapTheLabel($('#crop-whole'), 'crop.pictureWhole', 'Use the whole picture');
+  $('#crop-text').textContent = t('crop.pictureText', 'Drag to choose the part of the picture that shows you.');
+
+  overlay.hidden = false;
+
+  const begin = () => {
+    cropBox = largestBoxOfShape('picture', image);
+    drawCropBox();
+  };
+
+  if (image.complete && image.naturalWidth) begin();
+  else image.onload = begin;
+
+  requestAnimationFrame(() => {
+    if (croppingFor === 'picture' && image.naturalWidth) drawCropBox();
   });
 }
 
@@ -2023,6 +2059,9 @@ function wireCropChooser() {
   }
 
   const close = () => {
+    // A picture not kept is forgotten; keepPicture has taken it if it was.
+    if (croppingFor === 'picture') pendingPicture = '';
+
     overlay.hidden = true;
     croppingFor = '';
   };
@@ -2030,6 +2069,13 @@ function wireCropChooser() {
   $('#crop-cancel').addEventListener('click', close);
 
   $('#crop-whole').addEventListener('click', () => {
+    if (croppingFor === 'picture') {
+      keepPicture(null);
+      close();
+
+      return;
+    }
+
     // The whole logo for this place, which for a square tab means as much of it
     // as a square can hold rather than a squashed wordmark.
     delete logoCrops[croppingFor];
@@ -2038,6 +2084,13 @@ function wireCropChooser() {
   });
 
   $('#crop-apply').addEventListener('click', () => {
+    if (croppingFor === 'picture') {
+      keepPicture({ ...cropBox });
+      close();
+
+      return;
+    }
+
     logoCrops[croppingFor] = { ...cropBox };
     setLogoPreview(pendingLogo);
     close();
@@ -5154,8 +5207,9 @@ function initialsOf(name) {
 }
 
 /**
- * drawAccount writes the account into the bar: its name and role, the initials
- * a telephone's bar draws in their place, and the head of its controls.
+ * drawAccount writes the account into the bar: its name and role, kept for a
+ * screen reader, the initials or the picture the bar draws in their place, and
+ * the head of its controls, which shows the name and the role.
  */
 function drawAccount() {
   const who = $('#who');
@@ -5175,11 +5229,180 @@ function drawAccount() {
   // The bar cuts the line short where it has no room; the whole of it is here.
   who.title = who.textContent;
 
-  // What a telephone's bar draws in place of the name: an attribute the
-  // stylesheet draws from, so the button's words stay the whole name.
+  // What the bar draws in place of the name: an attribute the stylesheet draws
+  // from, so the button's words stay the whole name - and the picture over it
+  // where the account has one.
   const initials = me.authEnabled ? initialsOf(me.user.name) : '';
   if (initials) who.dataset.initials = initials;
   else delete who.dataset.initials;
+
+  if (initials && accountPicture) {
+    who.dataset.picture = 'yes';
+    who.prepend(el('img', { class: 'who-picture', src: accountPicture, alt: '' }));
+  } else {
+    delete who.dataset.picture;
+  }
+
+  drawPictureCard();
+}
+
+/**
+ * The picture this account is shown by, as the data URI the server keeps, and
+ * the version of it on screen - so the picture is asked for once, and again only
+ * when /me says it has changed.
+ */
+let accountPicture = '';
+let accountPictureVersion = 0;
+
+/** Asks for the account's picture where /me says it has a newer one than the one shown. */
+async function loadAccountPicture() {
+  const version = me.authEnabled ? Number(me.pictureVersion) || 0 : 0;
+
+  if (version === accountPictureVersion) return;
+
+  if (version === 0) {
+    accountPicture = '';
+  } else {
+    try {
+      accountPicture = (await api('/me/picture'))?.image ?? '';
+    } catch {
+      // The initials stand in for a picture that could not be read just now.
+      accountPicture = '';
+    }
+  }
+
+  accountPictureVersion = version;
+  drawAccount();
+}
+
+/** Forgets the picture of an account that has signed out. */
+function forgetTheAccountPicture() {
+  accountPicture = '';
+  accountPictureVersion = 0;
+  pendingPicture = '';
+}
+
+/** Draws the picture on My account, or the initials where there is none. */
+function drawPictureCard() {
+  const preview = $('#picture-preview');
+  if (!preview) return;
+
+  if (accountPicture) preview.replaceChildren(el('img', { src: accountPicture, alt: '' }));
+  else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+
+  $('#picture-remove').hidden = !accountPicture;
+}
+
+/**
+ * The largest side a picture is sent at, and the size past which a PNG is sent
+ * as a JPEG instead. A photograph leaves a telephone at several megabytes, more
+ * than an installation takes; drawn through a canvas it arrives at a few
+ * hundred kilobytes, and leaves its camera's notes behind on the way.
+ */
+const PICTURE_SEND_SIDE = 1024;
+const PICTURE_SEND_BYTES = 900 * 1024;
+
+/** The picture chosen and not kept yet, while its part is being chosen. */
+let pendingPicture = '';
+
+/** Reads a file of a picture as a copy small enough to send. */
+async function pictureToSend(file) {
+  const read = await new Promise((done, fail) => {
+    const reader = new FileReader();
+
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+  const image = await new Promise((done, fail) => {
+    const img = new Image();
+
+    img.onload = () => done(img);
+    img.onerror = () => fail(new Error(t('err.pictureNotRaster', 'A picture must be a PNG or a JPEG.')));
+    img.src = read;
+  });
+
+  const scale = Math.min(1, PICTURE_SEND_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  if (file.type === 'image/png') {
+    const png = canvas.toDataURL('image/png');
+    if (png.length <= PICTURE_SEND_BYTES) return png;
+  }
+
+  // A JPEG has nothing to see through, so what was see-through stands on white
+  // rather than on the black a canvas would give it.
+  const flat = document.createElement('canvas');
+  flat.width = canvas.width;
+  flat.height = canvas.height;
+
+  const ground = flat.getContext('2d');
+  ground.fillStyle = '#ffffff';
+  ground.fillRect(0, 0, flat.width, flat.height);
+  ground.drawImage(canvas, 0, 0);
+
+  return flat.toDataURL('image/jpeg', 0.9);
+}
+
+/** Keeps the chosen picture, cut to the part chosen, and draws it on the bar. */
+function keepPicture(crop) {
+  const image = pendingPicture;
+  if (!image) return;
+
+  pendingPicture = '';
+
+  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify({ image, crop }) }),
+    t('picture.saved', 'Picture saved'),
+    (kept) => {
+      accountPicture = kept?.image ?? '';
+      accountPictureVersion = Number(kept?.version) || 0;
+      me.pictureVersion = accountPictureVersion;
+      drawAccount();
+    });
+}
+
+function wirePictureCard() {
+  // Opened by the button naming it in data-file, as every file chooser is.
+  const picker = $('#picture-file');
+  if (!picker) return;
+
+  picker.addEventListener('change', async () => {
+    const chosen = picker.files?.[0];
+    picker.value = '';
+    if (!chosen) return;
+
+    // The accept list on the input is a filter in the file dialog and nothing
+    // more, as on the logo: a file can be chosen past it.
+    if (!['image/png', 'image/jpeg'].includes(chosen.type)) {
+      toast(t('err.pictureNotRaster', 'A picture must be a PNG or a JPEG.'), 'error');
+
+      return;
+    }
+
+    try {
+      pendingPicture = await pictureToSend(chosen);
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    openPictureChooser();
+  });
+
+  $('#picture-remove').addEventListener('click', () => {
+    mutate(() => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'), () => {
+      accountPicture = '';
+      accountPictureVersion = 0;
+      me.pictureVersion = 0;
+      drawAccount();
+    });
+  });
 }
 
 async function loadMe() {
@@ -5190,6 +5413,9 @@ async function loadMe() {
   // Written once, before the new language's words had arrived, the bar went on
   // naming the role in the language just left until the next reload.
   redrawable('account', drawAccount);
+
+  // Not waited for: the bar has the initials until the picture arrives.
+  loadAccountPicture();
 
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
@@ -12408,6 +12634,9 @@ function forgetTheLastAccount() {
   // this hides the two, which would otherwise stand empty for the next account.
   forgetTheTemplates();
 
+  // And the picture the bar showed the last account by.
+  forgetTheAccountPicture();
+
   // And what a quick entry said it would book: the last account's line, read back.
   $('#quick-preview').textContent = '';
 
@@ -13053,8 +13282,16 @@ const TOUR_STEPS = [
     view: 'settings',
     title: () => t('tour.settingsTabs.title', 'My account, by subject'),
     text: () => t('tour.settingsTabs.text',
-      'Working time, notices, how you sign in, apps and the calendar, the API and your data '
-      + 'each have a tab of their own. You only see the tabs that have something for you.'),
+      'Your profile, working time, notices, how you sign in, apps and the calendar, the API and '
+      + 'your data each have a tab of their own. You only see the tabs that have something for you.'),
+  },
+  {
+    target: '#picture-card',
+    view: 'settings',
+    title: () => t('tour.picture.title', 'Your picture'),
+    text: () => t('tour.picture.text',
+      'The picture the bar shows in place of your initials. Only the part you choose is kept, '
+      + 'and only you see it.'),
   },
   {
     target: '#form-working-times',
@@ -22701,6 +22938,7 @@ async function init() {
     wireUpdateCheck();
     wireBackups();
     wireCropChooser();
+    wirePictureCard();
 
     // The one control on the rights notice, and the whole of what there is to do
     // about it.

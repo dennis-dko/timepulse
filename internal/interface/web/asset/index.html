@@ -1827,8 +1827,11 @@
            nothing in them yet, is not offered. -->
       <div id="settings-tabs" class="screen-tabs" role="tablist" aria-label="Parts of My account"
            data-i18n-aria="settings.tabs">
+        <button type="button" role="tab" id="settings-tab-profile" class="screen-tab" data-card-tab="profile"
+                aria-controls="settings-panel-profile" aria-selected="true"
+                data-i18n="settings.tab.profile">Profile</button>
         <button type="button" role="tab" id="settings-tab-work" class="screen-tab" data-card-tab="work"
-                aria-controls="settings-panel-work" aria-selected="true"
+                aria-controls="settings-panel-work" aria-selected="false" tabindex="-1"
                 data-i18n="settings.tab.work">Working time</button>
         <button type="button" role="tab" id="settings-tab-notices" class="screen-tab" data-card-tab="notices"
                 aria-controls="settings-panel-notices" aria-selected="false" tabindex="-1"
@@ -1846,8 +1849,10 @@
                 aria-controls="settings-panel-privacy" aria-selected="false" tabindex="-1"
                 data-i18n="settings.tab.privacy">Privacy &amp; help</button>
       </div>
+      <div id="settings-panel-profile" class="screen-panel" role="tabpanel"
+           aria-labelledby="settings-tab-profile" data-card-panel="profile"></div>
       <div id="settings-panel-work" class="screen-panel" role="tabpanel"
-           aria-labelledby="settings-tab-work" data-card-panel="work"></div>
+           aria-labelledby="settings-tab-work" data-card-panel="work" hidden></div>
       <div id="settings-panel-notices" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-notices" data-card-panel="notices" hidden></div>
       <div id="settings-panel-signin" class="screen-panel" role="tabpanel"
@@ -1858,6 +1863,25 @@
            aria-labelledby="settings-tab-api" data-card-panel="api" hidden></div>
       <div id="settings-panel-privacy" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-privacy" data-card-panel="privacy" hidden></div>
+
+      <!-- The picture the bar shows in place of the account's initials, the
+           maintainer's choice on 2026-12-02. Chosen as a logo is: a file, then
+           the part of it to show, in the same chooser; what is kept is that part
+           scaled down, never the file. Seen by nobody but its owner. -->
+      <div class="card" id="picture-card" data-tab="profile">
+        <h2 data-i18n="picture.title">Profile picture</h2>
+        <p class="muted" data-i18n="picture.hint">Shown on the bar in place of your initials, and to nobody but you. Choose a PNG or a JPEG, then the part of it to show.</p>
+        <div class="picture-row">
+          <span class="picture-preview" id="picture-preview" aria-hidden="true"></span>
+          <div class="row">
+            <button type="button" class="secondary" id="picture-choose" data-file="picture-file"
+                    data-i18n="picture.choose">Choose a picture…</button>
+            <button type="button" class="link danger" id="picture-remove" hidden data-i18n="picture.remove">remove</button>
+          </div>
+        </div>
+        <input type="file" id="picture-file" class="file-input" tabindex="-1" aria-hidden="true"
+               accept="image/png,image/jpeg">
+      </div>
 
       <!-- Not for the account that records no time. The built-in administrator
            has no working day, so a daily target and a daily ceiling are two
