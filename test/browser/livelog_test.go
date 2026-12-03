@@ -22,7 +22,7 @@ func TestTheLogViewerFillsWithLines(t *testing.T) {
 	p := openWith(t, "LOG_LEVEL=INFO")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 
@@ -70,7 +70,7 @@ func TestPausingTheLogViewer(t *testing.T) {
 	p := openWith(t, "LOG_LEVEL=INFO")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 
@@ -110,8 +110,8 @@ func TestAUserIsNotOfferedTheLog(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	if p.visible("#tab-admin") {
-		t.Error("a user is being offered the Settings tab, which holds the log")
+	if p.offered("admin") {
+		t.Error("a user is being offered Settings, which holds the log")
 	}
 }
 
@@ -147,7 +147,7 @@ func TestResumingAfterABurstSaysLinesWereSkipped(t *testing.T) {
 	p := openWith(t, "LOG_LEVEL=INFO")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 

@@ -37,7 +37,7 @@ func TestAnUnfinishedEnrolmentDoesNotSurviveTheSignOut(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("start enrolling", p.click(`.tab[data-view="settings"]`),
+	p.run("start enrolling", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-card", chromedp.ByID),
 		p.click("#totp-begin"),
@@ -125,7 +125,7 @@ func TestAnEnrolmentUnderWayOutlivesAReloadOfItsScreen(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("begin enrolling", p.click(`.tab[data-view="settings"]`),
+	p.run("begin enrolling", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-begin", chromedp.ByID),
 		p.click("#totp-begin"))

@@ -26,7 +26,7 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
@@ -68,7 +68,7 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 	p.settleWizard()
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
@@ -132,7 +132,7 @@ func TestADraftFromAnotherVersionIsNotPutBack(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
@@ -166,7 +166,7 @@ func TestADraftFromAnotherVersionIsNotPutBack(t *testing.T) {
 	p.settleWizard()
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")

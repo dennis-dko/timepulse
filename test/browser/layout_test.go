@@ -216,7 +216,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Error("a wide screen offers a way to open a navigation that is already open")
 	}
 
-	if !p.visible(`.tab[data-view="settings"]`) {
+	if !p.visible(`.tab[data-view="users"]`) {
 		t.Error("the points are not on screen at 1440px")
 	}
 
@@ -227,7 +227,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Fatal("a telephone has no way to reach the navigation")
 	}
 
-	if p.visible(`.tab[data-view="settings"]`) {
+	if p.visible(`.tab[data-view="users"]`) {
 		t.Error("the points are still on screen on a telephone, where they do not fit")
 	}
 
@@ -277,7 +277,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 
 	// And it closes on the three things that mean "done": choosing a point,
 	// Escape, and a press elsewhere.
-	p.run("choose one", p.click(`.tab[data-view="settings"]`))
+	p.run("choose one", p.openFromTheAccount("settings"))
 
 	if p.attr("#nav-toggle", "aria-expanded") != "false" {
 		t.Error("choosing a point left the menu open over the screen it opened")
@@ -508,13 +508,18 @@ func TestTabsSwitchTheVisiblePanel(t *testing.T) {
 	// moment. It reported the click as never having worked.
 	p.settled()
 
-	for _, view := range []struct{ tab, panel string }{
-		{`.tab[data-view="roles"]`, "#view-roles"},
-		{`.tab[data-view="admin"]`, "#view-admin"},
-		{`.tab[data-view="settings"]`, "#view-settings"},
-		{`.tab[data-view="users"]`, "#view-users"},
+	// Settings and My account behind the account's round mark, the other two on
+	// the bar.
+	for _, view := range []struct {
+		panel string
+		reach chromedp.Action
+	}{
+		{"#view-roles", chromedp.Click(`.tab[data-view="roles"]`, chromedp.ByQuery)},
+		{"#view-admin", p.openFromTheAccount("admin")},
+		{"#view-settings", p.openFromTheAccount("settings")},
+		{"#view-users", chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery)},
 	} {
-		p.run("switch to "+view.panel, chromedp.Click(view.tab, chromedp.ByQuery))
+		p.run("switch to "+view.panel, view.reach)
 
 		// Waited for rather than slept through. This is a click and a class
 		// change, so it is usually up within a frame - but "usually" is what a

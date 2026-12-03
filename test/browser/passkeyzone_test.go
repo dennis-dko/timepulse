@@ -59,7 +59,7 @@ func TestAPasskeySignInDescribesTheAccountInTheInstallationsZone(t *testing.T) {
 		return 1;
 	})()`, nil, awaitPromise))
 
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 

@@ -66,7 +66,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 	p.waitGone("#login-screen")
 
 	// Now register a passkey for the same account.
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 
@@ -186,7 +186,7 @@ func TestTheTwoFactorQRCodeIsShown(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("start two-factor enrolment",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-card", chromedp.ByID),
 		p.click("#totp-begin"),
@@ -224,7 +224,7 @@ func TestTheTwoFactorQRCodeIsShown(t *testing.T) {
 	p.run("leave and come back",
 		chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery),
 		chromedp.Sleep(200*time.Millisecond),
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.Sleep(400*time.Millisecond),
 	)

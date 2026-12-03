@@ -25,7 +25,7 @@ func TestTheInstallCardOffersTheAndroidAppAsACode(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="apps"]`),
 		chromedp.WaitVisible("#install-card", chromedp.ByID))
 	p.waitShown("#install-qr")

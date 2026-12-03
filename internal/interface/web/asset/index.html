@@ -274,8 +274,6 @@
         <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
         <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
         <button class="tab" data-view="report" data-perm="reports:read:own" data-i18n="nav.report">Reports<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-report"/></svg></button>
-        <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-        <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
         <!-- Whose time the screens show, for a manager: their own, or that of an
              account an administrator assigned to them. Filled from /me/team and
              shown only where that list has anybody on it, so it offers exactly the
@@ -299,9 +297,18 @@
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
           <div id="topbar-controls" class="topbar-controls">
-            <!-- Whose account it is, where the bar shows only its initials.
+            <!-- Whose account it is, the bar showing only its round mark.
                  Filled by loadMe, and empty while sign-in is switched off. -->
             <p id="account-head" class="account-head"></p>
+            <!-- The account's own places rather than the bar's: My account, and
+                 Settings where the role may open them - the maintainer's choice
+                 on 2026-12-03, to keep the bar to the places work is done in.
+                 Still tabs, so the screen on show is marked and a right still
+                 hides what it gates, wherever they stand. -->
+            <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
+              <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
+              <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+            </nav>
             <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
               <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
               <option value="light" data-i18n="theme.light">Light</option>

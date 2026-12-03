@@ -23,7 +23,7 @@ func TestANewTokenIsShownOverTheScreen(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("make a token", p.click(`.tab[data-view="settings"]`),
+	p.run("make a token", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.WaitVisible("#form-token", chromedp.ByID),
 		chromedp.SendKeys(`#form-token input[name="name"]`, "Phone", chromedp.ByQuery),

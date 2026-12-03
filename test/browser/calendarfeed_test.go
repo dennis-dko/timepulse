@@ -27,7 +27,7 @@ func TestACalendarAddressIsShownOnceAndTakenBack(t *testing.T) {
 		method: 'POST', body: JSON.stringify({ date: todayISO(), durationHours: 3 }),
 	}).then(() => true)`, nil)
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="apps"]`),
 		chromedp.WaitVisible("#feed-card", chromedp.ByID))
 
@@ -83,7 +83,7 @@ func TestACalendarAddressIsShownOnceAndTakenBack(t *testing.T) {
 
 	p.run("go somewhere else and back", p.click(`.tab[data-view="timesheets"]`),
 		chromedp.WaitVisible("#form-timesheet", chromedp.ByID),
-		p.click(`.tab[data-view="settings"]`),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="apps"]`),
 		chromedp.WaitVisible("#feed-card", chromedp.ByID))
 
@@ -136,7 +136,7 @@ func TestASignOutTakesTheCalendarCardWithIt(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("make an address", p.click(`.tab[data-view="settings"]`),
+	p.run("make an address", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="apps"]`),
 		chromedp.WaitVisible("#feed-card", chromedp.ByID),
 		p.click("#feed-create"),
