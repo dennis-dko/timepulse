@@ -292,8 +292,14 @@ variable to override it silently. It only ever supplies `DB_*`, and only the
 fields it actually holds. *Settings → Database* tries a changed connection
 before writing it and keeps it only when the database answers, so a start
 nobody pressed for — the host back after a power cut — does not end on a typo.
-The restart button and the update ask the same again just before they replace
-the process, for a server that has gone away since.
+It reads what the database holds as well: a newer version of TimePulse, or
+tables of another application, are refused, because that start could not use
+them; an empty database, or a SQLite file that does not exist yet, is kept
+only once confirmed, because that start sets up a new, empty installation
+there. The restart button and the update ask the same again just before they
+replace the process, for a server that has gone away since, and refuse a
+database holding another application's tables — the restart also one holding
+a newer version, which the same binary would only use blind.
 
 A value written so it cannot be used - a word where a number belongs, a
 duration without its unit, `yes` for a switch that takes `true` - falls back to
