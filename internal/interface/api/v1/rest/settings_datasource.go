@@ -124,6 +124,22 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(apperror.Invalidf("%v", err).WithCode("datasourceInvalid"))
 	}
 
+	// Tried before it is kept, because a start that cannot reach it ends there.
+	// The restart and the update ask the same before replacing the process, but a
+	// start nobody pressed for - the host back after a power cut, the container
+	// restarted by its runtime - asks nobody, and a typo saved here lay in the
+	// file until then. The connection this process runs on needs no proof, so a
+	// server down for a moment does not stop the card being saved unchanged.
+	if len(databasePending(h.running, ds)) > 0 {
+		if err := appconfig.TestDatasource(c, ds); err != nil {
+			if detail, ours := apperror.Detail(err); ours && detail.Code != "" {
+				return nil, toHTTPError(err)
+			}
+
+			return nil, unreachableConnection(err)
+		}
+	}
+
 	if err := appconfig.SaveDatasource(appconfig.DatasourceFile, ds); err != nil {
 		// A connection the driver would misread is refused by name. Only a file
 		// that cannot be written is the server's fault.
@@ -147,6 +163,16 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 		"status":          "saved",
 		"restartRequired": len(databasePending(h.running, stored)) > 0,
 	}, nil
+}
+
+// unreachableConnection answers a save of a connection the database did not
+// answer: the sentence for the reader's language, and what the driver said folded
+// under it.
+func unreachableConnection(cause error) error {
+	refusal := apperror.Conflictf("the database does not answer, so the connection was not saved; " +
+		"a start would end on it").WithCode("datasourceUnreachable")
+
+	return causedRefusal{reason: reasonOf(refusal), detail: cause.Error()}
 }
 
 // TestDatasource handles POST /api/v1/settings/datasource/test.
