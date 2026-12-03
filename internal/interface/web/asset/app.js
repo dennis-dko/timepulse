@@ -6353,12 +6353,13 @@ async function loadUsers() {
       roleCell,
       // Where the account is kept. It decides what may be done to it here, and
       // was only visible as a note beside the buttons - which is the wrong place
-      // for the thing that explains why two of them are missing.
+      // for the thing that explains why two of them are missing. Both answers in
+      // the table's ink: the directory's came along from the note still grey, and
+      // read as a lesser answer to the same question.
       el('td', {
         text: u.isExternal
           ? t('user.fromDirectory', 'Directory')
           : t('user.local', 'Local'),
-        class: u.isExternal ? 'muted' : '',
         title: u.isExternal
           ? t('user.directoryHint',
             'Managed in LDAP. The password lives there, and removing the entry there removes this account.')
