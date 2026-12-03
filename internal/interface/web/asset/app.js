@@ -664,6 +664,7 @@ function showRefusal(target, err) {
  */
 const REFUSAL_VALUES = {
   archiveNeedsCompleted: { 0: statusName },
+  entryExists: { 0: fmtDate },
   notFound: { 0: entityName },
   overDailyLimit: { 2: fmtDate },
   projectClosedForBooking: { 1: statusName },
@@ -1446,8 +1447,9 @@ function toast(message, kind = 'ok', detail = '') {
 
   const timer = el('span', { class: 'toast-timer', 'aria-hidden': 'true' });
 
-  note.append(spriteIcon(kind === 'error' ? 'icon-toast-error' : 'icon-toast-ok', 'toast-icon'),
-    body, dismiss, timer);
+  const mark = { error: 'icon-toast-error', info: 'icon-toast-info' }[kind] ?? 'icon-toast-ok';
+
+  note.append(spriteIcon(mark, 'toast-icon'), body, dismiss, timer);
   stack.append(note);
 
   // Stacked rather than replaced. A single slot meant two failures in a row
@@ -7379,8 +7381,20 @@ function saveLineAsTemplate() {
     description: read.description || null,
   };
 
-  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
-    t('tpl.saved', 'Saved as a template'), loadTemplates);
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }), null, sayTemplateKept);
+}
+
+/**
+ * Says what keeping a template did. The same one asked for again is the one
+ * already kept, and is said to be there - "saved" both times made somebody who
+ * saved a template just chosen from the list believe there were two of it, which
+ * the maintainer asked about on 2026-12-02.
+ */
+async function sayTemplateKept(kept) {
+  if (kept?.alreadyKept) toast(t('tpl.exists', 'This template is kept already.'), 'info');
+  else toast(t('tpl.saved', 'Saved as a template'), 'ok');
+
+  await loadTemplates();
 }
 
 /**
@@ -7440,8 +7454,7 @@ function saveAsTemplate() {
     description: description.value.trim() || null,
   };
 
-  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
-    t('tpl.saved', 'Saved as a template'), loadTemplates);
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }), null, sayTemplateKept);
 }
 
 /** Forgets the templates the picker and the card showed, for an account that has signed out. */
@@ -7986,6 +7999,33 @@ function showTheDaysEntries(date, key) {
   switchView('timesheets');
   openTheTabOf($('#entries-card'));
   searchTimesheets();
+}
+
+/**
+ * Books a new entry, and asks first where its day already holds the same one -
+ * the maintainer asked on 2026-12-02 for nothing to be booked twice by accident.
+ * A twin is booked once somebody says so, because two equal hours on one day can
+ * be true; declined, nothing is booked and nothing more is said, and the form
+ * keeps what it holds.
+ */
+async function bookUnlessATwin(body) {
+  try {
+    return await api('/timesheets', { method: 'POST', body: JSON.stringify({ ...body, checkDuplicate: true }) });
+  } catch (err) {
+    if (err.refusal?.code !== 'entryExists') throw err;
+
+    const again = await confirmDialog({
+      title: t('ts.twinTitle', 'Book it again?'),
+      text: fillIn(t('ts.twinText', 'The same entry is already booked on {0}: the same project, hours and description.'),
+        [fmtDate(body.date)]),
+      confirmLabel: t('ts.twinBook', 'Book again'),
+      danger: false,
+    });
+
+    if (!again) throw Object.assign(new Error('a twin not booked'), { declined: true });
+
+    return api('/timesheets', { method: 'POST', body: JSON.stringify(body) });
+  }
 }
 
 /**
@@ -11334,8 +11374,9 @@ async function mutate(fn, successMessage, after) {
     result = await fn();
   } catch (err) {
     // A second press of a write still on its way: the first one is the answer,
-    // and it is still coming.
-    if (err.repeated) return;
+    // and it is still coming. Or a write somebody was asked about and declined,
+    // which is an answer too.
+    if (err.repeated || err.declined) return;
 
     // Silent while the application is restarting into a new version. Every
     // request fails for those few seconds, and each one would raise its own red
@@ -22187,7 +22228,8 @@ function wireForms() {
 
     mutate(async () => {
       try {
-        await api(path, { method, body: JSON.stringify(body) });
+        if (editing) await api(path, { method, body: JSON.stringify(body) });
+        else await bookUnlessATwin(body);
       } catch (err) {
         if (editing || !err.unreachable) throw err;
 

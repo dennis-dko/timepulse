@@ -40,14 +40,16 @@ func (s *TemplateService) Templates(ctx context.Context, userID uint) ([]model.E
 }
 
 // Keep saves a template, or answers with the one already kept that fills the form
-// the same way - a second press of the button is not a second template.
+// the same way - a second press of the button is not a second template - and
+// says which: the page told somebody "saved" both times, and somebody who saved
+// a template just chosen from the list believed there were two.
 //
 // Held to what the booking it fills is held to, wherever a template can know it:
 // hours one entry can hold, a description no longer than one, and a project the
 // person can book on. Without the last, a template would answer whether a
 // project id exists, and filling the form from one naming a closed project would
 // put a choice into it that the form does not offer.
-func (s *TemplateService) Keep(ctx context.Context, template model.EntryTemplate) (*model.EntryTemplate, error) {
+func (s *TemplateService) Keep(ctx context.Context, template model.EntryTemplate) (*model.EntryTemplate, bool, error) {
 	if template.ProjectID != nil && *template.ProjectID == 0 {
 		template.ProjectID = nil
 	}
@@ -75,26 +77,26 @@ func (s *TemplateService) Keep(ctx context.Context, template model.EntryTemplate
 	}
 
 	if len(invalid) > 0 {
-		return nil, apperror.InvalidFields(invalid...)
+		return nil, false, apperror.InvalidFields(invalid...)
 	}
 
 	if template.ProjectID == nil && template.DurationHours == nil && template.Description == nil {
-		return nil, apperror.Invalidf("a template has to fill in something: a project, hours or a description").
+		return nil, false, apperror.Invalidf("a template has to fill in something: a project, hours or a description").
 			WithCode("templateEmpty")
 	}
 
 	if template.ProjectID != nil {
 		project, err := s.projects.GetByID(ctx, *template.ProjectID)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 
 		if err := domainservice.RequireVisible(project, template.UserID); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 
 		if project.Status != model.ProjectStatusActive {
-			return nil, apperror.Conflictf("project %q is %s and no longer accepts time entries",
+			return nil, false, apperror.Conflictf("project %q is %s and no longer accepts time entries",
 				project.Name, project.Status).
 				WithCode("projectClosedForBooking", project.Name, project.Status)
 		}
@@ -102,23 +104,25 @@ func (s *TemplateService) Keep(ctx context.Context, template model.EntryTemplate
 
 	kept, err := s.templates.ForUser(ctx, template.UserID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	for _, existing := range kept {
 		if samePointee(existing.ProjectID, template.ProjectID) &&
 			samePointee(existing.DurationHours, template.DurationHours) &&
 			samePointee(existing.Description, template.Description) {
-			return &existing, nil
+			return &existing, true, nil
 		}
 	}
 
 	if len(kept) >= maxTemplatesPerUser {
-		return nil, apperror.Conflictf("at most %d templates per person; delete one first", maxTemplatesPerUser).
+		return nil, false, apperror.Conflictf("at most %d templates per person; delete one first", maxTemplatesPerUser).
 			WithCode("tooManyTemplates", maxTemplatesPerUser)
 	}
 
-	return s.templates.Save(ctx, template)
+	saved, err := s.templates.Save(ctx, template)
+
+	return saved, false, err
 }
 
 // Remove deletes one of somebody's templates. Anybody else's answers as not

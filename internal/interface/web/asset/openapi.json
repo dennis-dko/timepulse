@@ -753,7 +753,7 @@
             "description": "Created"
           },
           "409": {
-            "description": "Daily limit exceeded, or the project no longer accepts entries"
+            "description": "Daily limit exceeded, the project no longer accepts entries, or - with `checkDuplicate` - the day already holds the same entry (`entryExists`)"
           }
         }
       }
@@ -888,6 +888,9 @@
           },
           "403": {
             "description": "Missing permission"
+          },
+          "409": {
+            "description": "The owner already has a project of that name, compared regardless of case and of spaces round it (`projectNameTaken`)"
           }
         }
       }
@@ -927,6 +930,9 @@
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "409": {
+            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`)"
           }
         }
       },
@@ -1929,7 +1935,7 @@
           "me"
         ],
         "summary": "Keep a booking you make often as a template",
-        "description": "Body: {\"projectId\": 7, \"durationHours\": 0.25, \"description\": \"Daily\"} - any of the three, at least one (templateEmpty). Held to what a booking is held to: hours between 0.01 and 24, a description no longer than one, and a project you can book on (projectClosedForBooking; one you cannot see answers 404). Saving one that fills the form exactly like a template you already have answers with that one rather than keeping a second. At most 50 per person (tooManyTemplates).",
+        "description": "Body: {\"projectId\": 7, \"durationHours\": 0.25, \"description\": \"Daily\"} - any of the three, at least one (templateEmpty). Held to what a booking is held to: hours between 0.01 and 24, a description no longer than one, and a project you can book on (projectClosedForBooking; one you cannot see answers 404). Saving one that fills the form exactly like a template you already have answers with that one rather than keeping a second, and says so with `\"alreadyKept\": true`. At most 50 per person (tooManyTemplates).",
         "responses": {
           "200": {
             "description": "The template"
@@ -3992,6 +3998,10 @@
           "description": {
             "type": "string",
             "nullable": true
+          },
+          "checkDuplicate": {
+            "type": "boolean",
+            "description": "Asks to be refused, as entryExists with the day, where that day already holds an entry with the same project, hours and description, so a client can ask before booking one twice. Left out, such an entry is booked like any other."
           }
         }
       },

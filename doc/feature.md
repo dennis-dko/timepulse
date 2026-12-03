@@ -34,7 +34,7 @@ What the application does, and the rules it keeps while doing it.
 | Hour budgets | A project may carry the hours its owner means to spend on it; the list shows how much of that is booked, marked from four fifths and past the whole, and the booking that crosses either says so |
 | Statement of work | A project may be billable at an hourly rate in a currency of its own; under *Reports* a period's billable hours come to a line per project with its rate and amount, a total per currency, and leave as a PDF or an .xlsx. Not an invoice: no number, no tax, no customer |
 | Booking in one line | A booking written as one line - "2,5h gestern Website-Relaunch #meeting Kundentermin" - read in the browser by a fixed way of writing, so the same line always books the same and nothing of it leaves the installation: hours with their unit or as the time worked, a day as a word or a date, a project by its name or by @ and its beginning, the rest as the description. The line under it says what will be booked, or what is missing, and Enter books it through the booking form. It shares a card with the form, a switch at its head choosing which of the two is drawn, kept per account in the browser |
-| Templates | A booking made often - a project, hours, a description - is kept from the form or from a line, and fills the form in again when chosen. Nothing is booked from a template on its own, and one whose project has closed can no longer be chosen |
+| Templates | A booking made often - a project, hours, a description - is kept from the form or from a line, and fills the form in again when chosen. Nothing is booked from a template on its own, and one whose project has closed can no longer be chosen. Keeping one that is kept already says it is there rather than keeping it twice |
 | Own statistics | Hours per day, per project and per activity, drawn as charts, for everybody rather than administrators |
 | Activities | A second way of sorting the same hours beside the project, written into the description with a # - #meeting, #review - and totalled under *Own statistics*. Nothing to set up first, and every description already written counts; an entry naming two counts towards both |
 | Evaluation | The same figures as bars, columns or a pie — whichever shape answers the question being asked; every evaluation leaves as a PDF and as an .xlsx whose figures are numbers a spreadsheet adds up, and so do the year at a glance and the days away |
@@ -65,7 +65,11 @@ single entry's transfer makes.
 on it, and that includes the administrator — whose own projects are equally its own
 and nobody else's. Two people working on the same thing therefore keep a project
 each, with the same name if they like, and nothing adds them together, because
-nothing is meant to.
+nothing is meant to. One person cannot have two of the same name, whatever the
+case: a file of projects finds its rows by name, and so does whoever picks one
+from a list. The same entry booked a second time on the same day is asked about
+first - two equal hours on one day can be true, so it is booked once somebody says
+so.
 
 There were two kinds until recently: a shared project everybody could see, and a
 private category for organising your own day. The second is the only kind now, and
