@@ -9,12 +9,12 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// TestALinkStandsOutWhereverThePointerIs holds the links that act - "Customize
+// TestALinkStandsOutOnceItIsShown holds the links that act - "Customize
 // dashboard", and the way from a tile to its screen - to what the maintainer
 // asked for on 2026-12-02: that they stand out more. They were coloured words on
-// the card, and the customize link was not drawn at all until the pointer came
-// over the tiles.
-func TestALinkStandsOutWhereverThePointerIs(t *testing.T) {
+// the card. "Customize dashboard" still comes up only under the pointer, as he
+// asked the same day, and stands out once it does.
+func TestALinkStandsOutOnceItIsShown(t *testing.T) {
 	t.Parallel()
 
 	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{aMouse})
@@ -24,6 +24,9 @@ func TestALinkStandsOutWhereverThePointerIs(t *testing.T) {
 	p.waitShown("#glance-balance")
 
 	p.pointAt("#site-footer")
+	p.waitForOpacity("#dashboard-edit", "0")
+
+	p.pointAt("#dashboard")
 	p.waitForOpacity("#dashboard-edit", "1")
 
 	for _, link := range []string{"#dashboard-edit", "#welcome-week-open"} {
