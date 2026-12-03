@@ -283,12 +283,18 @@
         <label id="viewing-for" class="viewing-for" hidden><span data-i18n="team.viewingFor">Whose time</span>
           <select id="viewing-for-picker"></select>
         </label>
+        <!-- The account's controls at the foot of More's sheet on a telephone,
+             moved here from under its round mark by placeTheAccount and back on
+             a wide screen; empty there, and then not drawn. -->
+        <div id="sheet-account" class="sheet-account"></div>
       </nav>
 
       <span class="topbar-side topbar-side-end">
         <!-- The account: its name, and behind the name the appearance, the
              language and the way out, which open under it when it is pressed,
-             at every width. Three controls beside a name made the bar too wide
+             on a wide screen. On a telephone the round stands in More's place in
+             the dock instead and these open in More's sheet - variant A, the
+             maintainer's choice on 2026-12-03; see placeTheAccount. Three controls beside a name made the bar too wide
              to hold the navigation on the same line, and they are chosen
              rarely; the name answers a question without being pressed, so it is
              what stays in view - as its initials on a telephone, see .who
@@ -326,7 +332,8 @@
          own applications keep theirs. The greeting, the week, the stopwatch in
          the middle, the calendar, and More for every other place - which opens
          the navigation above, so there is one list of places and one rule for
-         who sees which. Chosen by the maintainer on 2026-12-01 from four drawn
+         who sees which. More carries the account's round and its sheet the
+         account's controls too, since 2026-12-03. Chosen by the maintainer on 2026-12-01 from four drawn
          ways to do it, in place of the burger. Hidden above the breakpoint,
          where the navigation is on the bar; in the bar's markup so that it
          stands in the bar's layer, above the page and under every window. -->
@@ -343,7 +350,7 @@
         <span class="dock-clock-caption" data-i18n="dock.clock">Stopwatch</span>
       </button>
       <button type="button" class="dock-item" data-view="calendar" data-perm="timesheets:read:own" data-i18n="nav.calendar">Calendar<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-calendar"/></svg></button>
-      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg></button>
+      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span></button>
     </nav>
   </header>
 

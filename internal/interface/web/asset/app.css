@@ -381,6 +381,17 @@ body {
 }
 
 .account-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
+.account-head-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The round at the head is the telephone's, where More's sheet carries the
+   account; under the round on the bar it would repeat what was just pressed. */
+.account-head-mark { display: none; }
+/* The account's controls at the foot of More's sheet, which is a telephone's.
+   Hidden on a wide screen even while it holds them: the page is told of a new
+   width a moment after the window has it, and until placeTheAccount has moved
+   them back under the round they stood in the bar's row of places, where a
+   press meant for one landed on nothing once they moved. */
+.sheet-account { display: none; }
+.dock-account { display: none; }
 
 .account:has(> .who[data-initials]) .account-head { display: flex; }
 
@@ -4070,6 +4081,36 @@ a.tab {
 
   .dock-clock-time { font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 700; }
   .dock-clock-time:empty { display: none; }
+  /* The account's round in More's place - its picture, or its initials where the
+     grid of four stood - which More's sheet opens with the places. Variant A, the
+     maintainer's choice on 2026-12-03; the grid stays for an installation nobody
+     signs in to. */
+  .dock-account[data-initials] {
+    align-items: center;
+    background: var(--neon);
+    border-radius: 50%;
+    color: #fff;
+    display: inline-flex;
+    flex: none;
+    font-size: 12px;
+    font-weight: 600;
+    height: 30px;
+    justify-content: center;
+    letter-spacing: 0.02em;
+    order: -1;
+    overflow: hidden;
+    width: 30px;
+  }
+  .dock-account[data-initials]::before { content: attr(data-initials) / ""; }
+  .dock-account[data-picture] { background: var(--surface); }
+  .dock-account[data-picture]::before { content: none; }
+  .nav-toggle:has(.dock-account[data-initials]) .dock-icon { display: none; }
+  .nav-toggle[aria-expanded="true"] .dock-account[data-initials],
+  .nav-toggle.current .dock-account[data-initials] {
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  }
+  /* The account is in the dock, so the bar holds the mark and the title alone. */
+  .account { display: none; }
 
   /* Clear of the dock: the end of a screen scrolls up from under it, and a
      notice stands above it rather than on it. */
@@ -4156,6 +4197,43 @@ a.tab {
     justify-content: flex-start;
     padding: 10px 12px;
   }
+  /* Whose account it is at the head of More's sheet, with its round, above the
+     places; and its controls at the foot, under them - see placeTheAccount. */
+  .topbar:has(.who[data-initials]) #tabs > .account-head {
+    align-items: center;
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    margin-bottom: 4px;
+    padding: 4px 8px 12px;
+  }
+  #tabs > .account-head .account-head-mark[data-initials] {
+    align-items: center;
+    background: var(--neon);
+    border-radius: 50%;
+    color: #fff;
+    display: inline-flex;
+    flex: none;
+    font-size: 15px;
+    font-weight: 600;
+    height: 44px;
+    justify-content: center;
+    overflow: hidden;
+    width: 44px;
+  }
+  #tabs > .account-head .account-head-mark[data-initials]::before { content: attr(data-initials) / ""; }
+  #tabs > .account-head .account-head-mark[data-picture] { background: var(--surface); }
+  #tabs > .account-head .account-head-mark[data-picture]::before { content: none; }
+  .sheet-account:not(:empty) {
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--button-space);
+    margin-top: 6px;
+    padding-top: var(--button-space);
+  }
+  .sheet-account > select,
+  .sheet-account > button { min-height: 44px; width: 100%; }
 
   /* Under the bar, from its left edge, rather than under the name: upright the
      name starts its own line there, so the two are the same place, but on a

@@ -337,11 +337,13 @@ func TestEveryControlIsBigEnoughToPressOnAPhone(t *testing.T) {
 		}
 	}
 
-	// And what is behind the account's name, which opens apart from the menu.
-	p.run("open the account", p.click("#who"))
+	// And the account's controls, at the foot of More's sheet on a telephone,
+	// where the account's round stands in More's place.
+	p.run("open the sheet with the account", chromedp.Evaluate(`showNavigationMenu(true)`, nil))
+	p.waitShown("#logout")
 
 	if small := p.tooSmallToPress(); len(small) > 0 {
-		t.Errorf("behind the account's name these are too small to press with a thumb: %v", small)
+		t.Errorf("with the account's controls in More's sheet these are too small to press with a thumb: %v", small)
 	}
 }
 

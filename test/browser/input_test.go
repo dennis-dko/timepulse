@@ -72,10 +72,12 @@ func pressSignOut() chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
 		var where string
 
+		// Behind the round on the bar on a wide screen, and at the foot of More's
+		// sheet on a telephone, where the round stands in More's place.
 		if err := chromedp.Evaluate(`(() => {
 			const out = document.querySelector('#logout');
-			if (out && out.offsetParent !== null) return '';
-			return '#who';
+			if (out && out.checkVisibility()) return '';
+			return document.querySelector('#who').checkVisibility() ? '#who' : '#nav-toggle';
 		})()`, &where).Do(ctx); err != nil {
 			return err
 		}

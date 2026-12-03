@@ -14,14 +14,20 @@ import (
 // mark on the bar, then the screen's line in the menu it opens.
 func (p *page) openFromTheAccount(view string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
-		var open bool
+		var where string
 
-		if err := chromedp.Evaluate(`document.querySelector('#account')?.classList.contains('open') === true`, &open).Do(ctx); err != nil {
+		// Behind the round on the bar on a wide screen, and in More's sheet on a
+		// telephone, where the round stands in More's place - see placeTheAccount.
+		if err := chromedp.Evaluate(`(() => {
+			const tab = document.querySelector('#account-places .tab[data-view="`+view+`"]');
+			if (tab && tab.checkVisibility()) return '';
+			return document.querySelector('#who').checkVisibility() ? '#who' : '#nav-toggle';
+		})()`, &where).Do(ctx); err != nil {
 			return err
 		}
 
-		if !open {
-			if err := p.click("#who").Do(ctx); err != nil {
+		if where != "" {
+			if err := p.click(where).Do(ctx); err != nil {
 				return err
 			}
 		}
@@ -61,7 +67,7 @@ func TestMyAccountAndSettingsAreBehindThePicture(t *testing.T) {
 		var views []string
 
 		p.run("read the bar's places", chromedp.Evaluate(
-			`[...document.querySelectorAll('#tabs .tab:not([hidden])')].map((tab) => tab.dataset.view)`, &views))
+			`[...document.querySelectorAll('#tabs > .tab:not([hidden])')].map((tab) => tab.dataset.view)`, &views))
 
 		return views
 	}
@@ -96,7 +102,8 @@ func TestMyAccountAndSettingsAreBehindThePicture(t *testing.T) {
 	}
 
 	// An ordinary account is offered My account and not Settings, and on a
-	// telephone neither is in More.
+	// telephone it stands with the account at the foot of More's sheet, where the
+	// account's round stands in More's place - not among the places to go.
 	p.createOrdinaryAccount(t, workerEmail, workerPassword)
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn(workerEmail, workerPassword)
@@ -113,8 +120,17 @@ func TestMyAccountAndSettingsAreBehindThePicture(t *testing.T) {
 
 	for _, view := range inTheBar() {
 		if view == "settings" || view == "admin" {
-			t.Errorf("a telephone's More still holds %s", view)
+			t.Errorf("a telephone's More holds %s among the places to go", view)
 		}
+	}
+
+	var atTheFoot bool
+
+	p.evalJSON(`JSON.stringify(document.querySelector('#sheet-account')
+		.contains(document.querySelector('#account-places .tab[data-view="settings"]')))`, &atTheFoot)
+
+	if !atTheFoot {
+		t.Error("a telephone's More does not hold My account at its foot with the account")
 	}
 
 	p.run("close More", chromedp.KeyEvent("\u001b"))

@@ -5241,7 +5241,9 @@ function drawAccount() {
     const role = roleTitle(me.user.role) || t('role.none', 'no role');
 
     who.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: ` · ${role}` }));
-    head?.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: role }));
+    head?.replaceChildren(
+      el('span', { class: 'account-head-mark', 'aria-hidden': 'true' }),
+      el('span', { class: 'account-head-words' }, el('strong', { text: me.user.name }), el('span', { text: role })));
   } else {
     who.replaceChildren(el('span', { text: t('auth.disabled', 'Authentication disabled') }));
     head?.replaceChildren();
@@ -5264,7 +5266,33 @@ function drawAccount() {
     delete who.dataset.picture;
   }
 
+  // And the same round where a telephone keeps the account: in More's place in
+  // the dock, and at the head of the sheet More opens.
+  drawAccountMark($('#dock-account'), initials);
+  drawAccountMark(head?.querySelector('.account-head-mark'), initials);
+
   drawPictureCard();
+}
+
+/**
+ * drawAccountMark draws the account's round into node: the picture where the
+ * account has one, its initials otherwise, which the stylesheet draws from the
+ * attribute as it does on the bar - and nothing where nobody is signed in.
+ */
+function drawAccountMark(node, initials) {
+  if (!node) return;
+
+  node.replaceChildren();
+
+  if (initials) node.dataset.initials = initials;
+  else delete node.dataset.initials;
+
+  if (initials && accountPicture) {
+    node.dataset.picture = 'yes';
+    node.append(el('img', { class: 'who-picture', src: accountPicture, alt: '' }));
+  } else {
+    delete node.dataset.picture;
+  }
 }
 
 /**
@@ -13670,6 +13698,18 @@ const TOUR_STEPS = [
   {
     target: '#topbar-controls',
     view: null,
+    media: '(min-width: 901px)',
+    title: () => t('tour.theme.title', 'Your menu'),
+    text: () => t('tour.theme.text',
+      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
+      + 'the language and signing out. That is everything; enjoy.'),
+  },
+  // The same on a telephone, where the picture stands in More's place and these
+  // are at the foot of its sheet.
+  {
+    target: '#sheet-account',
+    view: null,
+    media: '(max-width: 900px)',
     title: () => t('tour.theme.title', 'Your menu'),
     text: () => t('tour.theme.text',
       'Behind your picture: My account and, where your role allows, Settings; light or dark, '
@@ -21730,8 +21770,12 @@ function showNavigationMenu(open) {
 
   // One of the two at a time: the account's controls open under the name, over
   // the top of the drawer, and a drawer left open beneath them is a second menu
-  // somebody has to close.
-  if (open) showAccountMenu(false);
+  // somebody has to close. And the account where this width keeps it before the
+  // sheet shows: see wireAccountPlacing.
+  if (open) {
+    showAccountMenu(false);
+    placeTheAccount();
+  }
 
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
@@ -21822,7 +21866,10 @@ function wireAccountMenu() {
 
 /** showAccountMenu opens or closes what is behind the account's name, and says which. */
 function showAccountMenu(open) {
-  if (open) showNavigationMenu(false);
+  if (open) {
+    showNavigationMenu(false);
+    placeTheAccount();
+  }
 
   $('#account')?.classList.toggle('open', open);
   $('#who')?.setAttribute('aria-expanded', String(open));
@@ -21831,6 +21878,59 @@ function showAccountMenu(open) {
 /** accountMenuIsOpen answers whether what is behind the account's name is open. */
 function accountMenuIsOpen() {
   return $('#account')?.classList.contains('open') === true;
+}
+
+/** TELEPHONE is the width the dock stands at the foot of the screen, and the account in it. */
+const TELEPHONE = window.matchMedia('(max-width: 900px)');
+
+/**
+ * placeTheAccount puts the account's controls where the width keeps the account:
+ * under its round mark on a wide screen, and in More's sheet on a telephone -
+ * its name at the head of the sheet above the places, its own places, the
+ * appearance, the language and the way out at the foot - so that More, carrying
+ * the account's round, opens one sheet with everything the dock does not show.
+ * Variant A of three drawn on the running page, the maintainer's choice on
+ * 2026-12-03: the round at the top right was out of a thumb's reach, and a sixth
+ * place in the dock would have pushed the stopwatch out of the middle.
+ *
+ * Moved rather than drawn twice, so each control keeps its listeners and its one
+ * id wherever it stands, and nothing that finds one by name needs to know where.
+ * The sheet scrolls rather than breaking into a second column, which is what cut
+ * the controls off the last time they shared it, on 2026-11-30.
+ */
+function placeTheAccount() {
+  const tabs = $('#tabs');
+  const controls = $('#topbar-controls');
+  const head = $('#account-head');
+  const foot = $('#sheet-account');
+  if (!tabs || !controls || !head || !foot) return;
+
+  const parts = ['#account-places', '#theme-picker', '#language-picker', '#logout'].map((part) => $(part)).filter(Boolean);
+
+  if (TELEPHONE.matches) {
+    tabs.prepend(head);
+    foot.append(...parts);
+  } else {
+    controls.prepend(head);
+    controls.append(...parts);
+  }
+}
+
+/**
+ * wireAccountPlacing places the account now and again whenever the width crosses
+ * the telephone's - and the menus place it themselves as they open, because the
+ * page is told of a new width a moment after the window has it, and a sheet
+ * opened in that moment would have held the places without the account.
+ */
+function wireAccountPlacing() {
+  placeTheAccount();
+
+  TELEPHONE.addEventListener('change', () => {
+    // The account's menu has no round to hang from on a telephone.
+    if (TELEPHONE.matches) showAccountMenu(false);
+
+    placeTheAccount();
+  });
 }
 
 /**
@@ -22119,15 +22219,17 @@ function switchView(name) {
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
 
   // The dock says the same, and More stands for every place in the navigation
-  // the dock does not show, so a telephone always marks where it is. The
-  // account's own places are behind its round mark, which is marked instead.
+  // the dock does not show, so a telephone always marks where it is - the
+  // account's own places among them, since the account's round stands in More's
+  // place there. On a wide screen they are behind the round on the bar, which
+  // is marked instead.
   const docked = $$('#dock [data-view]');
   docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
 
   const ownPlace = $$('#account-places .tab').some((tab) => tab.dataset.view === name);
 
   $('#nav-toggle')?.classList.toggle('current',
-    !ownPlace && !docked.some((item) => item.dataset.view === name && !item.hidden));
+    !docked.some((item) => item.dataset.view === name && !item.hidden));
   $('#who')?.classList.toggle('current', ownPlace);
 
   // In the address bar, so a reload comes back to the same screen and a link to
@@ -23065,6 +23167,7 @@ async function init() {
     wireNavigationMenu();
     wireDock();
     wireAccountMenu();
+    wireAccountPlacing();
     wireBannerSentences();
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');

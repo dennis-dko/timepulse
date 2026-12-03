@@ -20,11 +20,11 @@ import (
 // they were folded away: the bar came to 190px, a quarter of the window, on a
 // screen whose navigation had already been folded away for the same reason.
 //
-// What stays on the bar is the account's name - on a telephone its initials -
-// because that is the one thing there that answers a question somebody has
-// without pressing anything, and pressing it opens the three controls under it
-// - on a telephone as on a wide screen. They used to share the navigation's drawer on a telephone; see
-// TestOnAPhoneMoreAndTheNameOpenApartAndWhole for why they no longer do.
+// What stays on a wide bar is the account's round, because that is the one thing
+// there that answers a question somebody has without pressing anything, and
+// pressing it opens the three controls under it. On a telephone the round
+// stands in More's place in the dock and the three are at the foot of More's
+// sheet - see TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole.
 func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	t.Parallel()
 
@@ -57,66 +57,29 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 		t.Error("a wide screen offers More for a bar that is already open")
 	}
 
-	// Narrow: folded away, and the bar is shorter for it.
+	// Narrow: in More's sheet, where the account's round stands in More's place in
+	// the dock - variant A, the maintainer's choice on 2026-12-03 - so the bar
+	// holds none of them and no round either.
 	p.run("a telephone", chromedp.EmulateViewport(390, 760))
+	p.waitEvaluates("the account's controls in More's sheet", `String(['#theme-picker', '#language-picker', '#logout']
+		.every((part) => document.querySelector('#sheet-account').contains(document.querySelector(part))))`, "true")
 
 	for _, control := range folding {
 		if p.visible(control) {
-			t.Errorf("%s is still on the bar of a 390px screen, where it does not fit",
-				control)
+			t.Errorf("%s is on a 390px screen before More is pressed, where it does not fit", control)
 		}
 	}
 
-	if !p.visible("#who") {
-		t.Error("the bar no longer says who is signed in")
+	if p.visible("#who") || !p.visible("#dock-account") || p.attr("#dock-account", "data-initials") == "" {
+		t.Error("on a telephone the account's round is not in More's place, or is still on the bar")
 	}
 
-	// And the room it saves is the point of it, measured against the same bar
-	// rather than against a number.
-	//
-	// This asked whether the bar came to less than a fifth of the window, which
-	// is a bound on the wrong thing: how tall the bar is depends on how the
-	// account's name wraps, and that depends on the fonts the machine has. It
-	// held here at 109px and failed on the CI runner at 161, where "System
-	// Administrator" takes two lines - a case that passes on the machine it was
-	// written on and fails on the one that gates the release, over a difference
-	// that is not about the change at all.
-	//
-	// So the controls are put back for a moment, by hand, and the bar measured
-	// again. The difference between the two is exactly what folding them away
-	// buys, on whatever machine is asking.
-	folded := p.pixels(".topbar", "offsetHeight")
-
-	// In the flow, as they stood on the bar: under the name they open over the
-	// page, which takes no height from the bar either way.
-	p.run("show them again for a moment", chromedp.Evaluate(
-		`Object.assign(document.querySelector('#topbar-controls').style, {display: 'flex', position: 'static'})`, nil))
-
-	shown := p.pixels(".topbar", "offsetHeight")
-
-	// Against one of the controls rather than against a pixel count, which is
-	// the same trap one step further in: the bar grew by 81px here, and a bound
-	// of eighty would have been a second number that happened to hold on this
-	// machine. What has to be true is that the bar loses a control's worth of
-	// height - that they are folded away rather than merely quiet inside a bar
-	// that stays as tall.
-	picker := p.pixels("#theme-picker", "offsetHeight")
-
-	p.run("and fold them back", chromedp.Evaluate(
-		`document.querySelector('#topbar-controls').removeAttribute('style')`, nil))
-
-	if shown-folded < picker {
-		t.Errorf("folding them away saves %dpx, less than the %dpx the appearance "+
-			"picker alone is tall: the bar is %dpx folded and %dpx with them on it",
-			shown-folded, picker, folded, shown)
-	}
-
-	// Pressing the name brings them within reach.
-	p.run("open the account", p.click("#who"))
+	// Pressing More brings them within reach.
+	p.run("open More", p.click("#nav-toggle"))
 
 	for _, control := range folding {
 		if !p.visible(control) {
-			t.Errorf("%s cannot be reached from the account's name on a telephone", control)
+			t.Errorf("%s cannot be reached from More on a telephone", control)
 		}
 	}
 
@@ -128,11 +91,11 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 		document.documentElement.scrollWidth - document.documentElement.clientWidth)`, &over)
 
 	if over > 1 {
-		t.Errorf("the open account is %.0fpx wider than the window", over)
+		t.Errorf("the open sheet is %.0fpx wider than the window", over)
 	}
 
-	// Each control says what it opens, and only that: a More that still named
-	// the account's controls would tell a screen reader they are in the drawer.
+	// Each control says what it opens: the round on the bar its menu, and More the
+	// sheet, which holds the account's controls on a telephone.
 	if names := p.attr("#who", "aria-controls"); names != "topbar-controls" {
 		t.Errorf("the name's aria-controls is %q, want topbar-controls", names)
 	}
@@ -141,12 +104,12 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 		t.Errorf("More's aria-controls is %q, want only tabs", names)
 	}
 
-	// Using one of them leaves the account open: three controls behind one press,
-	// and a menu that shuts on the first of them makes the other two two more
+	// Using one of them leaves the sheet open: three controls behind one press,
+	// and a sheet that shuts on the first of them makes the other two two more
 	// presses each.
 	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
 
-	if p.attr("#who", "aria-expanded") != "true" {
+	if p.attr("#nav-toggle", "aria-expanded") != "true" {
 		t.Error("choosing an appearance closed what the language is still in")
 	}
 
@@ -156,23 +119,25 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#form-login") {
-		t.Error("signing out from under the account's name did not reach the sign-in screen")
+		t.Error("signing out from More's sheet did not reach the sign-in screen")
 	}
 }
 
-// On a telephone More opens the places to go and nothing else, and the
-// account's name opens the appearance, the language and the way out - apart, and
-// each whole inside the window. Asked for by the maintainer on 2026-11-30.
+// On a telephone More opens one sheet with the places to go and the account -
+// its name at the head, the appearance, the language and the way out at the
+// foot - and every part of it is whole inside the window, scrolled to where it
+// does not fit at once. Variant A, the maintainer's choice on 2026-12-03, after
+// the two had been apart since 2026-11-30.
 //
-// One drawer held both, the three controls at its foot under the places to go,
-// and pressing the name opened the same drawer. An account that records time and
-// administers has ten places to go, and at 360 by 640 the drawer was too short
-// for them and the three controls together. The drawer is a nav, which wraps, so
-// its column broke and the controls stood in a second column past the drawer's
-// edge, cut off at "Automatisch (nach" and "Abmelde" - measured here, and what
-// the maintainer saw on his telephone. Whatever the drawer holds now scrolls
-// inside it rather than wrapping out of it.
-func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
+// Apart because one drawer had held both and cut the controls off: an account
+// that records time and administers has ten places to go, at 360 by 640 the
+// drawer was too short for them and the three controls together, and the
+// drawer, a nav, wrapped - its column broke and the controls stood in a second
+// column past the drawer's edge, cut off at "Automatisch (nach" and "Abmelde",
+// what the maintainer saw on his telephone. Whatever the sheet holds scrolls
+// inside it now rather than wrapping out of it, which is what this holds while
+// they share it again.
+func TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -197,13 +162,7 @@ func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
 			chromedp.EmulateViewport(size.w, size.h, chromedp.EmulateMobile, chromedp.EmulateTouch),
 			chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
 
-		p.run("open the menu", p.click("#nav-toggle"))
-
-		for _, control := range controls {
-			if p.visible(control) {
-				t.Errorf("%s: %s is behind More, which is for the places to go", at, control)
-			}
-		}
+		p.run("open the sheet", p.click("#nav-toggle"))
 
 		var cut []string
 
@@ -221,13 +180,7 @@ func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
 		})())`, &cut)
 
 		if len(cut) > 0 {
-			t.Errorf("%s: the open drawer cuts off %v at its edge", at, cut)
-		}
-
-		p.run("open the account", p.click("#who"))
-
-		if p.attr("#nav-toggle", "aria-expanded") != "false" {
-			t.Errorf("%s: the drawer stayed open under the account's controls", at)
+			t.Errorf("%s: the open sheet cuts off %v at its edge", at, cut)
 		}
 
 		var whole []struct {
@@ -239,8 +192,12 @@ func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
 			Pressed  bool   `json:"pressed"`
 		}
 
+		// Each scrolled to inside the sheet, as a finger would, and then asked
+		// whether it stands whole in the window and takes a press.
 		p.evalJSON(fmt.Sprintf(`JSON.stringify(%s.map((selector) => {
 			const control = document.querySelector(selector);
+			control.scrollIntoView({ block: 'nearest' });
+
 			const r = control.getBoundingClientRect();
 			const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 
@@ -261,14 +218,7 @@ func TestOnAPhoneMoreAndTheNameOpenApartAndWhole(t *testing.T) {
 			}
 		}
 
-		// And the other way round: More closes the account it opens over.
-		p.run("open the menu again", p.click("#nav-toggle"))
-
-		if p.attr("#who", "aria-expanded") != "false" || p.visible("#logout") {
-			t.Errorf("%s: opening the drawer left the account's controls open", at)
-		}
-
-		p.run("close the menu", chromedp.KeyEvent("\u001b"))
+		p.run("close the sheet", chromedp.KeyEvent("\u001b"))
 	}
 }
 
@@ -358,26 +308,39 @@ func TestTheAccountIsItsInitialsAndItsMenuNamesIt(t *testing.T) {
 			chromedp.EmulateViewport(width, 780, chromedp.EmulateMobile, chromedp.EmulateTouch),
 			chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
 
-		a := read()
+		// On a telephone the round stands in More's place in the dock - variant A,
+		// the maintainer's choice on 2026-12-03 - and More, a place of the dock's
+		// height, is what a finger presses.
+		var a account
+
+		p.evalJSON(`JSON.stringify((() => {
+			const round = document.querySelector('#dock-account');
+			const box = round.getBoundingClientRect();
+
+			return {
+				width: box.width,
+				height: box.height,
+				right: box.right,
+				initials: round.dataset.initials ?? '',
+				drawn: getComputedStyle(round, '::before').content,
+				said: document.querySelector('#who').textContent,
+			};
+		})())`, &a)
 
 		if a.Initials != "EM" || drawsNothing(a.Drawn) {
-			t.Errorf("%s: the account's initials are %q and the bar draws %s, want EM drawn", at, a.Initials, a.Drawn)
+			t.Errorf("%s: the account's initials in More are %q and it draws %s, want EM drawn", at, a.Initials, a.Drawn)
 		}
 
-		if a.Apart > 4 {
-			t.Errorf("%s: the account stands %.0fpx off the title's line, on a row of its own", at, a.Apart)
-		}
-
-		if a.Width < 44 || a.Width-a.Height > 1 || a.Height-a.Width > 1 || a.Right > float64(width) {
-			t.Errorf("%s: the account is %.0f by %.0f pixels and ends at %.0f, want a circle a finger can press inside the window",
+		if a.Width < 28 || a.Width-a.Height > 1 || a.Height-a.Width > 1 || a.Right > float64(width) {
+			t.Errorf("%s: the account in More is %.0f by %.0f pixels and ends at %.0f, want a circle inside the window",
 				at, a.Width, a.Height, a.Right)
 		}
 
 		if !strings.Contains(a.Said, "Erika Mustermann") {
-			t.Errorf("%s: the button says %q, and no longer carries the name for a screen reader", at, a.Said)
+			t.Errorf("%s: the round carries %q, and no longer the name for a screen reader", at, a.Said)
 		}
 
-		p.run("open the account", p.click("#who"))
+		p.run("open More", p.click("#nav-toggle"))
 
 		var head struct {
 			Text  string `json:"text"`
@@ -464,7 +427,9 @@ func TestTheOpenMenuFitsTheWindowAndScrollsInIt(t *testing.T) {
 
 		p.evalJSON(`JSON.stringify((() => {
 			const drawer = document.querySelector('#tabs');
-			const last = [...drawer.querySelectorAll('.tab')].filter((tab) => !tab.hidden).pop();
+			// What stands last in the sheet: the way out, at the foot of the account's
+			// controls on a telephone since they share the sheet with the places.
+			const last = [...drawer.querySelectorAll('.tab, select, button')].filter((node) => node.checkVisibility()).pop();
 
 			// Scrolled the way a finger on the menu scrolls it: the drawer, not the page.
 			drawer.scrollTop = drawer.scrollHeight;
