@@ -22,7 +22,7 @@ func TestTheLongScreensAreSortedIntoTabs(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`), chromedp.WaitVisible(`#admin-tabs`, chromedp.ByQuery))
+	p.run("open Settings", p.openFromTheAccount("admin"), chromedp.WaitVisible(`#admin-tabs`, chromedp.ByQuery))
 
 	if !p.visible("#form-timezone") || p.visible("#form-branding") || p.visible("#form-ldap") || p.visible("#log-card") {
 		t.Error("Settings does not open on its first tab alone: the timezone should be shown, " +
@@ -53,7 +53,7 @@ func TestTheLongScreensAreSortedIntoTabs(t *testing.T) {
 		t.Errorf("after the right arrow the focus is on %q, want the tab it moved to", focused)
 	}
 
-	p.run("open My account", p.click(`.tab[data-view="settings"]`), chromedp.WaitVisible(`#settings-tabs`, chromedp.ByQuery))
+	p.run("open My account", p.openFromTheAccount("settings"), chromedp.WaitVisible(`#settings-tabs`, chromedp.ByQuery))
 
 	// It comes back on the tab it was left on, and replacing the initial password
 	// left it on the one the password is filed under.
@@ -86,7 +86,7 @@ func TestATabWithNothingOnItIsNotOffered(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the logs", p.click(`.tab[data-view="admin"]`), chromedp.WaitVisible(`#admin-tabs`, chromedp.ByQuery),
+	p.run("open the logs", p.openFromTheAccount("admin"), chromedp.WaitVisible(`#admin-tabs`, chromedp.ByQuery),
 		p.click(`#admin-tabs [data-card-tab="logs"]`))
 
 	p.run("hide every card on the logs tab", chromedp.Evaluate(`
@@ -153,7 +153,7 @@ func TestTheLogIsReadOnlyWhileItsTabIsOpen(t *testing.T) {
 
 	var active bool
 
-	p.run("open Settings on its first tab", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings on its first tab", p.openFromTheAccount("admin"),
 		chromedp.WaitVisible(`#admin-tabs`, chromedp.ByQuery),
 		chromedp.Evaluate(`logViewerActive()`, &active))
 

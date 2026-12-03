@@ -13589,13 +13589,12 @@ const TOUR_STEPS = [
       + 'when something refused and the reason was not on screen.'),
   },
   {
-    target: '#theme-picker',
+    target: '#topbar-controls',
     view: null,
-    title: () => t('tour.theme.title', 'Appearance and language'),
+    title: () => t('tour.theme.title', 'Your menu'),
     text: () => t('tour.theme.text',
-      'Behind your name, at every width: light or dark - automatic follows the time of day -, '
-      + 'the language, which follows your browser until you choose one, and signing out. That is '
-      + 'everything; enjoy.'),
+      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
+      + 'the language and signing out. That is everything; enjoy.'),
   },
 ];
 
@@ -14286,7 +14285,7 @@ function recentEntryRow(entry) {
       // The note where there is one, which is what tells two entries on one
       // project apart.
       ...(entry.description
-        ? [el('span', { class: 'welcome-recent-note', text: entry.description })]
+        ? [el('span', { class: 'welcome-recent-note', text: entry.description, title: entry.description })]
         : [])),
     el('span', { class: 'welcome-recent-hours', text: fmtHours(entry.durationHours) }),
   );
@@ -22019,11 +22018,17 @@ function switchView(name) {
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
 
-  // The dock says the same, and More stands for every place the dock does not
-  // show, so a telephone always marks where it is.
+  // The dock says the same, and More stands for every place in the navigation
+  // the dock does not show, so a telephone always marks where it is. The
+  // account's own places are behind its round mark, which is marked instead.
   const docked = $$('#dock [data-view]');
   docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
-  $('#nav-toggle')?.classList.toggle('current', !docked.some((item) => item.dataset.view === name && !item.hidden));
+
+  const ownPlace = $$('#account-places .tab').some((tab) => tab.dataset.view === name);
+
+  $('#nav-toggle')?.classList.toggle('current',
+    !ownPlace && !docked.some((item) => item.dataset.view === name && !item.hidden));
+  $('#who')?.classList.toggle('current', ownPlace);
 
   // In the address bar, so a reload comes back to the same screen and a link to
   // one can be sent to somebody. replaceState rather than assigning to
@@ -22814,6 +22819,16 @@ function wireForms() {
   $('#tabs').addEventListener('click', (e) => {
     const tab = e.target.closest('.tab');
     if (tab) switchView(tab.dataset.view);
+  });
+
+  // The account's own places, behind its round mark: going there is what the
+  // menu was opened for, so it closes.
+  $('#account-places')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+
+    switchView(tab.dataset.view);
+    showAccountMenu(false);
   });
 
   // Following a link to #calendar, or editing the address bar, moves the screen

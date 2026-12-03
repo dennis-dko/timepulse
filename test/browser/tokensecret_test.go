@@ -34,7 +34,7 @@ func TestATokenValueDoesNotOutliveTheScreen(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("create a token", p.click(`.tab[data-view="settings"]`),
+	p.run("create a token", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.WaitVisible("#form-token", chromedp.ByID),
 		chromedp.SendKeys(`#form-token input[name="name"]`, "Reader", chromedp.ByQuery),
@@ -107,7 +107,7 @@ func TestATokenValueDoesNotOutliveTheScreen(t *testing.T) {
 	}
 
 	// And the half that belongs to the account.
-	p.run("back to the card", p.click(`.tab[data-view="settings"]`),
+	p.run("back to the card", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.WaitVisible("#form-token", chromedp.ByID))
 
@@ -137,7 +137,7 @@ func TestARevokedTokensValueLeavesTheCard(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("make a token", p.click(`.tab[data-view="settings"]`),
+	p.run("make a token", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.WaitVisible("#form-token", chromedp.ByID),
 		chromedp.SendKeys(`#form-token input[name="name"]`, "Mistake", chromedp.ByQuery),

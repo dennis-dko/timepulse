@@ -17,14 +17,20 @@ import (
 //
 // One line, as the design the maintainer chose on 2026-11-27 has it: the title
 // at the left, the places to go beside it and the account at the right. Where
-// the places to go do not fit there - nine of them on a laptop - they take a line
-// of their own, centred under a centred title, which is what the bar always did.
-// fitTheBar decides by measuring, so this asks the browser rather than a width.
+// the places to go do not fit there - the eight of an account that also
+// administers, on a laptop - they take a line of their own, centred under a
+// centred title, which is what the bar always did. fitTheBar decides by
+// measuring, so this asks the browser rather than a width.
 func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
-	p.readyWorker()
+	p.readyAdmin()
+	p.createAccount(t, "both@example.com", "a-long-enough-password", "user-admin")
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("both@example.com", "a-long-enough-password")
+	p.waitGone("#login-screen")
+	p.settleWelcome()
 
 	type box struct {
 		Left   float64 `json:"left"`
@@ -108,7 +114,7 @@ func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 			height(bar.Title), height(bar.Tabs), height(bar.Who))
 	}
 
-	// A laptop: seven places beside the title and the account do not fit, so they
+	// A laptop: eight places beside the title and the account do not fit, so they
 	// take a line of their own, centred, under a title in the middle.
 	p.run("a laptop", chromedp.EmulateViewport(1000, 800))
 	read("1000px")
@@ -216,7 +222,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Error("a wide screen offers a way to open a navigation that is already open")
 	}
 
-	if !p.visible(`.tab[data-view="settings"]`) {
+	if !p.visible(`.tab[data-view="users"]`) {
 		t.Error("the points are not on screen at 1440px")
 	}
 
@@ -227,7 +233,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Fatal("a telephone has no way to reach the navigation")
 	}
 
-	if p.visible(`.tab[data-view="settings"]`) {
+	if p.visible(`.tab[data-view="users"]`) {
 		t.Error("the points are still on screen on a telephone, where they do not fit")
 	}
 
@@ -254,10 +260,10 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		};
 	})())`, &shown)
 
-	// However many this account may see - an administrator has four, somebody who
-	// books time has more. The claim is about how they are laid out, not how many
-	// there are.
-	if shown.Count < 3 {
+	// However many this account may see - an administrator has two since My
+	// account and Settings went behind the round mark, somebody who books time
+	// has more. The claim is about how they are laid out, not how many there are.
+	if shown.Count < 2 {
 		t.Fatalf("the menu holds %d points", shown.Count)
 	}
 
@@ -277,7 +283,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 
 	// And it closes on the three things that mean "done": choosing a point,
 	// Escape, and a press elsewhere.
-	p.run("choose one", p.click(`.tab[data-view="settings"]`))
+	p.run("choose one", p.openFromTheAccount("settings"))
 
 	if p.attr("#nav-toggle", "aria-expanded") != "false" {
 		t.Error("choosing a point left the menu open over the screen it opened")
@@ -508,13 +514,18 @@ func TestTabsSwitchTheVisiblePanel(t *testing.T) {
 	// moment. It reported the click as never having worked.
 	p.settled()
 
-	for _, view := range []struct{ tab, panel string }{
-		{`.tab[data-view="roles"]`, "#view-roles"},
-		{`.tab[data-view="admin"]`, "#view-admin"},
-		{`.tab[data-view="settings"]`, "#view-settings"},
-		{`.tab[data-view="users"]`, "#view-users"},
+	// Settings and My account behind the account's round mark, the other two on
+	// the bar.
+	for _, view := range []struct {
+		panel string
+		reach chromedp.Action
+	}{
+		{"#view-roles", chromedp.Click(`.tab[data-view="roles"]`, chromedp.ByQuery)},
+		{"#view-admin", p.openFromTheAccount("admin")},
+		{"#view-settings", p.openFromTheAccount("settings")},
+		{"#view-users", chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery)},
 	} {
-		p.run("switch to "+view.panel, chromedp.Click(view.tab, chromedp.ByQuery))
+		p.run("switch to "+view.panel, view.reach)
 
 		// Waited for rather than slept through. This is a click and a class
 		// change, so it is usually up within a frame - but "usually" is what a

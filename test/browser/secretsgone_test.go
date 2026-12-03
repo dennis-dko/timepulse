@@ -89,7 +89,7 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 	}
 
 	p.run("make a token",
-		p.click(`.tab[data-view="settings"]`),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.SendKeys(`#form-token input[name="name"]`, "Reader", chromedp.ByQuery),
 		p.click(`#form-token button[type="submit"]`),
@@ -105,7 +105,7 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 	p.waitGone("#login-screen")
 
 	p.run("make a calendar address",
-		p.click(`.tab[data-view="settings"]`),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="apps"]`),
 		p.click("#feed-create"),
 		chromedp.WaitVisible("#feed-address", chromedp.ByID))
@@ -116,7 +116,7 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 	p.waitGone("#login-screen")
 
 	p.run("start an enrolment",
-		p.click(`.tab[data-view="settings"]`),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-card", chromedp.ByID),
 		p.click("#totp-begin"),

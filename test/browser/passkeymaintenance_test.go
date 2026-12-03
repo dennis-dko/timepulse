@@ -36,7 +36,7 @@ func TestAPasskeySignInDuringMaintenanceIsTurnedAway(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 
@@ -52,7 +52,7 @@ func TestAPasskeySignInDuringMaintenanceIsTurnedAway(t *testing.T) {
 	p.signIn(harness.AdminEmail, adminPassword)
 	p.waitGone("#login-screen")
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 

@@ -86,7 +86,7 @@ func TestCheckingForUpdatesGivesTheFocusBack(t *testing.T) {
 	p.readyAdmin()
 	p.settleReleaseWatch()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-check", chromedp.ByID))
 

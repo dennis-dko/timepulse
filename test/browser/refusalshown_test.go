@@ -34,7 +34,7 @@ func TestAServerRefusalIsShownInTheReadersLanguage(t *testing.T) {
 	// not have. Under My account there is a per-account ceiling, and that is not the
 	// one this case is about.
 	p.run("set a daily ceiling",
-		chromedp.Click(`.tab[data-view="admin"]`, chromedp.ByQuery),
+		p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible(`#form-operational input[name="maxDailyHours"]`, chromedp.ByQuery),
 		chromedp.SetValue(`#form-operational input[name="maxDailyHours"]`, "8", chromedp.ByQuery),
@@ -223,7 +223,7 @@ func TestARejectedFieldIsNamedNotIdentified(t *testing.T) {
 
 	// A negative ceiling, which is refused by field rather than by sentence.
 	p.run("save an impossible ceiling",
-		chromedp.Click(`.tab[data-view="admin"]`, chromedp.ByQuery),
+		p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible(`#form-operational input[name="maxDailyHours"]`, chromedp.ByQuery),
 		chromedp.Evaluate(`(() => {

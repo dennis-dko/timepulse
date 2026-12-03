@@ -276,7 +276,7 @@ func (p *page) chooseTheme(theme string) {
 func (p *page) showView(view string) {
 	p.t.Helper()
 
-	p.run("open "+view, p.click(`.tab[data-view="`+view+`"]`))
+	p.run("open "+view, p.openScreen(view))
 	p.waitShown("#view-" + view)
 	p.settled()
 }

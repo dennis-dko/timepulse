@@ -483,7 +483,7 @@ func TestTheMarkupLegendSurvivesSigningOut(t *testing.T) {
 		return n
 	}
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
@@ -501,7 +501,7 @@ func TestTheMarkupLegendSurvivesSigningOut(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 

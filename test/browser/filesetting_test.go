@@ -20,7 +20,7 @@ func TestTheFilesSettingsAreShownAsTheirValues(t *testing.T) {
 		"TRACER_URL=collector.internal:4317", "TRACER_RATIO=0.25")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open Settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#form-operational")
 	p.atRest()
 

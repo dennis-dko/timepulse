@@ -27,7 +27,7 @@ func TestBookingTimeThroughTheInterface(t *testing.T) {
 	p.settleWizard()
 
 	p.run("open My account",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID))
 

@@ -51,7 +51,7 @@ func TestAChosenStatesHolidaysAreMarkedInTheCalendar(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="work"]`),
 		chromedp.WaitVisible("#form-my-holidays", chromedp.ByID))
 
@@ -97,7 +97,7 @@ func TestTheInstallationsHolidaysStartOnGermany(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="general"]`),
 		chromedp.WaitVisible("#form-holidays", chromedp.ByID))
 
