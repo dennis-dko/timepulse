@@ -177,8 +177,9 @@ func (s *SessionService) reconcileExternal(
 	return s.users.Update(ctx, existing)
 }
 
-// administers reports whether the account holds rights over the installation
-// rather than over a working day; roleAdministers says which rights those are.
+// administers reports whether the account holds rights of the administration
+// rather than over a working day; roleHoldsAdministration says which rights
+// those are.
 //
 // A role that is not there counts as no permissions, which is the reading
 // principalFor already takes of the same condition: an account pointing at a
@@ -201,5 +202,5 @@ func (s *SessionService) administers(ctx context.Context, user *model.User) (boo
 		return false, err
 	}
 
-	return roleAdministers(role), nil
+	return roleHoldsAdministration(role), nil
 }

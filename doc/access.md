@@ -323,8 +323,9 @@ An account created here under the same address — by an administrator, or by an
 import — is taken over the first time its owner signs in through the directory,
 hours and all. From then on it is a directory account: it keeps no local
 password, so it is no longer asked for a new one and the initial password no
-longer opens it, and a synchronisation treats it like any other. An account that
-administers this installation is never taken over.
+longer opens it, and a synchronisation treats it like any other. An account
+holding any right of the administration — over the accounts, the roles or the
+installation — is never taken over.
 
 Nor is one that already belongs to another directory entry. A directory account
 remembers its entry by the identifier the card names — `entryUUID`, or
