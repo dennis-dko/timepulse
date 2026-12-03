@@ -4294,16 +4294,31 @@ input[readonly]:focus, textarea[readonly]:focus {
   white-space: nowrap;
 }
 
-.welcome-recent-what { display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+/* One line, the project first and the note in what is left of it. Allowed to
+   wrap, a long note went onto a second line, the tile grew with it and so did
+   every tile of its row - the maintainer's dashboard came out a few pixels taller
+   than his window and scrolled with nothing on it hidden, which he asked about
+   on 2026-12-03. */
+.welcome-recent-what { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
 
-.welcome-recent-project { font-weight: 600; }
+.welcome-recent-project {
+  flex: 0 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-/* The note, which is what tells two entries on one project apart. Allowed to be
-   cut off rather than to push the hours out of line: it is the only part of the
-   row whose length is somebody's free text. */
+/* The note, which is what tells two entries on one project apart. Cut short
+   rather than pushing the hours out of line or the row onto two, with the whole
+   of it in its tooltip: it is the only part of the row whose length is
+   somebody's free text. */
 .welcome-recent-note {
   color: var(--muted);
+  flex: 1 1 0;
   font-size: 13px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
