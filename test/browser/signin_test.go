@@ -175,7 +175,7 @@ func (p *page) readyAdmin() {
 	p.settleWizard()
 
 	p.run("replace the initial password",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID),
 		chromedp.SendKeys(`#form-password input[name="currentPassword"]`,
@@ -407,7 +407,7 @@ func TestTheSignInScreenIsNeverPutOverASession(t *testing.T) {
 
 	// And the application underneath is untouched: this is about not covering it,
 	// not about hiding something and leaving the page half dismantled.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open Settings", p.openFromTheAccount("admin"))
 	p.waitShown("#view-admin")
 
 	// And in the gap the first attempt at this missed: a sign-in takes the screen
@@ -462,7 +462,7 @@ func TestASessionTheServerNoLongerAcceptsTakesTheScreenWithIt(t *testing.T) {
 	// Something typed and unsaved, to see that it goes with the rest: a draft
 	// belongs to whoever typed it, and the next person at this browser is not
 	// them.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")

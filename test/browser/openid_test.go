@@ -39,7 +39,7 @@ func TestTheBuiltInAdministratorIsToldWhyItHasNoProviderLink(t *testing.T) {
 
 	p.awaitJSON(`refreshAll().then(() => true)`, nil)
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#openid-card", chromedp.ByID))
 
@@ -76,7 +76,7 @@ func TestAnAccountLinkedToAProviderSignsInThroughIt(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#openid-card", chromedp.ByID))
 

@@ -438,7 +438,7 @@ func TestTheSelectionBarIsDrawnInsideItsTablesCard(t *testing.T) {
 	p := openWith(t, "BACKUP_PASSPHRASE=the installation's own passphrase")
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#backup-card")
 
 	p.run("make a backup", p.click("#backup-now"))

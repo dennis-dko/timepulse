@@ -37,7 +37,7 @@ func TestWhatIsRunningIsStillSaidWhileTheFormIsEdited(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the card", p.click(`.tab[data-view="admin"]`),
+	p.run("open the card", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
@@ -126,7 +126,7 @@ func TestWhatIsRunningWritesItsShareTheWayTheReaderWritesNumbers(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open the card", p.click(`.tab[data-view="admin"]`),
+	p.run("open the card", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
