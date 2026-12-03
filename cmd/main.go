@@ -95,7 +95,7 @@ func runInstaller() (installer.Result, error) {
 		Token:          settings.SetupToken,
 		DatasourceFile: appconfig.DatasourceFile,
 		Prefill:        settings.Prefill,
-		Schema:         newestSchema(),
+		Chain:          appconfig.NewChain(migration.Versions()),
 		Secrets:        secrets,
 		Favicon:        web.Favicon(),
 		Logf:           logger.Infof,

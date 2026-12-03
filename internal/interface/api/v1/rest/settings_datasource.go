@@ -197,19 +197,18 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 	return saved, nil
 }
 
-// refusedContents answers a database the next start could not use as it is: a
-// later version's schema, which this version would use blind; another
-// application's tables, which end the start on its first migration; and, unless
-// whoever saves has confirmed it, an empty database or a SQLite file that is not
-// there yet, where the next start sets up a new, empty installation.
+// refusedContents answers a database the next start could not use as it is - a
+// later version's schema or another application's tables, refused as the
+// installer refuses them - and, unless whoever saves has confirmed it, an empty
+// database or a SQLite file that is not there yet, where the next start sets up a
+// new, empty installation instead of keeping the one in use. The installer asks
+// nothing about those two: a new installation is what it is there for.
 func refusedContents(contents appconfig.Contents, confirmed bool) error {
+	if refusal := contents.Refusal(); refusal != nil {
+		return refusal
+	}
+
 	switch contents {
-	case appconfig.ContentsNewer:
-		return apperror.Conflictf("the database holds a newer version of TimePulse than this one, " +
-			"which this version cannot use; the connection was not saved").WithCode("datasourceNewerSchema")
-	case appconfig.ContentsForeign:
-		return apperror.Conflictf("the database holds tables that are not TimePulse's, so the next " +
-			"start could not set it up; the connection was not saved").WithCode("datasourceForeign")
 	case appconfig.ContentsEmpty:
 		if !confirmed {
 			return apperror.Conflictf("the database is empty: the next start sets up a new, empty " +

@@ -110,7 +110,7 @@ func (s *server) backup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	schema := s.cfg.Schema
+	schema := s.cfg.Chain.Newest()
 	if schema == 0 {
 		schema = math.MaxInt64
 	}

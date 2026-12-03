@@ -55,11 +55,14 @@ type Config struct {
 	// it. The password is never sent back.
 	Prefill appconfig.Datasource
 
-	// Schema is the newest migration this binary carries. A backup from a newer
-	// one is refused when it is uploaded, on this screen, rather than by the
-	// restore, which runs after the installer has handed over and can then only
-	// end the process. Zero sets no limit.
-	Schema int64
+	// Chain is this binary's migration chain, which what a database holds is read
+	// against before it is accepted - another application's tables or a later
+	// version's schema are refused here, while there is a screen to say so,
+	// because the start can only end on them. A backup from a schema newer than
+	// the chain's newest is refused when it is uploaded, for the same reason. A
+	// chain nobody attached reads every TimePulse database as foreign and holds a
+	// backup to no limit.
+	Chain appconfig.Chain
 
 	// Secrets is the sealer built from this process's SECRET_KEY, which the
 	// installation it sets up will run with. A backup whose secrets it cannot open
@@ -407,19 +410,43 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
+// test answers POST /install/test: whether the connection works, and what the
+// database behind it holds, so the page can say whether the start sets up a new
+// installation or takes over the one already there.
 func (s *server) test(w http.ResponseWriter, r *http.Request) {
 	given, ok := s.accept(w, r)
 	if !ok {
 		return
 	}
 
-	if err := appconfig.TestDatasource(r.Context(), given.Datasource); err != nil {
-		writeError(w, http.StatusBadRequest, probeFailure(err))
+	contents, refused := s.usable(r, given.Datasource)
+	if refused != nil {
+		writeError(w, http.StatusBadRequest, refused)
 
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "contents": contents})
+}
+
+// usable reads what the database a connection reaches holds, and refuses one the
+// start could not use: a connection that does not work, one the driver would read
+// otherwise than it was typed, another application's tables and a later
+// version's schema.
+//
+// Asked on this screen because the start can only end on any of them, and the
+// connection it ends on is the one written down - so no start serves this screen
+// again to put it right, until somebody removes the file by hand. An empty
+// database or a file that is not there yet is not asked about: a new
+// installation is what this screen is for. It reads without making anything, so
+// a file somebody only tried is not left behind.
+func (s *server) usable(r *http.Request, ds appconfig.Datasource) (appconfig.Contents, error) {
+	contents, err := appconfig.ChooseDatasource(r.Context(), ds, s.cfg.Chain)
+	if err != nil {
+		return "", probeFailure(err)
+	}
+
+	return contents, contents.Refusal()
 }
 
 // probeFailure is a connection that could not be opened, named so the page can
@@ -449,11 +476,11 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 	// handed over, the next start with the file, and the two must be one value.
 	ds := given.AsStored()
 
-	// Probed before it is written, not after. A saved connection that does not
-	// work would leave the process unable to start and unable to serve the
-	// screen that could fix it - the one state this design must not reach.
-	if err := appconfig.TestDatasource(r.Context(), ds); err != nil {
-		writeError(w, http.StatusBadRequest, probeFailure(err))
+	// Read before it is written, not after. A saved connection the start cannot
+	// use would leave the process unable to start and unable to serve the screen
+	// that could fix it - the one state this design must not reach.
+	if _, refused := s.usable(r, ds); refused != nil {
+		writeError(w, http.StatusBadRequest, refused)
 
 		return
 	}

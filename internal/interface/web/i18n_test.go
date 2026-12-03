@@ -667,22 +667,35 @@ func TestTheGermanSaysDu(t *testing.T) {
 // application is loaded - and a code it sends without an entry there is shown as
 // the English the server wrote, on a screen that is otherwise translated.
 func TestTheInstallerTranslatesItsOwnRefusals(t *testing.T) {
-	root := filepath.Join("..", "installer")
-
-	source, err := os.ReadFile(filepath.Join(root, "installer.go"))
-	if err != nil {
-		t.Fatalf("reading the installer: %v", err)
+	// Every file of the installer's own, and not only installer.go: the refusals
+	// of a backup live beside it in restore.go, and a code there was never asked
+	// for a sentence.
+	files, err := filepath.Glob(filepath.Join("..", "installer", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("listing the installer's files: %v", err)
 	}
+
+	files = slices.DeleteFunc(files, func(file string) bool { return strings.HasSuffix(file, "_test.go") })
 
 	// And the refusals of the connection checks it calls, which reach its page
-	// the same way. Reading only installer.go missed them: the misreadings were
-	// added there, and nothing asked the page for a sentence.
-	checks, err := os.ReadFile(filepath.Join("..", "..", "infrastructure", "config", "datasource.go"))
-	if err != nil {
-		t.Fatalf("reading the connection checks: %v", err)
+	// the same way. Reading only the installer missed them: the misreadings were
+	// added to datasource.go, the refusal of a database the start could not use
+	// to inspect.go, and nothing asked the page for a sentence for either.
+	config := filepath.Join("..", "..", "infrastructure", "config")
+	files = append(files, filepath.Join(config, "datasource.go"), filepath.Join(config, "inspect.go"))
+
+	var source []byte
+
+	for _, file := range files {
+		read, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("reading %s: %v", file, err)
+		}
+
+		source = append(source, read...)
 	}
 
-	codes := regexp.MustCompile(`WithCode\("([^"]+)"`).FindAllSubmatch(append(source, checks...), -1)
+	codes := regexp.MustCompile(`WithCode\("([^"]+)"`).FindAllSubmatch(source, -1)
 	if len(codes) == 0 {
 		t.Fatal("the installer sends no coded refusals; this test is reading nothing")
 	}

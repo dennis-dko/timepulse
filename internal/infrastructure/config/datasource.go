@@ -319,27 +319,12 @@ func SaveDatasource(path string, ds Datasource) error {
 	return os.Rename(staged.Name(), path)
 }
 
-// TestDatasource tells the administrator whether the settings work before they
-// restart into them: it refuses a connection the driver would read otherwise
-// than it was typed, which no query can show, and then probes it.
-func TestDatasource(ctx context.Context, ds Datasource) error {
-	if err := ds.Validate(); err != nil {
-		return err
-	}
-
-	if err := Misreading(ds); err != nil {
-		return err
-	}
-
-	return ProbeDatasource(ctx, ds)
-}
-
 // ProbeDatasource opens the connection and runs a trivial query.
 //
-// TestDatasource without Misreading, for the start: an installation that has
-// been running on a misread connection keeps its data where that connection
-// took it, and refusing to start would cut it off from that data - so main says
-// it instead. Everywhere a connection is being chosen, TestDatasource refuses.
+// All the start asks, and Misreading is not part of it: an installation that has
+// been running on a misread connection keeps its data where that connection took
+// it, and refusing to start would cut it off from that data - so main says it
+// instead. Everywhere a connection is being chosen, ChooseDatasource refuses it.
 //
 // The connection is opened and closed here rather than handed to the
 // application: this is a probe, not a switch.

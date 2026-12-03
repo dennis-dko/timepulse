@@ -4,21 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"slices"
 
 	"gofr.dev/pkg/gofr"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
 	"github.com/dennis-dko/timepulse/internal/support/backup"
 	"github.com/dennis-dko/timepulse/internal/support/security"
 )
-
-// newestSchema is the newest migration this binary carries, which the installer
-// holds an uploaded backup's schema to.
-func newestSchema() int64 {
-	return slices.Max(migration.Versions())
-}
 
 // restoreRequest is the backup the installer was given and what came with it:
 // the passphrase it opens with, and what to do with secrets sealed under a

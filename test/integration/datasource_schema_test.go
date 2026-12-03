@@ -177,3 +177,60 @@ func TestASQLiteFileThatIsNotThereIsAskedAboutAndNotMade(t *testing.T) {
 		t.Errorf("the card made the file instead of leaving it to the next start (%v)", err)
 	}
 }
+
+// The installer reads what a database holds before it accepts one, on every
+// dialect the suite runs on, against the chain main hands it - which only a case
+// on the binary sees, and without which every TimePulse database reads as another
+// application's.
+//
+// Another application's database and a later version's are refused, on the test
+// and on the save: the start can only end on either, and once the connection is
+// written down no start serves this screen again to put it right. An installation
+// in use is read as this version's, because a binary that has lost its
+// connection file finds its installation again through this screen.
+func TestTheInstallerReadsWhatTheDatabaseHolds(t *testing.T) {
+	t.Parallel()
+
+	env, inUse := harness.SharedDatasource(t)
+	start(t, env...)
+
+	foreign := harness.AnotherDatabase(t)
+	holding(t, foreign.DB, "CREATE TABLE ledger (id INTEGER)")
+
+	newer := harness.AnotherDatabase(t)
+	holding(t, newer.DB,
+		"CREATE TABLE gofr_migrations (version BIGINT)",
+		"INSERT INTO gofr_migrations (version) VALUES (20260730120000)",
+		"INSERT INTO gofr_migrations (version) VALUES (99991231235959)",
+		"CREATE TABLE users (id INTEGER)")
+
+	c := openInstaller(t)
+
+	for _, refused := range []struct {
+		what   string
+		answer map[string]any
+		code   string
+	}{
+		{"another application's database", foreign.Card, "datasourceForeign"},
+		{"a later version's database", newer.Card, "datasourceNewerSchema"},
+	} {
+		for _, path := range []string{"/install/test", "/install/save"} {
+			status, body := c.post(path, c.token, refused.answer)
+
+			if code, _ := body["code"].(string); status != http.StatusBadRequest || code != refused.code {
+				t.Errorf("%s: %s answered %d %v, want %d %s",
+					refused.what, path, status, body, http.StatusBadRequest, refused.code)
+			}
+		}
+	}
+
+	status, body := c.post("/install/test", c.token, inUse)
+
+	if contents, _ := body["contents"].(string); status != http.StatusOK || contents != "current" {
+		t.Errorf("testing an installation in use answered %d %v, want it read as this version's", status, body)
+	}
+
+	if _, err := os.Stat(filepath.Join(c.app.Dir(), "configs", "datasource.json")); err == nil {
+		t.Error("a refused database was written down for the start to open")
+	}
+}

@@ -10,14 +10,16 @@ import (
 	"strings"
 
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
 
 // Contents is what a database holds, said the way the next start's migrations
 // would meet it.
 type Contents string
 
-// What a database can hold. Two can be switched to as they are, two only once
-// somebody has said so, and two not at all.
+// What a database can hold. Two can be switched to as they are, two become a new
+// installation - which the settings card keeps only once somebody has said so,
+// and the installer is there to make - and two not at all.
 const (
 	// ContentsCurrent is this version's own schema.
 	ContentsCurrent Contents = "current"
@@ -47,6 +49,24 @@ const (
 	ContentsForeign Contents = "foreign"
 )
 
+// Refusal is why a connection to a database holding c is not kept, or nil where
+// the start can use it: a later version's schema, which this version would run
+// against blind, and another application's tables, which end the start on its
+// first migration. The settings card and the installer refuse with it, on their
+// test as on their save, so what it says has to be true of each.
+func (c Contents) Refusal() error {
+	switch c {
+	case ContentsNewer:
+		return apperror.Conflictf("the database holds a newer version of TimePulse than this one, " +
+			"which this version cannot use").WithCode("datasourceNewerSchema")
+	case ContentsForeign:
+		return apperror.Conflictf("the database holds tables that are not TimePulse's, so TimePulse " +
+			"could not set itself up in it").WithCode("datasourceForeign")
+	default:
+		return nil
+	}
+}
+
 // Chain is what this binary's migration chain says about any database: the
 // version every TimePulse database records first, and the newest one it carries.
 type Chain struct {
@@ -61,6 +81,12 @@ func NewChain(versions []int64) Chain {
 	}
 
 	return Chain{first: slices.Min(versions), newest: slices.Max(versions)}
+}
+
+// Newest is the newest migration the chain carries, and zero for a chain nobody
+// attached.
+func (c Chain) Newest() int64 {
+	return c.newest
 }
 
 // gofrsOwn are the tables GoFr's migrator keeps for itself. It creates both
@@ -113,9 +139,10 @@ func InspectDatasource(ctx context.Context, ds Datasource, chain Chain) (Content
 	return contentsOf(readCtx, db, strings.ToLower(ds.Dialect), chain)
 }
 
-// ChooseDatasource is InspectDatasource for a connection somebody is choosing,
-// which first refuses one the driver would read otherwise than it was typed - as
-// TestDatasource does, and for the same reason.
+// ChooseDatasource is InspectDatasource for a connection somebody is choosing -
+// on the settings card or in the installer - which first refuses one the driver
+// would read otherwise than it was typed. No query can show that: the probe
+// writes the connection the way GoFr does, so it reaches whatever GoFr would.
 func ChooseDatasource(ctx context.Context, ds Datasource, chain Chain) (Contents, error) {
 	if err := ds.Validate(); err != nil {
 		return "", err

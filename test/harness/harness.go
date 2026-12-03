@@ -551,6 +551,32 @@ func FreshDatasource(t *testing.T) map[string]string {
 
 	env, _, _ := serverEnv(t, dsn)
 
+	return answerOf(env)
+}
+
+// SharedDatasource is a database an instance can be started on and an installer
+// pointed at afterwards: the variables that start one there, and the installer's
+// answer naming the same database - a SQLite file of SharedDatabase's, or a
+// database of its own on the server the suite is pointed at. It is how a case
+// shows an installer an installation in use on every dialect the suite runs on.
+func SharedDatasource(t *testing.T) (env []string, answer map[string]string) {
+	t.Helper()
+
+	dsn := os.Getenv(DSNEnv)
+	if dsn == "" {
+		name := SharedDatabase(t)
+
+		return []string{"DB_NAME=" + name}, map[string]string{"dialect": "sqlite", "name": name}
+	}
+
+	env, _, _ = serverEnv(t, dsn)
+
+	return env, answerOf(env)
+}
+
+// answerOf is the installer's answer naming the database the DB_* variables do,
+// in the words the settings card uses as well.
+func answerOf(env []string) map[string]string {
 	fields := map[string]string{
 		"DB_DIALECT": "dialect", "DB_HOST": "host", "DB_PORT": "port", "DB_USER": "user",
 		"DB_PASSWORD": "password", "DB_NAME": "name", "DB_SSL_MODE": "sslMode",
@@ -1073,18 +1099,10 @@ func AnotherDatabase(t *testing.T) Elsewhere {
 		var env []string
 
 		env, dialect, conn = serverEnv(t, dsn)
-		card = map[string]any{"dialect": dialect}
+		card = map[string]any{}
 
-		fields := map[string]string{
-			"DB_HOST": "host", "DB_PORT": "port", "DB_USER": "user",
-			"DB_PASSWORD": "password", "DB_NAME": "name", "DB_SSL_MODE": "sslMode",
-		}
-
-		for _, variable := range env {
-			key, value, _ := strings.Cut(variable, "=")
-			if field, ok := fields[key]; ok {
-				card[field] = value
-			}
+		for field, value := range answerOf(env) {
+			card[field] = value
 		}
 	}
 
