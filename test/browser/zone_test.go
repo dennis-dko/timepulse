@@ -180,7 +180,7 @@ func TestFollowingTheInstanceZoneNamesTheInstanceZone(t *testing.T) {
 	// still holds the zone the installation had when it was opened.
 	p.reload()
 
-	p.run("open My account", p.click(`.tab[data-view="settings"]`),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="work"]`),
 		chromedp.WaitVisible("#my-timezone", chromedp.ByID))
 

@@ -510,8 +510,9 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 // update that recreates the container.
 //
 // main probes that connection before anything else and ends on one that does not
-// answer. Saving a connection does not try it, so a typo saved and then
-// restarted into was an installation that did not come back, with nothing left
+// answer. Saving a changed connection tries it, but only at that moment: a server
+// that has gone away since, or a connection written by something other than the
+// Settings screen, would be restarted into and not come back, with nothing left
 // in a browser to put it right. A connection the driver would misread is let
 // through, because main lets it through too.
 func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource) error {
@@ -528,24 +529,25 @@ func refusedRestart(cause error) error {
 	refusal := apperror.Conflictf("the database the next start would open does not answer, so the " +
 		"application would not come back; nothing was restarted").WithCode("restartWouldNotStart")
 
-	return restartRefusal{reason: reasonOf(refusal), detail: cause.Error()}
+	return causedRefusal{reason: reasonOf(refusal), detail: cause.Error()}
 }
 
-// restartRefusal is a refused restart carrying the words that made it necessary,
-// as an internal error carries its original ones.
-type restartRefusal struct {
+// causedRefusal is a refusal carrying the words that made it necessary, as an
+// internal error carries its original ones: a restart, an update or a saved
+// connection that the database did not answer.
+type causedRefusal struct {
 	reason
 
 	detail string
 }
 
-func (e restartRefusal) Error() string { return e.message + ": " + e.detail }
+func (e causedRefusal) Error() string { return e.message + ": " + e.detail }
 
 // StatusCode is what GoFr's responder reads to pick the HTTP status.
-func (restartRefusal) StatusCode() int { return http.StatusConflict }
+func (causedRefusal) StatusCode() int { return http.StatusConflict }
 
 // Response is GoFr's ResponseMarshaller.
-func (e restartRefusal) Response() map[string]any {
+func (e causedRefusal) Response() map[string]any {
 	out := e.response()
 	out["detail"] = e.detail
 

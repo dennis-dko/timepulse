@@ -30,7 +30,7 @@ func TestARevealedPasswordIsHiddenAgainWhenTheSessionEnds(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("open My account", p.click(`.tab[data-view="settings"]`),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID))
 

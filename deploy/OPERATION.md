@@ -289,7 +289,11 @@ Layer 3 is why a deployment needs no file edits: Compose sets everything it need
 as environment variables. Layer 4 is above it on purpose — changing the database
 in the interface is an explicit act, and it would be surprising for a stale
 variable to override it silently. It only ever supplies `DB_*`, and only the
-fields it actually holds.
+fields it actually holds. *Settings → Database* tries a changed connection
+before writing it and keeps it only when the database answers, so a start
+nobody pressed for — the host back after a power cut — does not end on a typo.
+The restart button and the update ask the same again just before they replace
+the process, for a server that has gone away since.
 
 A value written so it cannot be used - a word where a number belongs, a
 duration without its unit, `yes` for a switch that takes `true` - falls back to

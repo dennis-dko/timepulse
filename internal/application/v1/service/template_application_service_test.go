@@ -32,13 +32,13 @@ func TestATemplateIsKeptOnceAndListedInTheOrderSaved(t *testing.T) {
 		UserID: f.userID, ProjectID: &f.projectID, DurationHours: ptr(0.25), Description: ptr("Daily"),
 	}
 
-	first, err := templates.Keep(ctx, daily)
+	first, _, err := templates.Keep(ctx, daily)
 	if err != nil {
 		t.Fatalf("keep: %v", err)
 	}
 
 	// The same again, its description written with room around it.
-	again, err := templates.Keep(ctx, model.EntryTemplate{
+	again, already, err := templates.Keep(ctx, model.EntryTemplate{
 		UserID: f.userID, ProjectID: &f.projectID, DurationHours: ptr(0.25), Description: ptr("  Daily "),
 	})
 	if err != nil {
@@ -49,7 +49,11 @@ func TestATemplateIsKeptOnceAndListedInTheOrderSaved(t *testing.T) {
 		t.Errorf("the same template saved twice became %d and %d, want one", first.ID, again.ID)
 	}
 
-	if _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("Review")}); err != nil {
+	if !already {
+		t.Error("the same template saved again was not said to be kept already")
+	}
+
+	if _, _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("Review")}); err != nil {
 		t.Fatalf("keep a second: %v", err)
 	}
 
@@ -76,13 +80,13 @@ func TestATemplateIsHeldToWhatABookingIs(t *testing.T) {
 			UserID: f.userID, Description: ptr(strings.Repeat("x", model.MaxDescriptionLength+1)),
 		},
 	} {
-		_, err := templates.Keep(ctx, template)
+		_, _, err := templates.Keep(ctx, template)
 		if apperror.KindOf(err) != apperror.KindInvalid {
 			t.Errorf("%s was answered %v, want it refused as invalid", name, err)
 		}
 	}
 
-	_, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("   ")})
+	_, _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("   ")})
 	requireCode(t, err, "templateEmpty")
 
 	// Somebody else's project is not there to name.
@@ -100,7 +104,7 @@ func TestATemplateIsHeldToWhatABookingIs(t *testing.T) {
 		t.Fatalf("seed their project: %v", err)
 	}
 
-	_, err = templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, ProjectID: &theirs.Result.ID})
+	_, _, err = templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, ProjectID: &theirs.Result.ID})
 	requireKind(t, err, apperror.KindNotFound)
 
 	// A finished project takes no bookings, so no template names it.
@@ -110,7 +114,7 @@ func TestATemplateIsHeldToWhatABookingIs(t *testing.T) {
 		t.Fatalf("complete the project: %v", err)
 	}
 
-	_, err = templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, ProjectID: &f.projectID})
+	_, _, err = templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, ProjectID: &f.projectID})
 	requireCode(t, err, "projectClosedForBooking")
 }
 
@@ -123,11 +127,11 @@ func TestATemplateIsRemovedOnlyByItsOwner(t *testing.T) {
 
 	// One kept first, so the template's id and its owner's are not the same
 	// number and a call that swapped them could not pass by coincidence.
-	if _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("Warm-up")}); err != nil {
+	if _, _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("Warm-up")}); err != nil {
 		t.Fatalf("keep the first: %v", err)
 	}
 
-	kept, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("Daily")})
+	kept, _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("Daily")})
 	if err != nil {
 		t.Fatalf("keep: %v", err)
 	}
@@ -156,13 +160,13 @@ func TestTemplatesAreBounded(t *testing.T) {
 	ctx := context.Background()
 
 	for i := range 50 {
-		if _, err := templates.Keep(ctx, model.EntryTemplate{
+		if _, _, err := templates.Keep(ctx, model.EntryTemplate{
 			UserID: f.userID, Description: ptr("task " + strconv.Itoa(i)),
 		}); err != nil {
 			t.Fatalf("keep template %d: %v", i, err)
 		}
 	}
 
-	_, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("one more")})
+	_, _, err := templates.Keep(ctx, model.EntryTemplate{UserID: f.userID, Description: ptr("one more")})
 	requireCode(t, err, "tooManyTemplates")
 }

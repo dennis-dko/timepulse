@@ -18,7 +18,7 @@ func TestEveryWorkingDayCountsOnceADayIsChosen(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="work"]`),
 		chromedp.WaitVisible("#form-working-times", chromedp.ByID))
 

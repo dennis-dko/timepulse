@@ -26,7 +26,7 @@ func TestTheSettingsScreenShowsWhoChangedWhat(t *testing.T) {
 
 	p.awaitJSON(`(async () => { await loadChanges(); return true; })()`, &read)
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#changes-card", chromedp.ByID))
 
@@ -77,7 +77,7 @@ func TestTheChangeLogIsSearchedNarrowedAndPagedOnItsCard(t *testing.T) {
 		t.Fatalf("the log counts %d changes after thirteen were made", total)
 	}
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#changes-card", chromedp.ByID))
 
@@ -147,7 +147,7 @@ func TestTheChangeLogLeavesAsADocumentOfWhatItWasNarrowedTo(t *testing.T) {
 		return (await api('/admin/changes?limit=1')).totalCount;
 	})()`, &total)
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#changes-card", chromedp.ByID))
 
@@ -243,7 +243,7 @@ func TestTheChangeLogIsFoundByTheWordsItsSentencesSay(t *testing.T) {
 
 	p.chooseLanguage("de")
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#changes-card", chromedp.ByID))
 

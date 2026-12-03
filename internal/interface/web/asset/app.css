@@ -366,9 +366,9 @@ body {
 
 .account.open > .topbar-controls { display: flex; }
 
-/* Whose account it is, at the head of its controls where the bar shows only the
-   initials - on a telephone, see .who there. Hidden where the name is written
-   out beside it, which is everywhere else. */
+/* Whose account it is, at the head of its controls, the bar showing only the
+   account's round mark - see .who[data-initials]. Hidden where there is no
+   account to name, an installation without sign-in. */
 .account-head {
   border-bottom: 1px solid var(--border);
   color: var(--muted);
@@ -381,6 +381,55 @@ body {
 }
 
 .account-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
+
+.account:has(> .who[data-initials]) .account-head { display: flex; }
+
+/* My account and Settings, under the name: lines of the menu with their marks,
+   as the export menu's are, rather than the bar's pills, and the one on screen
+   tinted in the accent rather than filled with the neon a chosen place on the
+   bar wears. */
+.account-places {
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--button-space);
+}
+
+.account-places > .tab {
+  align-items: center;
+  background: none;
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--text);
+  display: flex;
+  gap: 10px;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.account-places > .tab[hidden] { display: none; }
+
+.account-places > .tab .tab-icon { order: -1; }
+
+.account-places > .tab[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: none;
+  color: var(--accent);
+}
+
+.account-places > .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (hover: hover) {
+  .account-places > .tab:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
+
+/* The round mark ringed while one of the places behind it is on screen, as a
+   place on the bar is marked while it is. */
+.who[data-initials].current { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* The way out on one line. The automatic minimum above is the widest the
    selects' longest options and the button's longest word make it, so the button
@@ -438,10 +487,16 @@ body {
   width: 22px;
 }
 
-.app-title:hover,
 .app-title:focus-visible {
   background: var(--bg);
   border-color: var(--border);
+}
+
+@media (hover: hover) {
+  .app-title:hover {
+    background: var(--bg);
+    border-color: var(--border);
+  }
 }
 
 /* On the wide bar the title is the one thing that may be squeezed, and it is
@@ -465,8 +520,11 @@ body {
   }
 }
 
-.app-title:hover .app-mark,
 .app-title:focus-visible .app-mark { opacity: 1; }
+
+@media (hover: hover) {
+  .app-title:hover .app-mark { opacity: 1; }
+}
 
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 
@@ -589,7 +647,9 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   width: 16px;
 }
 
-.tab:hover { color: var(--text); }
+@media (hover: hover) {
+  .tab:hover { color: var(--text); }
+}
 
 .tab[aria-current="true"] {
   background: var(--neon);
@@ -769,8 +829,9 @@ input, select {
   width: 100%;
 }
 
-input:hover:not(:focus, :disabled, [readonly]),
-select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+@media (hover: hover) {
+  input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+}
 
 input:disabled, select:disabled {
   cursor: not-allowed;
@@ -998,18 +1059,38 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
   color: #fff;
 }
 
-button:hover { filter: brightness(1.08); }
+/* Every hover look is for a pointer that hovers, and a test holds app.css to
+   that. A telephone keeps what was tapped hovered until something else is
+   touched, so the look stayed on after the finger had lifted: in the dark theme
+   a secondary button stood grey with white words, which the maintainer found on
+   2026-12-02. A finger gets the press below instead, which ends with the press. */
+@media (hover: hover) {
+  button:hover { filter: brightness(1.08); }
 
-/* And lifted a pixel, floating as in the example the maintainer chose - asked
-   for on 2026-12-01, when a button only grew lighter under the pointer. Not one
-   that is turned off, and not where somebody asked for less motion. */
+  /* And lifted a pixel, floating as in the example the maintainer chose - asked
+     for on 2026-12-01, when a button only grew lighter under the pointer. Not
+     one that is turned off, and not where somebody asked for less motion. */
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  button:hover { transform: none; }
+}
+
+/* A press gives a little under the finger or the mouse while it is down, and
+   leaves nothing behind once it is let go; the quieter buttons are tinted in
+   the accent as well, see button.secondary:active. The maintainer's choice on
+   2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
-  transform: translateY(-1px);
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):active {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:hover { transform: none; }
+  button:active { transform: none; }
 }
 
 button:disabled {
@@ -1018,23 +1099,40 @@ button:disabled {
   opacity: 0.55;
 }
 
+/* A button that reads as a link: a soft chip of the accent, in a label's
+   weight. Coloured words on the card were passed over - "Customize dashboard"
+   and the way from a tile to its screen among them - and the maintainer asked on
+   2026-12-02 for such links to stand out more. Still lighter than any button:
+   no edge and no shadow, only the accent's tint behind the words. */
 button.link {
-  background: none;
-  border-radius: 6px;
+  background: var(--link-ground, color-mix(in srgb, var(--accent) 10%, transparent));
+  border-radius: var(--pill);
   color: var(--accent);
-  padding: 2px 6px;
+  font-weight: 600;
+  padding: 4px 12px;
 }
 
-/* A link that is a button lights up behind its words under the pointer, the
-   one cue it has that it does something rather than going somewhere. */
-button.link:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  filter: none;
+/* Deeper under the pointer, and deeper still while it is pressed, which is
+   the one cue a finger gets. */
+@media (hover: hover) {
+  button.link:hover {
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+    filter: none;
+  }
 }
 
-button.link.danger { color: var(--danger); }
+button.link.danger {
+  background: var(--link-ground, color-mix(in srgb, var(--danger) 10%, transparent));
+  color: var(--danger);
+}
 
-button.link.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+@media (hover: hover) {
+  button.link.danger:hover { background: color-mix(in srgb, var(--danger) 17%, transparent); }
+}
+
+button.link:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+button.link.danger:active { background: color-mix(in srgb, var(--danger) 24%, transparent); }
 
 /* A solid button for the destructive answer in a dialog.
  *
@@ -1352,12 +1450,17 @@ th.sortable::after {
   transform: translateY(-50%);
 }
 
-th.sortable:hover::after,
 th.sortable:focus-within::after { opacity: 0.45; }
+
+@media (hover: hover) {
+  th.sortable:hover::after { opacity: 0.45; }
+}
 
 th.sortable[aria-sort="ascending"]::after { content: '\2191'; opacity: 1; }
 th.sortable[aria-sort="descending"]::after { content: '\2193'; opacity: 1; }
-th.sortable:hover { color: var(--text); }
+@media (hover: hover) {
+  th.sortable:hover { color: var(--text); }
+}
 
 .sort-toggle {
   background: transparent;
@@ -1429,9 +1532,27 @@ th, td {
 td { overflow-wrap: break-word; white-space: normal; }
 td.num, td.pick { white-space: nowrap; }
 
+/* A column of short values keeps each on one line, and in a table that scrolls
+   anyway a column of text claims the room its words ask for - see
+   sizeColumnsToTheirValues and fitOrClaim. */
+td.short { white-space: nowrap; }
+
+table.claiming td.claims { min-width: var(--claim); }
+
 /* The actions fold between one another and never inside one: "Passwort
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
+
+/* A row's actions stay words, tinted only under the pointer and while pressed.
+   As chips they stood edge to edge, and the accounts table outgrew its card by
+   28 pixels in the CI runner's faces - 20 still as compact chips with room
+   between them - where a table of ordinary data fits its card; decided on
+   2026-10-17. */
+td.actions > button.link {
+  --link-ground: transparent;
+  font-weight: 500;
+  padding: 2px 6px;
+}
 
 /* The row's actions stay at the card's right-hand edge while a table too wide for
    it scrolls, and the other columns pass beneath them. On a telephone every
@@ -1468,7 +1589,9 @@ td.text { min-width: 9em; }
     box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%);
   }
 
-  tbody tr.clickable:hover td.actions { background: var(--bg); }
+  @media (hover: hover) {
+    tbody tr.clickable:hover td.actions { background: var(--bg); }
+  }
   tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--glass-pinned)); }
 }
 
@@ -1604,7 +1727,9 @@ tbody tr:last-child td { border-bottom: none; }
 /* A row that opens its entry for editing. The pointer and the hover are the only
    sign it is more than text, since a table row cannot carry the cue a button has. */
 tbody tr.clickable { cursor: pointer; }
-tbody tr.clickable:hover { background: var(--bg); }
+@media (hover: hover) {
+  tbody tr.clickable:hover { background: var(--bg); }
+}
 
 tbody tr.clickable:focus-visible {
   background: var(--bg);
@@ -1731,17 +1856,24 @@ body:has(.form-overlay) { overflow: hidden; }
   z-index: 12;
 }
 
+/* A line of the menu rather than a chip: what is offered in a list is chosen
+   from it, and a row of tinted chips stacked in a menu read as buttons. */
 .export-menu > button.link {
+  background: none;
   border-radius: 10px;
   color: var(--text);
+  font-weight: 500;
   min-height: 40px;
   padding: 0 14px;
   text-align: left;
   white-space: nowrap;
 }
 
-.export-menu > button.link:hover,
 .export-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+@media (hover: hover) {
+  .export-menu > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
 
 /* No box at all while there is nothing to count. An empty flex box is still a
    box the margins round it cannot collapse through, and it stood every card's
@@ -1849,6 +1981,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 .toast-note.ok .toast-icon,
 .toast-note.ok .toast-timer { color: #2e9e5b; }
 
+.toast-note.info .toast-icon,
+.toast-note.info .toast-timer { color: var(--accent); }
+
 .toast-note.error { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 
 .toast-note.error .toast-icon,
@@ -1884,8 +2019,11 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   width: 16px;
 }
 
-.toast-close:hover,
 .toast-close:focus-visible { background: var(--bg); color: var(--text); }
+
+@media (hover: hover) {
+  .toast-close:hover { background: var(--bg); color: var(--text); }
+}
 
 /* The time left, running down along the foot in the neon; held while it is
    being read. */
@@ -1951,59 +2089,138 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   top: calc(50% - 2px);
 }
 
-.who:hover,
 .who[aria-expanded="true"] {
   background: var(--bg);
   border-color: var(--border);
 }
 
-/* Where the bar has room to spare an ordinary account is no longer cut: at 12em
-   "Erika · Benutzer & Administrator" lost its last letters even at 2,560 pixels.
-   From 1,800 rather than from 1,440, where the bar had room in this machine's
-   face: in the CI runner's wider one the right-hand column then needed more than
-   its half at 1,600, and the title stood 25 pixels left of the middle. */
-@media (min-width: 1800px) {
-  .who { max-width: 22em; }
+@media (hover: hover) {
+  .who:hover {
+    background: var(--bg);
+    border-color: var(--border);
+  }
 }
+
 .who strong { color: var(--text); font-weight: 600; }
+
+/* The account as a round mark at the end of the bar, at every width: its picture
+   where it has one, its initials where it has not. The maintainer's choice on
+   2026-12-02, after the name and the role written out were cut to "Benu..." in
+   a German bar at 1,280 pixels; on a telephone it had been the initials since
+   2026-12-01, where the name and the role took a row of their own. The name,
+   the role and the way out are in the menu it opens. Drawn from data-initials
+   rather than written into the button, and the words kept in it, hidden from
+   sight but not from a screen reader, so the button is named by the account's
+   whole name. The rule above stays for an installation without sign-in, where
+   the bar says so in words. */
+.who[data-initials] {
+  align-items: center;
+  background: var(--neon);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  height: 44px;
+  justify-content: center;
+  letter-spacing: 0.02em;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  width: 44px;
+}
+
+.who[data-initials]::before { content: attr(data-initials) / ""; }
+.who[data-initials]::after { display: none; }
+
+.who[data-initials] > :not(.who-picture) {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.who[data-initials][aria-expanded="true"] {
+  background: var(--neon);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+@media (hover: hover) {
+  .who[data-initials]:hover {
+    background: var(--neon);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+/* The picture fills the round, its initials gone from behind it. */
+.who[data-picture] { background: var(--surface); }
+.who[data-picture]::before { content: none; }
+.who[data-picture][aria-expanded="true"] { background: var(--surface); }
+
+@media (hover: hover) {
+  .who[data-picture]:hover { background: var(--surface); }
+}
+
+.who-picture {
+  border-radius: 50%;
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+/* The picture on My account, round as the bar draws it and large enough to be
+   judged, with the initials standing in until there is one. */
+.picture-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--button-space);
+}
+
+.picture-preview {
+  align-items: center;
+  background: var(--neon);
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 30px;
+  font-weight: 600;
+  height: 96px;
+  justify-content: center;
+  overflow: hidden;
+  width: 96px;
+}
+
+.picture-preview > img { display: block; height: 100%; object-fit: cover; width: 100%; }
 
 .muted { color: var(--muted); font-size: 13px; }
 
-/* A column of text, centred on the page, set flush left inside itself.
-   
-   Two different centrings, and only one of them is wanted. These bars run the
-   full width of the window, which on a wide screen is far wider than any
-   sentence in them: a notice set flush left in the bar sits in the corner with
-   a metre of nothing beside it and reads as a layout that failed. So the column
-   is centred.
-   
-   The lines inside it are not. Centred lines start in a different place each
-   time, and where a line starts is what the eye uses to find the next one - a
-   notice that wraps to three lines is exactly where that costs something. So
-   the text is set ragged-right, the way a paragraph is set everywhere else on
-   this screen.
-   
-   One grid column of at most ninety characters or so, centred by
-   justify-content. That is one rule rather than a width on the box and another
-   on its contents, and it works whether the banner holds elements or bare text:
-   text put straight into it becomes an anonymous item of the same column.
-   
-   This holds for every banner, including the one an administrator writes. */
 /* A state worth knowing, as a card of glass floating under the bar, as wide as
    the screen's cards, with a narrow edge in the colour of its kind - the
    maintainer's choice on 2026-12-01 from three drawn side by side. It was an
    amber strip across the whole window, which over the backdrop read as a band
-   drawn through the picture. */
+   drawn through the picture.
+
+   Its words run the card's width, flush left, a sentence to a line - see
+   breakBannerSentences. They stood in a column of 76 characters, so a notice as
+   wide as the cards wrapped halfway across with the rest of it empty, and
+   sentences ran on into one another; the maintainer asked on 2026-12-02 for
+   both to change. A block rather than the grid that held the column: in a grid
+   each line break would be an item of its own, an empty row between sentences. */
 .banner {
   backdrop-filter: blur(14px) saturate(1.3);
   background: var(--glass);
   border: 1px solid var(--glass-line);
   border-radius: 12px;
   box-shadow: var(--float);
-  display: grid;
+  display: block;
   font-size: 14px;
-  grid-template-columns: minmax(0, 76ch);
-  justify-content: start;
   margin: 10px auto 0;
   max-width: calc(min(clamp(1080px, 56vw, 1440px), 100%) - 40px);
   padding: 10px 20px 10px 24px;
@@ -2011,9 +2228,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   text-align: left;
   text-wrap: pretty;
 
-  /* As wide as the cards, its words still in a column of their own: in the
-     page's column, which centres what it holds, a notice took the width of its
-     sentence and stood as a strip over cards twice as wide. */
+  /* As wide as the cards: in the page's column, which centres what it holds, a
+     notice took the width of its sentence and stood as a strip over cards twice
+     as wide. */
   width: 100%;
 }
 
@@ -2061,7 +2278,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   text-decoration: underline;
 }
 
-.link-button:hover { color: var(--text); }
+@media (hover: hover) {
+  .link-button:hover { color: var(--text); }
+}
 
 
 /* The notices that report a state stay under the top bar rather than scrolling
@@ -2156,11 +2375,10 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   padding-top: var(--button-space, 12px);
 }
 
-/* Every answer that is not the form's own: a tint of the text rather than a box
-   inside a border, which beside a field read as one more field. Darker under the
-   pointer and darker still while it is pressed, so a click is seen to land. */
 /* The quieter buttons float as glass: let partly through, softened, a fine
-   line round them and a sheen along the top. */
+   line round them and a sheen along the top. A tint of the text under the
+   pointer, and while pressed a tint of the accent, so a press is seen to land
+   and cannot be taken for a chosen tab, which is the full neon. */
 button.secondary {
   backdrop-filter: blur(10px);
   background: var(--glass);
@@ -2169,12 +2387,18 @@ button.secondary {
   color: var(--text);
 }
 
-button.secondary:hover {
-  background: color-mix(in srgb, var(--text) 8%, var(--glass));
-  filter: none;
+@media (hover: hover) {
+  button.secondary:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--glass));
+    filter: none;
+  }
 }
 
-button.secondary:active { background: color-mix(in srgb, var(--text) 14%, var(--glass)); }
+button.secondary:active,
+.screen-tab:not([aria-selected="true"]):active {
+  background: color-mix(in srgb, var(--accent) 26%, var(--glass));
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
 
 /* The tabs of the long screens.
 
@@ -2203,9 +2427,11 @@ button.secondary:active { background: color-mix(in srgb, var(--text) 14%, var(--
   padding: 0 18px;
 }
 
-.screen-tab:hover {
-  background: color-mix(in srgb, var(--text) 8%, var(--glass));
-  filter: none;
+@media (hover: hover) {
+  .screen-tab:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--glass));
+    filter: none;
+  }
 }
 
 .screen-tab[aria-selected="true"] {
@@ -2286,9 +2512,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 /* Bounded to the card's width so a long notice does not stretch across a wide
  * screen into a single unreadable line - and who may still sign in under it,
- * as wide. */
+ * and that the installation cannot be reached, as wide. That last one was left
+ * out of this rule and stood 1,040 pixels wide over the card's 680 on a desktop,
+ * and narrower than the card on a telephone. */
 #login-maintenance,
-#login-maintenance-who {
+#login-maintenance-who,
+#login-offline {
   max-width: 680px;
   width: 100%;
 }
@@ -2592,7 +2821,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 32px;
 }
 
-.date-open:hover { background: none; color: var(--text); filter: none; }
+@media (hover: hover) {
+  .date-open:hover { background: none; color: var(--text); filter: none; }
+}
 
 /* A finger, not a mouse. 30x32 is comfortable with a pointer and small for a
  * thumb, so on anything without a fine pointer the target grows to the size a
@@ -2660,7 +2891,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .cal-day.outside { opacity: .35; }
 
 .cal-day.has-entries { cursor: pointer; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.cal-day.has-entries:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); filter: none; }
+@media (hover: hover) {
+  .cal-day.has-entries:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); filter: none; }
+}
 
 .cal-day.today { outline: 2px solid var(--accent); outline-offset: -1px; }
 
@@ -2910,8 +3143,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   padding: 2px;
 }
 
-.logo-use-button:hover,
 .logo-use-button:focus-visible { border-color: var(--accent); }
+
+@media (hover: hover) {
+  .logo-use-button:hover { border-color: var(--accent); }
+}
 
 /* Where the choosing happens. The image is shown as large as the card allows,
    because the part being aimed at is often a mark a few percent of the whole. */
@@ -3014,7 +3250,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 
 .site-footer a { color: var(--accent); text-decoration: none; }
-.site-footer a:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .site-footer a:hover { text-decoration: underline; }
+}
 
 /* The two corners. Taken out of the flow so the branding stays centred in the
    footer rather than being shoved off-centre by whatever they happen to hold,
@@ -3063,8 +3301,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 18px;
 }
 
-.footer-corner:hover svg,
 .footer-corner:focus-visible svg { fill: var(--accent); }
+
+@media (hover: hover) {
+  .footer-corner:hover svg { fill: var(--accent); }
+}
 
 /* Narrow enough that a corner would overlap wrapped branding text: put both
    corners back in the flow, the mark first and the version on its own last
@@ -3285,7 +3526,9 @@ input[type="file"] { border: none; background: none; box-shadow: none; padding: 
   width: auto;
 }
 
-.password-toggle:hover { color: var(--text); filter: none; }
+@media (hover: hover) {
+  .password-toggle:hover { color: var(--text); filter: none; }
+}
 
 /* The slash marks the state the field is *in*, so it shows while the password
  * is readable - which is the state worth noticing across a shared desk. */
@@ -3330,9 +3573,11 @@ a.tab {
   text-decoration: none;
 }
 
-a.tab:hover {
-  color: var(--accent);
-  text-decoration: underline;
+@media (hover: hover) {
+  a.tab:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 
 /* The one link that stands under a sentence rather than beside a button or a
@@ -3509,6 +3754,16 @@ a.tab:hover {
 .tour-actions { align-items: center; }
 .tour-actions #tour-end { margin-left: auto; }
 
+/* Leaving the tour is the quiet way out, and stays a plain link rather than the
+   chip the other links became on 2026-12-02. As a chip it widened the row until
+   it broke onto a second line on a small telephone on its side, in the CI
+   runner's faces, and the step's words no longer fitted the bubble. */
+.tour-actions > button.link {
+  --link-ground: transparent;
+  font-weight: 500;
+  padding: 2px 6px;
+}
+
 /* Motion is decoration here; the tour works identically without it. */
 @media (prefers-reduced-motion: reduce) {
   .tour-spotlight { transition: none; }
@@ -3540,7 +3795,9 @@ a.tab:hover {
   user-select: none;
 }
 
-.log-levels label:hover { border-color: var(--accent); }
+@media (hover: hover) {
+  .log-levels label:hover { border-color: var(--accent); }
+}
 
 /* :has so the chip itself shows the state. Where it is unsupported the
    checkbox is still visible inside the chip, so nothing becomes unusable. */
@@ -3937,54 +4194,11 @@ a.tab:hover {
      its own, so nothing to cut it short for. */
   .who { margin-left: 0; max-width: none; text-align: left; white-space: normal; }
 
-  /* The account as its initials, at the end of the first row beside the title.
-     Written out, the name and the role took a row of their own, and the bar was
-     125 pixels tall on every screen where 65 hold everything; the first name
-     alone broke the row again at 360 pixels. Drawn from data-initials rather
-     than written into the button, and the words hidden from sight but not from
-     a screen reader, so the button is still named by the account's whole name.
-     Chosen by the maintainer on 2026-12-01. */
+  /* The account's round mark at the end of the first row beside the title -
+     see .who[data-initials] - and its menu under it, from the bar's right edge. */
   .topbar-side-end:has(> .account > .who[data-initials]) { margin-left: auto; }
 
-  .who[data-initials] {
-    align-items: center;
-    background: var(--neon);
-    border: 0;
-    border-radius: 50%;
-    color: #fff;
-    display: inline-flex;
-    flex: none;
-    font-size: 15px;
-    font-weight: 600;
-    height: 44px;
-    justify-content: center;
-    letter-spacing: 0.02em;
-    padding: 0;
-    width: 44px;
-  }
-
-  .who[data-initials]::before { content: attr(data-initials) / ""; }
-  .who[data-initials]::after { display: none; }
-
-  .who[data-initials] > * {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-    width: 1px;
-  }
-
-  .who[data-initials]:hover,
-  .who[data-initials][aria-expanded="true"] {
-    background: var(--neon);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-
-  /* Under the initials, from the bar's right edge, and headed by the name and
-     the role they stand for. */
   .account:has(> .who[data-initials]) > .topbar-controls { left: auto; right: 20px; }
-  .account:has(> .who[data-initials]) .account-head { display: flex; }
 }
 /* A line of air over the buttons, so Save and New are not the next thing after
    the switches. They sit above the legend rather than below it: pressing view
@@ -4127,16 +4341,31 @@ input[readonly]:focus, textarea[readonly]:focus {
   white-space: nowrap;
 }
 
-.welcome-recent-what { display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+/* One line, the project first and the note in what is left of it. Allowed to
+   wrap, a long note went onto a second line, the tile grew with it and so did
+   every tile of its row - the maintainer's dashboard came out a few pixels taller
+   than his window and scrolled with nothing on it hidden, which he asked about
+   on 2026-12-03. */
+.welcome-recent-what { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
 
-.welcome-recent-project { font-weight: 600; }
+.welcome-recent-project {
+  flex: 0 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-/* The note, which is what tells two entries on one project apart. Allowed to be
-   cut off rather than to push the hours out of line: it is the only part of the
-   row whose length is somebody's free text. */
+/* The note, which is what tells two entries on one project apart. Cut short
+   rather than pushing the hours out of line or the row onto two, with the whole
+   of it in its tooltip: it is the only part of the row whose length is
+   somebody's free text. */
 .welcome-recent-note {
   color: var(--muted);
+  flex: 1 1 0;
   font-size: 13px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4200,8 +4429,11 @@ input[readonly]:focus, textarea[readonly]:focus {
   width: 12px;
 }
 
-.tile-grip:hover,
 .tile-grip:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
+
+@media (hover: hover) {
+  .tile-grip:hover { background: var(--quiet); color: var(--text); filter: none; }
+}
 
 /* The eye a tile is put away with, beside its handle and the same height: open
    on a tile on the greeting, closed on one put away, the pair of a switch. */
@@ -4220,8 +4452,11 @@ input[readonly]:focus, textarea[readonly]:focus {
 
 .dashboard-area.editing .tile.put-away .tile-hide { visibility: hidden; }
 
-.tile-hide:hover,
 .tile-hide:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
+
+@media (hover: hover) {
+  .tile-hide:hover { background: var(--quiet); color: var(--text); filter: none; }
+}
 
 /* The handles and the eyes only while the dashboard is being customized: the
    screen is opened to read figures, and arranging them is the exception. */
@@ -4230,8 +4465,10 @@ input[readonly]:focus, textarea[readonly]:focus {
 /* "Customize dashboard", at the right above the tiles. Where a pointer can rest
    it comes up where the pointer or the keyboard is and stays out of the way
    otherwise - transparent rather than gone, so Tab still reaches it and shows
-   it. A touch screen has no pointer resting on the tiles, so there it is always
-   shown, and while customizing it says Done and stays. */
+   it - and once up it stands out as the chip every link is. A touch screen has
+   no pointer resting on the tiles, so there it is always shown, and while
+   customizing it says Done and stays. The maintainer asked on 2026-12-02 for it
+   always shown, and the same day for it back under the pointer, standing out. */
 .dashboard-bar { display: flex; justify-content: flex-end; margin-bottom: var(--button-space, 12px); }
 
 #dashboard-edit { transition: opacity 0.15s ease; }
@@ -4384,24 +4621,28 @@ input[readonly]:focus, textarea[readonly]:focus {
 
 .glance-when { color: var(--muted); font-size: 12px; }
 
-/* At the foot of its tile, so the links of a row of tiles stand on one line, and
-   with its own padding moved out, so its words line up with the figure above.
-   Padded so that its words stand at least a line under what is above them, with
-   the tile's gap, as the link to the Android app does - the measure since
-   2026-12-01. */
-.tile > button.link { align-self: flex-start; margin: auto 0 0 -6px; padding: 6px; }
+/* At the foot of its tile, so the links of a row of tiles stand on one line,
+   with the chip's edge on the tile's edge. At least a line under what is above
+   it, as over any button: the tint round its words is its edge since it became
+   a chip, so the tile's gap alone stood the list's last line on it. */
+.tile > button.link { align-self: flex-start; margin: auto 0 0; }
+
+/* Whatever is shown last above it: the changes tile keeps its "nothing yet"
+   between its list and its link, hidden while there is a list. */
+.glance-tile > :has(+ button.link:last-child),
+.glance-tile > :has(+ [hidden] + button.link:last-child) { margin-bottom: calc(var(--line-space) - var(--button-space)); }
 
 /* The week and the last entries as columns too, so their link stands at their
    foot where the figure tiles keep theirs - on 2026-12-02 the last entries had
    theirs in their heading and the week had none. They have no gap, whose space
-   their own margins already give, so what stands above the link keeps the
-   button space under it instead. */
+   their own margins already give, so what stands above the link keeps the line
+   under it instead. */
 .welcome-week,
 .welcome-recent { display: flex; flex-direction: column; }
 
 .welcome-week > .week-bars,
 .welcome-recent > .welcome-recent-list,
-.welcome-recent > p.muted { margin-bottom: var(--button-space); }
+.welcome-recent > p.muted { margin-bottom: var(--line-space); }
 
 /* Big enough to hit with a thumb.
 

@@ -38,6 +38,7 @@ var BackupTables = []string{
 	"api_tokens",
 	"passkeys",
 	"push_subscriptions",
+	"user_pictures",
 	"managed_accounts",
 	"admin_events",
 	"directory_runs",

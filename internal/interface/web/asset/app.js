@@ -664,6 +664,7 @@ function showRefusal(target, err) {
  */
 const REFUSAL_VALUES = {
   archiveNeedsCompleted: { 0: statusName },
+  entryExists: { 0: fmtDate },
   notFound: { 0: entityName },
   overDailyLimit: { 2: fmtDate },
   projectClosedForBooking: { 1: statusName },
@@ -1308,6 +1309,89 @@ function duringARestart() {
 }
 
 /**
+ * Where a sentence ends inside a banner's words: its mark, with any closing quote
+ * after it, and the space before a capital, a figure or an opening quote. The
+ * space stays with the sentence it follows, so a banner's text reads the same to
+ * anything that reads it as text.
+ */
+const SENTENCE_END = /([.!?…][“”"»’)]*)(\s+)(?=[\p{Lu}\p{N}„"“«‚(])/gu;
+
+/**
+ * A full stop that ends nothing: after a figure, a single letter or an
+ * abbreviation a banner may carry. "am 3. Dezember", "z. B. Projekte" and
+ * "8 Std. Mehrarbeit" are each one sentence, and breaking one wrongly cuts it in
+ * two where leaving one together only puts two sentences on a line.
+ */
+const NOT_A_SENTENCE_END = /(?:^|[\s(„"“])(?:\p{N}+|\p{L}|std|min|nr|ca|bzw|ggf|usw|vgl|inkl|evtl|etc|vs|approx)\.$/iu;
+
+/**
+ * breakBannerSentences puts every sentence of a banner on a line of its own, as
+ * the maintainer asked on 2026-12-02: running on, a notice of three sentences
+ * read as one long one. Text inside the banner's controls is left alone.
+ */
+function breakBannerSentences(banner) {
+  const walker = document.createTreeWalker(banner, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement?.closest('button, select, option, code')
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const texts = [];
+
+  while (walker.nextNode()) texts.push(walker.currentNode);
+
+  for (const text of texts) {
+    const cuts = [];
+
+    for (const end of text.data.matchAll(SENTENCE_END)) {
+      if (end[1].startsWith('.') && NOT_A_SENTENCE_END.test(text.data.slice(0, end.index + 1))) continue;
+
+      cuts.push(end.index + end[0].length);
+    }
+
+    let rest = text;
+    let taken = 0;
+
+    for (const cut of cuts) {
+      rest = rest.splitText(cut - taken);
+      taken = cut;
+      rest.before(el('br', { class: 'sentence-break' }));
+    }
+  }
+}
+
+/**
+ * wireBannerSentences breaks every banner's sentences now and again whenever
+ * anything writes into it, so a banner filled by any of the dozen places that
+ * fill one - a translation, a count, the administrator's announcement - is
+ * broken without that place having to know.
+ */
+function wireBannerSentences() {
+  const watch = { characterData: true, childList: true, subtree: true };
+  const banners = () => document.querySelectorAll('.banner');
+
+  const observer = new MutationObserver((records) => {
+    // Not watching while it breaks them: its own line breaks are writes too.
+    observer.disconnect();
+
+    const written = new Set();
+
+    for (const record of records) {
+      const at = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+      const banner = at?.closest('.banner');
+
+      if (banner) written.add(banner);
+    }
+
+    for (const banner of written) breakBannerSentences(banner);
+    for (const banner of banners()) observer.observe(banner, watch);
+  });
+
+  for (const banner of banners()) {
+    breakBannerSentences(banner);
+    observer.observe(banner, watch);
+  }
+}
+
+/**
  * Reports news in a notice that floats over the page for as long as it takes to
  * read: what was saved, what was sent, what failed. A state that goes on being
  * true is a banner instead, in #standing-notices.
@@ -1363,8 +1447,9 @@ function toast(message, kind = 'ok', detail = '') {
 
   const timer = el('span', { class: 'toast-timer', 'aria-hidden': 'true' });
 
-  note.append(spriteIcon(kind === 'error' ? 'icon-toast-error' : 'icon-toast-ok', 'toast-icon'),
-    body, dismiss, timer);
+  const mark = { error: 'icon-toast-error', info: 'icon-toast-info' }[kind] ?? 'icon-toast-ok';
+
+  note.append(spriteIcon(mark, 'toast-icon'), body, dismiss, timer);
   stack.append(note);
 
   // Stacked rather than replaced. A single slot meant two failures in a row
@@ -1800,6 +1885,7 @@ function languageName(language) {
  */
 const CROP_SHAPES = {
   banner: { width: 656, height: 192, label: () => t('admin.logoInHeader', 'In the header') },
+  picture: { width: 1, height: 1, label: () => t('picture.title', 'Profile picture') },
 };
 
 /** What has been chosen, per place, while the form is open. */
@@ -1828,6 +1914,9 @@ function openCropChooser(use) {
   croppingFor = use;
   image.src = pendingLogo;
 
+  // The logo's words, which a picture chosen before may have left.
+  swapTheLabel($('#crop-title'), 'crop.title', 'Which part of the logo?');
+  swapTheLabel($('#crop-whole'), 'crop.whole', 'Use the whole logo');
   $('#crop-text').textContent = fillIn(
     t('crop.text', 'Drag to choose the part of the logo used here: {0}.'),
     [CROP_SHAPES[use]?.label() ?? use]);
@@ -1856,6 +1945,38 @@ function openCropChooser(use) {
   // would then be of a box with no width.
   requestAnimationFrame(() => {
     if (croppingFor === use && image.naturalWidth) drawCropBox();
+  });
+}
+
+/**
+ * Opens the same chooser for the picture an account is shown by: its part is
+ * chosen as a logo's is, starting from the largest square, which is what the
+ * round on the bar shows of it.
+ */
+function openPictureChooser() {
+  const overlay = $('#crop-overlay');
+  const image = $('#crop-image');
+  if (!overlay || !image || !pendingPicture) return;
+
+  croppingFor = 'picture';
+  image.src = pendingPicture;
+
+  swapTheLabel($('#crop-title'), 'crop.pictureTitle', 'Which part of the picture?');
+  swapTheLabel($('#crop-whole'), 'crop.pictureWhole', 'Use the whole picture');
+  $('#crop-text').textContent = t('crop.pictureText', 'Drag to choose the part of the picture that shows you.');
+
+  overlay.hidden = false;
+
+  const begin = () => {
+    cropBox = largestBoxOfShape('picture', image);
+    drawCropBox();
+  };
+
+  if (image.complete && image.naturalWidth) begin();
+  else image.onload = begin;
+
+  requestAnimationFrame(() => {
+    if (croppingFor === 'picture' && image.naturalWidth) drawCropBox();
   });
 }
 
@@ -1938,6 +2059,9 @@ function wireCropChooser() {
   }
 
   const close = () => {
+    // A picture not kept is forgotten; keepPicture has taken it if it was.
+    if (croppingFor === 'picture') pendingPicture = '';
+
     overlay.hidden = true;
     croppingFor = '';
   };
@@ -1945,6 +2069,13 @@ function wireCropChooser() {
   $('#crop-cancel').addEventListener('click', close);
 
   $('#crop-whole').addEventListener('click', () => {
+    if (croppingFor === 'picture') {
+      keepPicture(null);
+      close();
+
+      return;
+    }
+
     // The whole logo for this place, which for a square tab means as much of it
     // as a square can hold rather than a squashed wordmark.
     delete logoCrops[croppingFor];
@@ -1953,6 +2084,13 @@ function wireCropChooser() {
   });
 
   $('#crop-apply').addEventListener('click', () => {
+    if (croppingFor === 'picture') {
+      keepPicture({ ...cropBox });
+      close();
+
+      return;
+    }
+
     logoCrops[croppingFor] = { ...cropBox };
     setLogoPreview(pendingLogo);
     close();
@@ -2366,6 +2504,8 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   const table = tbody.closest('table');
   const pager = table ? pagerOf(table) : null;
 
+  if (table) sizeColumnsToTheirValues(table, rows);
+
   if (pager && !pager.server) {
     pager.rows = rows;
     pager.texts = rows.map(searchTextOf);
@@ -2390,6 +2530,93 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   // of the previous render: delete two of three, and the bar stayed up saying
   // "3 selected" over a table where nothing was ticked at all.
   if (picking) refreshBulkBar(table);
+}
+
+/**
+ * The length up to which a value is short - a date, a figure, a status, a yes -
+ * and the most a column of text claims: a readable line for a cell, which keeps a
+ * column of descriptions from taking the whole card.
+ */
+const SHORT_VALUE = 14;
+const TEXT_MEASURE = 32;
+
+/**
+ * sizeColumnsToTheirValues works out the room each column of a table asks for, as
+ * the maintainer asked on 2026-12-02: a column of short values keeps each on one
+ * line, and a column whose longest value wraps claims that value's length, up to
+ * a readable measure. Every row is read rather than the page on screen, so a
+ * column keeps its width from page to page. Whether the claims are made is
+ * fitOrClaim's to say.
+ */
+function sizeColumnsToTheirValues(table, rows) {
+  const columns = table.tHead?.rows[0]?.cells.length ?? 0;
+  if (!columns) return;
+
+  const whole = rows.filter((row) => row.cells.length === columns);
+  const longest = Array.from({ length: columns }, () => '');
+
+  for (const row of whole) {
+    [...row.cells].forEach((cell, i) => {
+      if (cell.matches('.actions, .pick') || cell.querySelector('input, select, textarea, button')) return;
+
+      const value = cell.textContent.trim();
+      if (value.length > longest[i].length) longest[i] = value;
+    });
+  }
+
+  // On the cells rather than the heading, whose letters are smaller: a ch is the
+  // width of a character in the face it is measured in.
+  for (const row of whole) {
+    [...row.cells].forEach((cell, i) => {
+      const value = longest[i];
+      const text = value.length > SHORT_VALUE && /\s/.test(value);
+
+      cell.classList.toggle('claims', text);
+      if (text) cell.style.setProperty('--claim', `${Math.min(value.length, TEXT_MEASURE)}ch`);
+      cell.classList.toggle('short', value.length > 0 && value.length <= SHORT_VALUE);
+    });
+  }
+
+  watchTableWidth(table);
+  requestAnimationFrame(() => fitOrClaim(table));
+}
+
+/**
+ * fitOrClaim lets a table that has to scroll anyway give its columns of text the
+ * room their words ask for, and leaves one that fits its card by folding its text
+ * folding, as decided on 2026-10-17 for tables of ordinary data. A table wider
+ * than its window stands every column at its narrowest, its longest word: the
+ * check of a file of roles stood each description in a hundred pixels beside
+ * twenty columns of yes and no. Asked again whenever the box it scrolls in
+ * changes width, which is also when a table on a hidden tab comes into view.
+ */
+function fitOrClaim(table) {
+  const wrap = table.closest('.table-wrap');
+  if (!wrap?.clientWidth) return;
+
+  table.classList.remove('claiming');
+  table.classList.toggle('claiming', table.scrollWidth > wrap.clientWidth + 1);
+}
+
+/** The width each table's box was last asked about at, so a change of height alone asks nothing. */
+const tableWidths = new WeakMap();
+
+const tableWidthWatch = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const width = Math.round(entry.contentRect.width);
+    if (tableWidths.get(entry.target) === width) continue;
+
+    tableWidths.set(entry.target, width);
+
+    const table = entry.target.querySelector('table');
+    if (table) fitOrClaim(table);
+  }
+});
+
+/** Asks fitOrClaim about a table again whenever the box it scrolls in changes width. */
+function watchTableWidth(table) {
+  const wrap = table.closest('.table-wrap');
+  if (wrap) tableWidthWatch.observe(wrap);
 }
 
 // ------------------------------------------------------------------ long tables
@@ -4701,19 +4928,44 @@ function redrawAll() {
  * Reads the label text of a node, ignoring any nested elements.
  *
  * Labels wrap their input, so the text lives in the first text node; using
- * textContent would pull the field's own content in as well.
+ * textContent would pull the field's own content in as well. A banner's words
+ * are a text node a sentence with a line break between - see
+ * breakBannerSentences - and that run is the one text it was written as: read as
+ * its first piece, a translation took the place of the first sentence and left
+ * the rest of the English after it.
  */
 function leadingText(node) {
-  const first = node.firstChild;
+  const run = leadingRun(node);
 
-  return first && first.nodeType === Node.TEXT_NODE ? first.nodeValue : node.textContent;
+  return run.length ? run.map((piece) => piece.nodeValue ?? '').join('') : node.textContent;
 }
 
 function setLeadingText(node, value) {
-  const first = node.firstChild;
+  const [first, ...rest] = leadingRun(node);
 
-  if (first && first.nodeType === Node.TEXT_NODE) first.nodeValue = value;
-  else node.textContent = value;
+  if (!first) {
+    node.textContent = value;
+
+    return;
+  }
+
+  first.nodeValue = value;
+  for (const piece of rest) piece.remove();
+}
+
+/** The text a node opens with, and the line breaks between its sentences. */
+function leadingRun(node) {
+  const run = [];
+
+  if (node.firstChild?.nodeType !== Node.TEXT_NODE) return run;
+
+  for (let at = node.firstChild; at; at = at.nextSibling) {
+    if (at.nodeType !== Node.TEXT_NODE && !at.matches?.('br.sentence-break')) break;
+
+    run.push(at);
+  }
+
+  return run;
 }
 
 /**
@@ -4955,8 +5207,9 @@ function initialsOf(name) {
 }
 
 /**
- * drawAccount writes the account into the bar: its name and role, the initials
- * a telephone's bar draws in their place, and the head of its controls.
+ * drawAccount writes the account into the bar: its name and role, kept for a
+ * screen reader, the initials or the picture the bar draws in their place, and
+ * the head of its controls, which shows the name and the role.
  */
 function drawAccount() {
   const who = $('#who');
@@ -4976,11 +5229,180 @@ function drawAccount() {
   // The bar cuts the line short where it has no room; the whole of it is here.
   who.title = who.textContent;
 
-  // What a telephone's bar draws in place of the name: an attribute the
-  // stylesheet draws from, so the button's words stay the whole name.
+  // What the bar draws in place of the name: an attribute the stylesheet draws
+  // from, so the button's words stay the whole name - and the picture over it
+  // where the account has one.
   const initials = me.authEnabled ? initialsOf(me.user.name) : '';
   if (initials) who.dataset.initials = initials;
   else delete who.dataset.initials;
+
+  if (initials && accountPicture) {
+    who.dataset.picture = 'yes';
+    who.prepend(el('img', { class: 'who-picture', src: accountPicture, alt: '' }));
+  } else {
+    delete who.dataset.picture;
+  }
+
+  drawPictureCard();
+}
+
+/**
+ * The picture this account is shown by, as the data URI the server keeps, and
+ * the version of it on screen - so the picture is asked for once, and again only
+ * when /me says it has changed.
+ */
+let accountPicture = '';
+let accountPictureVersion = 0;
+
+/** Asks for the account's picture where /me says it has a newer one than the one shown. */
+async function loadAccountPicture() {
+  const version = me.authEnabled ? Number(me.pictureVersion) || 0 : 0;
+
+  if (version === accountPictureVersion) return;
+
+  if (version === 0) {
+    accountPicture = '';
+  } else {
+    try {
+      accountPicture = (await api('/me/picture'))?.image ?? '';
+    } catch {
+      // The initials stand in for a picture that could not be read just now.
+      accountPicture = '';
+    }
+  }
+
+  accountPictureVersion = version;
+  drawAccount();
+}
+
+/** Forgets the picture of an account that has signed out. */
+function forgetTheAccountPicture() {
+  accountPicture = '';
+  accountPictureVersion = 0;
+  pendingPicture = '';
+}
+
+/** Draws the picture on My account, or the initials where there is none. */
+function drawPictureCard() {
+  const preview = $('#picture-preview');
+  if (!preview) return;
+
+  if (accountPicture) preview.replaceChildren(el('img', { src: accountPicture, alt: '' }));
+  else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+
+  $('#picture-remove').hidden = !accountPicture;
+}
+
+/**
+ * The largest side a picture is sent at, and the size past which a PNG is sent
+ * as a JPEG instead. A photograph leaves a telephone at several megabytes, more
+ * than an installation takes; drawn through a canvas it arrives at a few
+ * hundred kilobytes, and leaves its camera's notes behind on the way.
+ */
+const PICTURE_SEND_SIDE = 1024;
+const PICTURE_SEND_BYTES = 900 * 1024;
+
+/** The picture chosen and not kept yet, while its part is being chosen. */
+let pendingPicture = '';
+
+/** Reads a file of a picture as a copy small enough to send. */
+async function pictureToSend(file) {
+  const read = await new Promise((done, fail) => {
+    const reader = new FileReader();
+
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+  const image = await new Promise((done, fail) => {
+    const img = new Image();
+
+    img.onload = () => done(img);
+    img.onerror = () => fail(new Error(t('err.pictureNotRaster', 'A picture must be a PNG or a JPEG.')));
+    img.src = read;
+  });
+
+  const scale = Math.min(1, PICTURE_SEND_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  if (file.type === 'image/png') {
+    const png = canvas.toDataURL('image/png');
+    if (png.length <= PICTURE_SEND_BYTES) return png;
+  }
+
+  // A JPEG has nothing to see through, so what was see-through stands on white
+  // rather than on the black a canvas would give it.
+  const flat = document.createElement('canvas');
+  flat.width = canvas.width;
+  flat.height = canvas.height;
+
+  const ground = flat.getContext('2d');
+  ground.fillStyle = '#ffffff';
+  ground.fillRect(0, 0, flat.width, flat.height);
+  ground.drawImage(canvas, 0, 0);
+
+  return flat.toDataURL('image/jpeg', 0.9);
+}
+
+/** Keeps the chosen picture, cut to the part chosen, and draws it on the bar. */
+function keepPicture(crop) {
+  const image = pendingPicture;
+  if (!image) return;
+
+  pendingPicture = '';
+
+  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify({ image, crop }) }),
+    t('picture.saved', 'Picture saved'),
+    (kept) => {
+      accountPicture = kept?.image ?? '';
+      accountPictureVersion = Number(kept?.version) || 0;
+      me.pictureVersion = accountPictureVersion;
+      drawAccount();
+    });
+}
+
+function wirePictureCard() {
+  // Opened by the button naming it in data-file, as every file chooser is.
+  const picker = $('#picture-file');
+  if (!picker) return;
+
+  picker.addEventListener('change', async () => {
+    const chosen = picker.files?.[0];
+    picker.value = '';
+    if (!chosen) return;
+
+    // The accept list on the input is a filter in the file dialog and nothing
+    // more, as on the logo: a file can be chosen past it.
+    if (!['image/png', 'image/jpeg'].includes(chosen.type)) {
+      toast(t('err.pictureNotRaster', 'A picture must be a PNG or a JPEG.'), 'error');
+
+      return;
+    }
+
+    try {
+      pendingPicture = await pictureToSend(chosen);
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    openPictureChooser();
+  });
+
+  $('#picture-remove').addEventListener('click', () => {
+    mutate(() => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'), () => {
+      accountPicture = '';
+      accountPictureVersion = 0;
+      me.pictureVersion = 0;
+      drawAccount();
+    });
+  });
 }
 
 async function loadMe() {
@@ -4991,6 +5413,9 @@ async function loadMe() {
   // Written once, before the new language's words had arrived, the bar went on
   // naming the role in the language just left until the next reload.
   redrawable('account', drawAccount);
+
+  // Not waited for: the bar has the initials until the picture arrives.
+  loadAccountPicture();
 
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
@@ -7182,8 +7607,20 @@ function saveLineAsTemplate() {
     description: read.description || null,
   };
 
-  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
-    t('tpl.saved', 'Saved as a template'), loadTemplates);
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }), null, sayTemplateKept);
+}
+
+/**
+ * Says what keeping a template did. The same one asked for again is the one
+ * already kept, and is said to be there - "saved" both times made somebody who
+ * saved a template just chosen from the list believe there were two of it, which
+ * the maintainer asked about on 2026-12-02.
+ */
+async function sayTemplateKept(kept) {
+  if (kept?.alreadyKept) toast(t('tpl.exists', 'This template is kept already.'), 'info');
+  else toast(t('tpl.saved', 'Saved as a template'), 'ok');
+
+  await loadTemplates();
 }
 
 /**
@@ -7243,8 +7680,7 @@ function saveAsTemplate() {
     description: description.value.trim() || null,
   };
 
-  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }),
-    t('tpl.saved', 'Saved as a template'), loadTemplates);
+  mutate(() => api('/me/templates', { method: 'POST', body: JSON.stringify(body) }), null, sayTemplateKept);
 }
 
 /** Forgets the templates the picker and the card showed, for an account that has signed out. */
@@ -7789,6 +8225,33 @@ function showTheDaysEntries(date, key) {
   switchView('timesheets');
   openTheTabOf($('#entries-card'));
   searchTimesheets();
+}
+
+/**
+ * Books a new entry, and asks first where its day already holds the same one -
+ * the maintainer asked on 2026-12-02 for nothing to be booked twice by accident.
+ * A twin is booked once somebody says so, because two equal hours on one day can
+ * be true; declined, nothing is booked and nothing more is said, and the form
+ * keeps what it holds.
+ */
+async function bookUnlessATwin(body) {
+  try {
+    return await api('/timesheets', { method: 'POST', body: JSON.stringify({ ...body, checkDuplicate: true }) });
+  } catch (err) {
+    if (err.refusal?.code !== 'entryExists') throw err;
+
+    const again = await confirmDialog({
+      title: t('ts.twinTitle', 'Book it again?'),
+      text: fillIn(t('ts.twinText', 'The same entry is already booked on {0}: the same project, hours and description.'),
+        [fmtDate(body.date)]),
+      confirmLabel: t('ts.twinBook', 'Book again'),
+      danger: false,
+    });
+
+    if (!again) throw Object.assign(new Error('a twin not booked'), { declined: true });
+
+    return api('/timesheets', { method: 'POST', body: JSON.stringify(body) });
+  }
 }
 
 /**
@@ -11137,8 +11600,9 @@ async function mutate(fn, successMessage, after) {
     result = await fn();
   } catch (err) {
     // A second press of a write still on its way: the first one is the answer,
-    // and it is still coming.
-    if (err.repeated) return;
+    // and it is still coming. Or a write somebody was asked about and declined,
+    // which is an answer too.
+    if (err.repeated || err.declined) return;
 
     // Silent while the application is restarting into a new version. Every
     // request fails for those few seconds, and each one would raise its own red
@@ -12170,6 +12634,9 @@ function forgetTheLastAccount() {
   // this hides the two, which would otherwise stand empty for the next account.
   forgetTheTemplates();
 
+  // And the picture the bar showed the last account by.
+  forgetTheAccountPicture();
+
   // And what a quick entry said it would book: the last account's line, read back.
   $('#quick-preview').textContent = '';
 
@@ -12815,8 +13282,16 @@ const TOUR_STEPS = [
     view: 'settings',
     title: () => t('tour.settingsTabs.title', 'My account, by subject'),
     text: () => t('tour.settingsTabs.text',
-      'Working time, notices, how you sign in, apps and the calendar, the API and your data '
-      + 'each have a tab of their own. You only see the tabs that have something for you.'),
+      'Your profile, working time, notices, how you sign in, apps and the calendar, the API and '
+      + 'your data each have a tab of their own. You only see the tabs that have something for you.'),
+  },
+  {
+    target: '#picture-card',
+    view: 'settings',
+    title: () => t('tour.picture.title', 'Your picture'),
+    text: () => t('tour.picture.text',
+      'The picture the bar shows in place of your initials. Only the part you choose is kept, '
+      + 'and only you see it.'),
   },
   {
     target: '#form-working-times',
@@ -13114,13 +13589,12 @@ const TOUR_STEPS = [
       + 'when something refused and the reason was not on screen.'),
   },
   {
-    target: '#theme-picker',
+    target: '#topbar-controls',
     view: null,
-    title: () => t('tour.theme.title', 'Appearance and language'),
+    title: () => t('tour.theme.title', 'Your menu'),
     text: () => t('tour.theme.text',
-      'Behind your name, at every width: light or dark - automatic follows the time of day -, '
-      + 'the language, which follows your browser until you choose one, and signing out. That is '
-      + 'everything; enjoy.'),
+      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
+      + 'the language and signing out. That is everything; enjoy.'),
   },
 ];
 
@@ -13811,7 +14285,7 @@ function recentEntryRow(entry) {
       // The note where there is one, which is what tells two entries on one
       // project apart.
       ...(entry.description
-        ? [el('span', { class: 'welcome-recent-note', text: entry.description })]
+        ? [el('span', { class: 'welcome-recent-note', text: entry.description, title: entry.description })]
         : [])),
     el('span', { class: 'welcome-recent-hours', text: fmtHours(entry.durationHours) }),
   );
@@ -21544,11 +22018,17 @@ function switchView(name) {
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
 
-  // The dock says the same, and More stands for every place the dock does not
-  // show, so a telephone always marks where it is.
+  // The dock says the same, and More stands for every place in the navigation
+  // the dock does not show, so a telephone always marks where it is. The
+  // account's own places are behind its round mark, which is marked instead.
   const docked = $$('#dock [data-view]');
   docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
-  $('#nav-toggle')?.classList.toggle('current', !docked.some((item) => item.dataset.view === name && !item.hidden));
+
+  const ownPlace = $$('#account-places .tab').some((tab) => tab.dataset.view === name);
+
+  $('#nav-toggle')?.classList.toggle('current',
+    !ownPlace && !docked.some((item) => item.dataset.view === name && !item.hidden));
+  $('#who')?.classList.toggle('current', ownPlace);
 
   // In the address bar, so a reload comes back to the same screen and a link to
   // one can be sent to somebody. replaceState rather than assigning to
@@ -21990,7 +22470,8 @@ function wireForms() {
 
     mutate(async () => {
       try {
-        await api(path, { method, body: JSON.stringify(body) });
+        if (editing) await api(path, { method, body: JSON.stringify(body) });
+        else await bookUnlessATwin(body);
       } catch (err) {
         if (editing || !err.unreachable) throw err;
 
@@ -22340,6 +22821,16 @@ function wireForms() {
     if (tab) switchView(tab.dataset.view);
   });
 
+  // The account's own places, behind its round mark: going there is what the
+  // menu was opened for, so it closes.
+  $('#account-places')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+
+    switchView(tab.dataset.view);
+    showAccountMenu(false);
+  });
+
   // Following a link to #calendar, or editing the address bar, moves the screen
   // rather than leaving the address disagreeing with what is shown.
   window.addEventListener('hashchange', () => {
@@ -22462,6 +22953,7 @@ async function init() {
     wireUpdateCheck();
     wireBackups();
     wireCropChooser();
+    wirePictureCard();
 
     // The one control on the rights notice, and the whole of what there is to do
     // about it.
@@ -22473,6 +22965,7 @@ async function init() {
     wireNavigationMenu();
     wireDock();
     wireAccountMenu();
+    wireBannerSentences();
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');

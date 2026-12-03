@@ -259,7 +259,7 @@ open. The address and the token can be typed in instead.
     </td>
     <td width="25%" valign="top">
       <img src="doc/image/app-menu.png" alt="The app with the dock at the foot of the screen, and More opened above it holding the places the dock does not">
-      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the stopwatch in its middle, the rest behind More; the appearance, the language and the way out open from the initials.</p>
+      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the stopwatch in its middle, the rest behind More; My account, Settings where the role allows them, the appearance, the language and the way out open from the account's picture or initials.</p>
     </td>
   </tr>
 </table>

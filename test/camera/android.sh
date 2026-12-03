@@ -275,5 +275,7 @@ await 'Stop and book'
 shoot app-stopwatch
 
 tap 'More'
-await 'My account'
+# The last of the places More holds for somebody who books time; My account
+# opens from the initials instead.
+await 'Reports'
 shoot app-menu

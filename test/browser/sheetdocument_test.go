@@ -139,7 +139,7 @@ func (p *page) exportsItsTable(t *testing.T, view, table string) askedTable {
 
 	card := `#view-` + view + ` .card:has(input[type="file"])`
 
-	p.run("open the "+view, p.click(`.tab[data-view="`+view+`"]`))
+	p.run("open the "+view, p.openScreen(view))
 	p.waitShown(card)
 
 	before := p.documentsAsked()

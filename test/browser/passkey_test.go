@@ -83,7 +83,7 @@ func TestRegisteringAPasskeyAndSigningInWithIt(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 
@@ -136,7 +136,7 @@ func TestRemovingAPasskey(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("register", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("register", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID),
 		chromedp.SendKeys(`#form-passkey input[name="name"]`, "Doomed device", chromedp.ByQuery),
@@ -180,7 +180,7 @@ func TestTheBuiltInAdministratorIsNotOfferedPasskeys(t *testing.T) {
 	// would measure against for somebody who records no time, so that card is
 	// gated on settings:write:own and the built-in administrator does not hold
 	// it. Waiting for it here was waiting for something that never arrives.
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID))
 
@@ -331,7 +331,7 @@ func TestAPasskeySignsInWithoutTheSecondFactor(t *testing.T) {
 	// security seriously actually ends up with.
 	p.enableTOTP(t)
 
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 
@@ -519,7 +519,7 @@ func TestADirectoryAccountIsNotOfferedPasskeys(t *testing.T) {
 
 	// On the tab passkeys are filed under, with the password beside them shown, so
 	// that the offer being absent is the card's doing rather than the tab's.
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID))
 
@@ -554,7 +554,7 @@ func TestAPasskeyOpensNoSessionForADirectoryAccount(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 

@@ -200,13 +200,18 @@
       <symbol id="icon-eye-off" viewBox="0 0 24 24">
         <path d="M3 12.5c2.2 2.6 5.2 4.2 9 4.2s6.8-1.6 9-4.2M5.8 15.3l-1.6 2.2M10 16.6l-.5 2.6M14 16.6l.5 2.6M18.2 15.3l1.6 2.2"/>
       </symbol>
-      <!-- The marks a notice opens with: done, and something that went wrong - a
-           shape as well as a colour, so the two are told apart without either. -->
+      <!-- The marks a notice opens with: done, something that went wrong, and
+           something worth knowing - a shape as well as a colour, so they are told
+           apart without either: the information's dot stands above its line, the
+           error's below. -->
       <symbol id="icon-toast-ok" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>
       </symbol>
       <symbol id="icon-toast-error" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>
+      </symbol>
+      <symbol id="icon-toast-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>
       </symbol>
       <symbol id="icon-close" viewBox="0 0 24 24">
         <path d="M7 7l10 10M17 7L7 17"/>
@@ -269,8 +274,6 @@
         <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
         <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
         <button class="tab" data-view="report" data-perm="reports:read:own" data-i18n="nav.report">Reports<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-report"/></svg></button>
-        <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-        <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
         <!-- Whose time the screens show, for a manager: their own, or that of an
              account an administrator assigned to them. Filled from /me/team and
              shown only where that list has anybody on it, so it offers exactly the
@@ -294,9 +297,18 @@
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
           <div id="topbar-controls" class="topbar-controls">
-            <!-- Whose account it is, where the bar shows only its initials.
+            <!-- Whose account it is, the bar showing only its round mark.
                  Filled by loadMe, and empty while sign-in is switched off. -->
             <p id="account-head" class="account-head"></p>
+            <!-- The account's own places rather than the bar's: My account, and
+                 Settings where the role may open them - the maintainer's choice
+                 on 2026-12-03, to keep the bar to the places work is done in.
+                 Still tabs, so the screen on show is marked and a right still
+                 hides what it gates, wherever they stand. -->
+            <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
+              <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
+              <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+            </nav>
             <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
               <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
               <option value="light" data-i18n="theme.light">Light</option>
@@ -1822,8 +1834,11 @@
            nothing in them yet, is not offered. -->
       <div id="settings-tabs" class="screen-tabs" role="tablist" aria-label="Parts of My account"
            data-i18n-aria="settings.tabs">
+        <button type="button" role="tab" id="settings-tab-profile" class="screen-tab" data-card-tab="profile"
+                aria-controls="settings-panel-profile" aria-selected="true"
+                data-i18n="settings.tab.profile">Profile</button>
         <button type="button" role="tab" id="settings-tab-work" class="screen-tab" data-card-tab="work"
-                aria-controls="settings-panel-work" aria-selected="true"
+                aria-controls="settings-panel-work" aria-selected="false" tabindex="-1"
                 data-i18n="settings.tab.work">Working time</button>
         <button type="button" role="tab" id="settings-tab-notices" class="screen-tab" data-card-tab="notices"
                 aria-controls="settings-panel-notices" aria-selected="false" tabindex="-1"
@@ -1841,8 +1856,10 @@
                 aria-controls="settings-panel-privacy" aria-selected="false" tabindex="-1"
                 data-i18n="settings.tab.privacy">Privacy &amp; help</button>
       </div>
+      <div id="settings-panel-profile" class="screen-panel" role="tabpanel"
+           aria-labelledby="settings-tab-profile" data-card-panel="profile"></div>
       <div id="settings-panel-work" class="screen-panel" role="tabpanel"
-           aria-labelledby="settings-tab-work" data-card-panel="work"></div>
+           aria-labelledby="settings-tab-work" data-card-panel="work" hidden></div>
       <div id="settings-panel-notices" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-notices" data-card-panel="notices" hidden></div>
       <div id="settings-panel-signin" class="screen-panel" role="tabpanel"
@@ -1853,6 +1870,25 @@
            aria-labelledby="settings-tab-api" data-card-panel="api" hidden></div>
       <div id="settings-panel-privacy" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-privacy" data-card-panel="privacy" hidden></div>
+
+      <!-- The picture the bar shows in place of the account's initials, the
+           maintainer's choice on 2026-12-02. Chosen as a logo is: a file, then
+           the part of it to show, in the same chooser; what is kept is that part
+           scaled down, never the file. Seen by nobody but its owner. -->
+      <div class="card" id="picture-card" data-tab="profile">
+        <h2 data-i18n="picture.title">Profile picture</h2>
+        <p class="muted" data-i18n="picture.hint">Shown on the bar in place of your initials, and to nobody but you. Choose a PNG or a JPEG, then the part of it to show.</p>
+        <div class="picture-row">
+          <span class="picture-preview" id="picture-preview" aria-hidden="true"></span>
+          <div class="row">
+            <button type="button" class="secondary" id="picture-choose" data-file="picture-file"
+                    data-i18n="picture.choose">Choose a picture…</button>
+            <button type="button" class="link danger" id="picture-remove" hidden data-i18n="picture.remove">remove</button>
+          </div>
+        </div>
+        <input type="file" id="picture-file" class="file-input" tabindex="-1" aria-hidden="true"
+               accept="image/png,image/jpeg">
+      </div>
 
       <!-- Not for the account that records no time. The built-in administrator
            has no working day, so a daily target and a daily ceiling are two

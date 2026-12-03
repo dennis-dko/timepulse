@@ -42,7 +42,7 @@ func TestAnImportButtonIsDrawnAsTheExportButtonBesideIt(t *testing.T) {
 			who.ready(p)
 
 			for _, card := range who.cards {
-				p.run("open "+card.view, p.click(`.tab[data-view="`+card.view+`"]`))
+				p.run("open "+card.view, p.openScreen(card.view))
 
 				if card.tab != "" {
 					p.run("open its tab", p.click(card.tab))

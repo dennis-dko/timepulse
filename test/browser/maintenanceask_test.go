@@ -29,7 +29,7 @@ func TestMaintenanceOnlyAsksWhenItIsBeingSwitchedOn(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the card", p.click(`.tab[data-view="admin"]`),
+	p.run("open the card", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 

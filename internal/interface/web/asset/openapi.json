@@ -307,7 +307,7 @@
           "auth"
         ],
         "summary": "The signed-in user and their permissions",
-        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"reminders\": {\"unbookedDay\": true, \"timerAlertHours\": 10}, \"managersEnabled\": false}. reminders are your own reminder choices, set with PUT /me/reminders: whether the last working day is mentioned when nothing is booked on it, and after how many hours a running stopwatch is, with the default of ten worked out and zero for never. managersEnabled says whether the installation has managers switched on (see /settings/managers).",
+        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"reminders\": {\"unbookedDay\": true, \"timerAlertHours\": 10}, \"managersEnabled\": false, \"pictureVersion\": 0}. pictureVersion is when your picture last changed, in milliseconds, and 0 while you have none; the picture itself is GET /me/picture. reminders are your own reminder choices, set with PUT /me/reminders: whether the last working day is mentioned when nothing is booked on it, and after how many hours a running stopwatch is, with the default of ten worked out and zero for never. managersEnabled says whether the installation has managers switched on (see /settings/managers).",
         "responses": {
           "200": {
             "description": "Identity and permissions"
@@ -753,7 +753,7 @@
             "description": "Created"
           },
           "409": {
-            "description": "Daily limit exceeded, or the project no longer accepts entries"
+            "description": "Daily limit exceeded, the project no longer accepts entries, or - with `checkDuplicate` - the day already holds the same entry (`entryExists`)"
           }
         }
       }
@@ -888,6 +888,9 @@
           },
           "403": {
             "description": "Missing permission"
+          },
+          "409": {
+            "description": "The owner already has a project of that name, compared regardless of case and of spaces round it (`projectNameTaken`)"
           }
         }
       }
@@ -927,6 +930,9 @@
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "409": {
+            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`)"
           }
         }
       },
@@ -1641,10 +1647,13 @@
           "settings"
         ],
         "summary": "Save the database connection; applied on the next restart",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The database does not answer (`datasourceUnreachable`); nothing was saved, and what the driver said is under \"detail\""
           }
         }
       }
@@ -1908,6 +1917,47 @@
         }
       }
     },
+    "/me/picture": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Your picture",
+        "description": "Answers {\"image\": \"data:image/png;base64,...\", \"version\": 1764700000000}: the copy the bar draws in place of your initials, at most 192 pixels a side. There is no route to anybody else's.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "You have no picture"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Keep a picture",
+        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG, which is all that is kept: the file it came from, and whatever its camera wrote into it, is not. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
+        "responses": {
+          "200": {
+            "description": "The picture kept"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Take your picture away",
+        "description": "The bar draws your initials again. Having none is not an error.",
+        "responses": {
+          "200": {
+            "description": "Taken away"
+          }
+        }
+      }
+    },
     "/me/templates": {
       "get": {
         "tags": [
@@ -1926,7 +1976,7 @@
           "me"
         ],
         "summary": "Keep a booking you make often as a template",
-        "description": "Body: {\"projectId\": 7, \"durationHours\": 0.25, \"description\": \"Daily\"} - any of the three, at least one (templateEmpty). Held to what a booking is held to: hours between 0.01 and 24, a description no longer than one, and a project you can book on (projectClosedForBooking; one you cannot see answers 404). Saving one that fills the form exactly like a template you already have answers with that one rather than keeping a second. At most 50 per person (tooManyTemplates).",
+        "description": "Body: {\"projectId\": 7, \"durationHours\": 0.25, \"description\": \"Daily\"} - any of the three, at least one (templateEmpty). Held to what a booking is held to: hours between 0.01 and 24, a description no longer than one, and a project you can book on (projectClosedForBooking; one you cannot see answers 404). Saving one that fills the form exactly like a template you already have answers with that one rather than keeping a second, and says so with `\"alreadyKept\": true`. At most 50 per person (tooManyTemplates).",
         "responses": {
           "200": {
             "description": "The template"
@@ -3989,6 +4039,10 @@
           "description": {
             "type": "string",
             "nullable": true
+          },
+          "checkDuplicate": {
+            "type": "boolean",
+            "description": "Asks to be refused, as entryExists with the day, where that day already holds an entry with the same project, hours and description, so a client can ask before booking one twice. Left out, such an entry is booked like any other."
           }
         }
       },

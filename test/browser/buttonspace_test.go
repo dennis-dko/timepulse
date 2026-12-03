@@ -74,11 +74,11 @@ const measureButtonSpace = `JSON.stringify((() => {
 		const standing = button.parentElement.matches(holders) ? button : button.parentElement;
 		if (!standing.parentElement?.matches(holders)) continue;
 
-		// A button that reads as a link is measured from its words, as the link the
-		// line was taken from is: the room round them is not space anybody sees.
-		const inset = (side) => (standing.matches('button.link') ? parseFloat(getComputedStyle(standing)['padding' + side]) : 0);
-		const top = standing.getBoundingClientRect().top + inset('Top');
-		const bottom = standing.getBoundingClientRect().bottom - inset('Bottom');
+		// A button that reads as a link is measured from its edge, as every other
+		// button is: it is drawn as a chip since 2026-12-02, and the tint round its
+		// words is what a reader sees as its edge.
+		const top = standing.getBoundingClientRect().top;
+		const bottom = standing.getBoundingClientRect().bottom;
 		let above = standing.previousElementSibling;
 		while (above && (!seen(above) || above.getBoundingClientRect().bottom > top + 1)) above = above.previousElementSibling;
 

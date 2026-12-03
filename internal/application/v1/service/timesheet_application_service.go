@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/command"
@@ -78,6 +79,12 @@ func (s *TimesheetApplicationService) CreateTimesheet(
 		return nil, err
 	}
 
+	if cmd.RefuseTwin {
+		if err := s.refuseTwin(ctx, cmd); err != nil {
+			return nil, err
+		}
+	}
+
 	createdTimesheet, err := s.timesheetRepository.Save(ctx, &model.Timesheet{
 		UserID:        cmd.UserID,
 		ProjectID:     normalizeProjectID(cmd.ProjectID),
@@ -97,6 +104,43 @@ func (s *TimesheetApplicationService) CreateTimesheet(
 	result := common.NewTimesheetResultFromModel(createdTimesheet)[0]
 
 	return &command.CreateTimesheetCommandResult{Result: result}, s.nameWhoActed(ctx, result)
+}
+
+// refuseTwin answers a booking whose day already holds the same project, hours and
+// description, for the interface to ask about: the maintainer asked on 2026-12-02
+// for nothing to be booked twice by accident, and two equal hours on one day can
+// also be true.
+func (s *TimesheetApplicationService) refuseTwin(ctx context.Context, cmd command.CreateTimesheetCommand) error {
+	day := cmd.Date
+
+	booked, err := s.timesheetRepository.GetByFilter(ctx, repository.TimesheetFilter{
+		UserID: cmd.UserID, StartDate: &day, EndDate: &day,
+	})
+	if err != nil {
+		return err
+	}
+
+	project := normalizeProjectID(cmd.ProjectID)
+
+	for _, entry := range booked {
+		if samePointee(entry.ProjectID, project) && entry.DurationHours == cmd.DurationHours &&
+			describedAs(entry.Description) == describedAs(cmd.Description) {
+			return apperror.Conflictf("the same entry is already booked on %s", day.Format(time.DateOnly)).
+				WithCode("entryExists", day.Format(time.DateOnly))
+		}
+	}
+
+	return nil
+}
+
+// describedAs is a description as two entries are compared by: none and an empty
+// one alike, and the spaces round it not counted.
+func describedAs(description *string) string {
+	if description == nil {
+		return ""
+	}
+
+	return strings.TrimSpace(*description)
 }
 
 // GetTimesheet processes the query to get a time entry

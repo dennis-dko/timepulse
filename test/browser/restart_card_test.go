@@ -33,7 +33,7 @@ func TestTheRestartNoticeLeadsToTheCardThatDoesIt(t *testing.T) {
 	// The trace exporter rather than the log level: the level is applied to the
 	// running process the moment it is saved, so it never waits for anything -
 	// which is exactly what this was written against on the first attempt.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
@@ -126,7 +126,7 @@ func TestTheRestartCardComesBeforeTheVersionCard(t *testing.T) {
 	// while something is waiting for one, and this asks about where the two sit
 	// relative to each other - which is true of the markup whether either is
 	// showing.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-card", chromedp.ByID))
 
@@ -164,7 +164,7 @@ func TestTheRestartCardSpeaksTheReadersLanguage(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
@@ -227,7 +227,7 @@ func TestOnlyAnAdministratorIsToldAboutRestarts(t *testing.T) {
 
 	// And the tab it would live on is not theirs either, which is the other half
 	// of the same rule.
-	if p.visible(`.tab[data-view="admin"]`) {
+	if p.offered("admin") {
 		t.Error("an ordinary account can reach the settings screen")
 	}
 }

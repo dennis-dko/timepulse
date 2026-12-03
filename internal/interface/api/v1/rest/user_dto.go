@@ -163,6 +163,12 @@ type MeResponse struct {
 	// editor offers the team rights and the accounts table the assignment only
 	// where they would do something.
 	ManagersEnabled bool `json:"managersEnabled"`
+
+	// PictureVersion is when the account's picture last changed, in milliseconds,
+	// and zero while it has none - the bar draws the initials then. The picture
+	// itself is GET /me/picture, asked for when this moves rather than carried on
+	// every answer to /me.
+	PictureVersion int64 `json:"pictureVersion"`
 }
 
 // RemindersResponse is what somebody chose to be reminded of: whether the last

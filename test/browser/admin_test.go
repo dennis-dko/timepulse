@@ -34,7 +34,7 @@ func TestAGrantedAdministratorIsNotOfferedTheDirectoryRun(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
@@ -72,7 +72,7 @@ func TestTheSettingsScreenFillsTheTelemetryCardAndTheOnesAfterIt(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
@@ -167,7 +167,7 @@ func TestTheDatabaseCardSaysWhereAConnectionWithoutASavedSettingComesFrom(t *tes
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
@@ -215,7 +215,7 @@ func TestTheConnectionCardNamesWhatIsRunningAndInventsNothing(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
@@ -263,7 +263,7 @@ func TestTheConnectionCardNamesWhatIsRunningAndInventsNothing(t *testing.T) {
 	p.settleWizard()
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
@@ -320,7 +320,7 @@ func TestTheVersionCardCanBeAskedToLookAgain(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-card", chromedp.ByID))
 
@@ -398,7 +398,7 @@ func TestTheDirectoryRolePickerOffersTheRolesAfterADraftComesBack(t *testing.T) 
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
@@ -415,7 +415,7 @@ func TestTheDirectoryRolePickerOffersTheRolesAfterADraftComesBack(t *testing.T) 
 	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#who", chromedp.ByID))
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
@@ -442,7 +442,7 @@ func TestTheDirectoryRolePickerIsNeverEmptyAndDefaultsToTheOrdinaryRole(t *testi
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
@@ -486,7 +486,7 @@ func TestTheDirectoryRolePickerOffersNoRoleThatAdministers(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 

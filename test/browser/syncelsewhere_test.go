@@ -29,7 +29,7 @@ func TestAnAdministratorWhoAlsoWorksIsToldWhereTheDirectoryRunIs(t *testing.T) {
 	openSettings := func() {
 		t.Helper()
 
-		p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+		p.run("open Settings", p.openFromTheAccount("admin"),
 			p.click(`#admin-tabs [data-card-tab="directory"]`),
 			chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
