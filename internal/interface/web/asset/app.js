@@ -21798,8 +21798,9 @@ function wireDockFading() {
     window.addEventListener(event, started, { passive: true });
   }
 
+  // Not a key typed into a field, which moves the caret rather than the page.
   window.addEventListener('keydown', (e) => {
-    if (SCROLLING_KEYS.has(e.key)) started();
+    if (SCROLLING_KEYS.has(e.key) && !e.target.closest?.('input, textarea, select, [contenteditable]')) started();
   });
 
   window.addEventListener('scroll', () => {

@@ -91,6 +91,21 @@ func TestOnAPhoneTheDockFadesWhileThePageScrollsAndComesBackAtRest(t *testing.T)
 		t.Error("the dock faded when the page scrolled itself, as it does under a press on the dock")
 	}
 
+	// A space typed into a field moves the caret, not the page, so the page
+	// scrolling itself just after it is still not somebody scrolling.
+	p.run("type a space into a field", chromedp.Evaluate(`(() => {
+		const field = document.createElement('input');
+		document.querySelector('section.view:not([hidden])').prepend(field);
+		field.focus();
+	})()`, nil), chromedp.KeyEvent(" "))
+	p.run("watch the dock after typing", chromedp.Evaluate(fadesWatched, nil))
+	p.run("the page scrolls itself after the space", chromedp.Evaluate(`window.scrollTo(0, 80)`, nil))
+	p.awaitJSON(read, &watched)
+
+	if watched.Faded {
+		t.Error("the dock faded when the page scrolled itself after a space was typed into a field")
+	}
+
 	// A finger drawn up the page.
 	p.run("watch the dock again", chromedp.Evaluate(fadesWatched, nil))
 	p.run("a finger scrolls", fingerDrawn(600, -240))
