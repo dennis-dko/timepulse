@@ -44,7 +44,7 @@ func TestEveryEvaluationLeavesAsAWorkbookToo(t *testing.T) {
 		{"overtime", "", "#year-card", "#year-xlsx", "#year-title", true},
 		{"calendar", "", "#absence-card", "#absence-xlsx", "#absence-card h2", false},
 	} {
-		p.run("open "+screen.view, p.click(`.tab[data-view="`+screen.view+`"]`))
+		p.run("open "+screen.view, p.openScreen(screen.view))
 		// Through the page's own opener, which leaves a screen without tabs as it is.
 		p.run("open its tab", chromedp.Evaluate(`openTheTabOf(document.querySelector('`+screen.button+`')); true`, nil))
 
@@ -82,7 +82,7 @@ func TestEveryEvaluationLeavesAsAWorkbookToo(t *testing.T) {
 		{"overtime", "#year-pdf", "#table-year tbody tr"},
 		{"calendar", "#absence-pdf", "#table-absences tbody tr"},
 	} {
-		p.run("open "+screen.view, p.click(`.tab[data-view="`+screen.view+`"]`))
+		p.run("open "+screen.view, p.openScreen(screen.view))
 		p.run("open its tab", chromedp.Evaluate(`openTheTabOf(document.querySelector('`+screen.button+`')); true`, nil))
 		p.atRest()
 

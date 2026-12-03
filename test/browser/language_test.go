@@ -193,7 +193,7 @@ func checkGermanEverywhere(t *testing.T, signIn func(*page)) {
 
 	p.chooseLanguage("de")
 
-	p.waitForText("#tabs", "Einstellungen")
+	p.waitForText("#account-places", "Einstellungen")
 
 	// Every view, because a tab nobody opened is a tab nobody looked at - and the
 	// spreadsheet cards in particular are built by the script rather than written
@@ -209,7 +209,7 @@ func checkGermanEverywhere(t *testing.T, signIn func(*page)) {
 	}
 
 	for _, view := range views {
-		p.run("open "+view, p.click(`.tab[data-view="`+view+`"]`),
+		p.run("open "+view, p.openScreen(view),
 			chromedp.WaitVisible(`#view-`+view, chromedp.ByID))
 
 		var untranslated []string

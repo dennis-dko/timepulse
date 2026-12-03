@@ -17,14 +17,20 @@ import (
 //
 // One line, as the design the maintainer chose on 2026-11-27 has it: the title
 // at the left, the places to go beside it and the account at the right. Where
-// the places to go do not fit there - nine of them on a laptop - they take a line
-// of their own, centred under a centred title, which is what the bar always did.
-// fitTheBar decides by measuring, so this asks the browser rather than a width.
+// the places to go do not fit there - the eight of an account that also
+// administers, on a laptop - they take a line of their own, centred under a
+// centred title, which is what the bar always did. fitTheBar decides by
+// measuring, so this asks the browser rather than a width.
 func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
-	p.readyWorker()
+	p.readyAdmin()
+	p.createAccount(t, "both@example.com", "a-long-enough-password", "user-admin")
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("both@example.com", "a-long-enough-password")
+	p.waitGone("#login-screen")
+	p.settleWelcome()
 
 	type box struct {
 		Left   float64 `json:"left"`
@@ -108,7 +114,7 @@ func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 			height(bar.Title), height(bar.Tabs), height(bar.Who))
 	}
 
-	// A laptop: seven places beside the title and the account do not fit, so they
+	// A laptop: eight places beside the title and the account do not fit, so they
 	// take a line of their own, centred, under a title in the middle.
 	p.run("a laptop", chromedp.EmulateViewport(1000, 800))
 	read("1000px")
@@ -254,10 +260,10 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		};
 	})())`, &shown)
 
-	// However many this account may see - an administrator has four, somebody who
-	// books time has more. The claim is about how they are laid out, not how many
-	// there are.
-	if shown.Count < 3 {
+	// However many this account may see - an administrator has two since My
+	// account and Settings went behind the round mark, somebody who books time
+	// has more. The claim is about how they are laid out, not how many there are.
+	if shown.Count < 2 {
 		t.Fatalf("the menu holds %d points", shown.Count)
 	}
 

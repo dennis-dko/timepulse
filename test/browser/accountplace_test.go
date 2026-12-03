@@ -121,3 +121,21 @@ func TestMyAccountAndSettingsAreBehindThePicture(t *testing.T) {
 	p.run("open My account from the menu", p.openFromTheAccount("settings"))
 	p.waitShown("#view-settings")
 }
+
+// openScreen opens a screen as somebody does: from the account's menu where it
+// is one of the account's own places, and from the bar otherwise.
+func (p *page) openScreen(view string) chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		var own bool
+
+		if err := chromedp.Evaluate(`Boolean(document.querySelector('#account-places .tab[data-view="`+view+`"]'))`, &own).Do(ctx); err != nil {
+			return err
+		}
+
+		if own {
+			return p.openFromTheAccount(view).Do(ctx)
+		}
+
+		return p.click(`.tab[data-view="` + view + `"]`).Do(ctx)
+	})
+}

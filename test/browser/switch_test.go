@@ -32,7 +32,7 @@ func TestEveryOnOffControlIsASwitch(t *testing.T) {
 	views := []string{"users", "roles", "settings", "admin"}
 
 	for _, view := range views {
-		p.run("open "+view, p.click(`.tab[data-view="`+view+`"]`))
+		p.run("open "+view, p.openScreen(view))
 		p.settleWelcome()
 
 		var stray []string

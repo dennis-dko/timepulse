@@ -118,7 +118,8 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 		};
 	})())`, &more)
 
-	if want := []string{"overtime", "projects", "report", "settings"}; !slices.Equal(more.Places, want) || !more.Above {
+	// My account is behind the account's round mark since 2026-12-03, not in More.
+	if want := []string{"overtime", "projects", "report"}; !slices.Equal(more.Places, want) || !more.Above {
 		t.Errorf("More opens %v (between the bar and the dock: %v), want %v there", more.Places, more.Above, want)
 	}
 
