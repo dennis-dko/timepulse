@@ -385,9 +385,12 @@ body {
 /* The round at the head is the telephone's, where More's sheet carries the
    account; under the round on the bar it would repeat what was just pressed. */
 .account-head-mark { display: none; }
-/* The account's controls at the foot of More's sheet, which is a telephone's:
-   empty on a wide screen, where they are under the round on the bar. */
-.sheet-account:empty { display: none; }
+/* The account's controls at the foot of More's sheet, which is a telephone's.
+   Hidden on a wide screen even while it holds them: the page is told of a new
+   width a moment after the window has it, and until placeTheAccount has moved
+   them back under the round they stood in the bar's row of places, where a
+   press meant for one landed on nothing once they moved. */
+.sheet-account { display: none; }
 .dock-account { display: none; }
 
 .account:has(> .who[data-initials]) .account-head { display: flex; }
@@ -4226,7 +4229,7 @@ a.tab {
   #tabs > .account-head .account-head-mark[data-initials]::before { content: attr(data-initials) / ""; }
   #tabs > .account-head .account-head-mark[data-picture] { background: var(--surface); }
   #tabs > .account-head .account-head-mark[data-picture]::before { content: none; }
-  .sheet-account {
+  .sheet-account:not(:empty) {
     border-top: 1px solid var(--border);
     display: flex;
     flex-direction: column;

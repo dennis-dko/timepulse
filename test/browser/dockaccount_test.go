@@ -106,6 +106,34 @@ func TestOnAPhoneTheAccountStandsInTheDockAndOpensWithThePlaces(t *testing.T) {
 				.every((part) => menu.contains(document.querySelector(part)));
 	})())`, "true")
 
+	// In that moment the account still stands where a telephone keeps it, and
+	// nothing of it may be drawn in the bar's row of places: a press meant for
+	// one of its controls there landed on nothing once the report moved it under
+	// the round. The moment is made rather than waited for, by the page placing
+	// the account as for a telephone while the window is wide.
+	p.run("go to the time entries", p.openScreen("timesheets"))
+	p.run("place the account as for a telephone", chromedp.Evaluate(`(() => {
+		Object.defineProperty(TELEPHONE, 'matches', { value: true, configurable: true });
+		placeTheAccount();
+		delete TELEPHONE.matches;
+	})()`, nil))
+
+	var drawn []string
+
+	p.run("look for the account on the bar", chromedp.Evaluate(
+		`['#account-head', '#account-places', '#theme-picker', '#language-picker', '#logout']
+			.filter((part) => document.querySelector(part).checkVisibility())`, &drawn))
+
+	if len(drawn) > 0 {
+		t.Errorf("on a wide screen, before the width's change was reported, the bar drew %v from More's sheet", drawn)
+	}
+
+	p.run("open My account from the round", p.openFromTheAccount("settings"))
+
+	if view := p.currentView(); view != "settings" {
+		t.Errorf("the round opened %q while the account still stood as for a telephone; want My account", view)
+	}
+
 	p.run("a telephone again", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
 	p.waitEvaluates("the account in More's sheet again",
 		`String(document.querySelector('#sheet-account').contains(document.querySelector('#logout')))`, "true")
