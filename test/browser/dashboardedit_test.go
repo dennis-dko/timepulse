@@ -15,9 +15,10 @@ import (
 
 // TestTheTilesAreArrangedOnlyWhileTheDashboardIsBeingCustomized walks the
 // greeting's tiles through the way they are arranged now: nothing to arrange
-// them with until "Customize dashboard" is pressed, and what a put-away said kept
-// for a screen reader rather than written under the tiles. That the link itself
-// is always shown is TestALinkStandsOutWhereverThePointerIs.
+// them with until "Customize dashboard" is pressed, that link itself only where
+// the pointer or the keyboard is - and always on a touch screen, which has no
+// pointer resting anywhere - and what a put-away said kept for a screen reader
+// rather than written under the tiles.
 //
 // Every tile carried its handle and its cross all the time, with a paragraph on
 // how to use them under the tiles, on a screen somebody opens to read figures.
@@ -37,6 +38,12 @@ func TestTheTilesAreArrangedOnlyWhileTheDashboardIsBeingCustomized(t *testing.T)
 			t.Errorf("%s is on screen before anybody asked to customize the dashboard", arranging)
 		}
 	}
+
+	p.pointAt("#site-footer")
+	p.waitForOpacity("#dashboard-edit", "0")
+
+	p.pointAt("#dashboard")
+	p.waitForOpacity("#dashboard-edit", "1")
 
 	p.run("customize the dashboard", p.click("#dashboard-edit"))
 
@@ -84,6 +91,27 @@ func TestTheTilesAreArrangedOnlyWhileTheDashboardIsBeingCustomized(t *testing.T)
 			t.Errorf("%s is still on screen once customizing is done", arranging)
 		}
 	}
+
+	// The keyboard reaches it where the pointer is not.
+	p.pointAt("#site-footer")
+	p.waitForOpacity("#dashboard-edit", "0")
+	p.run("reach it from the keyboard", chromedp.KeyEvent(kb.Tab),
+		chromedp.Evaluate(`document.querySelector('#dashboard-edit').focus()`, nil))
+	p.waitForOpacity("#dashboard-edit", "1")
+
+	// A touch screen has no pointer resting on the tiles.
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch),
+		chromedp.Evaluate(`document.activeElement.blur()`, nil))
+
+	var touch bool
+
+	p.run("is it a touch screen", chromedp.Evaluate(`matchMedia('(hover: none)').matches`, &touch))
+
+	if !touch {
+		t.Fatal("the telephone is not told it has no pointer to hover with, so this proves nothing")
+	}
+
+	p.waitForOpacity("#dashboard-edit", "1")
 }
 
 // pointAt moves the mouse to the middle of what selector names.
