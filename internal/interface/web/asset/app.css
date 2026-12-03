@@ -438,10 +438,16 @@ body {
   width: 22px;
 }
 
-.app-title:hover,
 .app-title:focus-visible {
   background: var(--bg);
   border-color: var(--border);
+}
+
+@media (hover: hover) {
+  .app-title:hover {
+    background: var(--bg);
+    border-color: var(--border);
+  }
 }
 
 /* On the wide bar the title is the one thing that may be squeezed, and it is
@@ -465,8 +471,11 @@ body {
   }
 }
 
-.app-title:hover .app-mark,
 .app-title:focus-visible .app-mark { opacity: 1; }
+
+@media (hover: hover) {
+  .app-title:hover .app-mark { opacity: 1; }
+}
 
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 
@@ -589,7 +598,9 @@ html[data-viewing-for] [data-own-only] { display: none !important; }
   width: 16px;
 }
 
-.tab:hover { color: var(--text); }
+@media (hover: hover) {
+  .tab:hover { color: var(--text); }
+}
 
 .tab[aria-current="true"] {
   background: var(--neon);
@@ -769,8 +780,9 @@ input, select {
   width: 100%;
 }
 
-input:hover:not(:focus, :disabled, [readonly]),
-select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+@media (hover: hover) {
+  input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+}
 
 input:disabled, select:disabled {
   cursor: not-allowed;
@@ -998,18 +1010,38 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
   color: #fff;
 }
 
-button:hover { filter: brightness(1.08); }
+/* Every hover look is for a pointer that hovers, and a test holds app.css to
+   that. A telephone keeps what was tapped hovered until something else is
+   touched, so the look stayed on after the finger had lifted: in the dark theme
+   a secondary button stood grey with white words, which the maintainer found on
+   2026-12-02. A finger gets the press below instead, which ends with the press. */
+@media (hover: hover) {
+  button:hover { filter: brightness(1.08); }
 
-/* And lifted a pixel, floating as in the example the maintainer chose - asked
-   for on 2026-12-01, when a button only grew lighter under the pointer. Not one
-   that is turned off, and not where somebody asked for less motion. */
+  /* And lifted a pixel, floating as in the example the maintainer chose - asked
+     for on 2026-12-01, when a button only grew lighter under the pointer. Not
+     one that is turned off, and not where somebody asked for less motion. */
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  button:hover { transform: none; }
+}
+
+/* A press gives a little under the finger or the mouse while it is down, and
+   leaves nothing behind once it is let go; the quieter buttons are tinted in
+   the accent as well, see button.secondary:active. The maintainer's choice on
+   2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
-  transform: translateY(-1px);
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):active {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:hover { transform: none; }
+  button:active { transform: none; }
 }
 
 button:disabled {
@@ -1027,14 +1059,23 @@ button.link {
 
 /* A link that is a button lights up behind its words under the pointer, the
    one cue it has that it does something rather than going somewhere. */
-button.link:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  filter: none;
+@media (hover: hover) {
+  button.link:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    filter: none;
+  }
 }
 
 button.link.danger { color: var(--danger); }
 
-button.link.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+@media (hover: hover) {
+  button.link.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+}
+
+/* And while it is pressed, which is the one cue a finger gets. */
+button.link:active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+button.link.danger:active { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 
 /* A solid button for the destructive answer in a dialog.
  *
@@ -1352,12 +1393,17 @@ th.sortable::after {
   transform: translateY(-50%);
 }
 
-th.sortable:hover::after,
 th.sortable:focus-within::after { opacity: 0.45; }
+
+@media (hover: hover) {
+  th.sortable:hover::after { opacity: 0.45; }
+}
 
 th.sortable[aria-sort="ascending"]::after { content: '\2191'; opacity: 1; }
 th.sortable[aria-sort="descending"]::after { content: '\2193'; opacity: 1; }
-th.sortable:hover { color: var(--text); }
+@media (hover: hover) {
+  th.sortable:hover { color: var(--text); }
+}
 
 .sort-toggle {
   background: transparent;
@@ -1468,7 +1514,9 @@ td.text { min-width: 9em; }
     box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%);
   }
 
-  tbody tr.clickable:hover td.actions { background: var(--bg); }
+  @media (hover: hover) {
+    tbody tr.clickable:hover td.actions { background: var(--bg); }
+  }
   tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--glass-pinned)); }
 }
 
@@ -1604,7 +1652,9 @@ tbody tr:last-child td { border-bottom: none; }
 /* A row that opens its entry for editing. The pointer and the hover are the only
    sign it is more than text, since a table row cannot carry the cue a button has. */
 tbody tr.clickable { cursor: pointer; }
-tbody tr.clickable:hover { background: var(--bg); }
+@media (hover: hover) {
+  tbody tr.clickable:hover { background: var(--bg); }
+}
 
 tbody tr.clickable:focus-visible {
   background: var(--bg);
@@ -1740,8 +1790,11 @@ body:has(.form-overlay) { overflow: hidden; }
   white-space: nowrap;
 }
 
-.export-menu > button.link:hover,
 .export-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+@media (hover: hover) {
+  .export-menu > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
 
 /* No box at all while there is nothing to count. An empty flex box is still a
    box the margins round it cannot collapse through, and it stood every card's
@@ -1884,8 +1937,11 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   width: 16px;
 }
 
-.toast-close:hover,
 .toast-close:focus-visible { background: var(--bg); color: var(--text); }
+
+@media (hover: hover) {
+  .toast-close:hover { background: var(--bg); color: var(--text); }
+}
 
 /* The time left, running down along the foot in the neon; held while it is
    being read. */
@@ -1951,10 +2007,16 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   top: calc(50% - 2px);
 }
 
-.who:hover,
 .who[aria-expanded="true"] {
   background: var(--bg);
   border-color: var(--border);
+}
+
+@media (hover: hover) {
+  .who:hover {
+    background: var(--bg);
+    border-color: var(--border);
+  }
 }
 
 /* Where the bar has room to spare an ordinary account is no longer cut: at 12em
@@ -2061,7 +2123,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   text-decoration: underline;
 }
 
-.link-button:hover { color: var(--text); }
+@media (hover: hover) {
+  .link-button:hover { color: var(--text); }
+}
 
 
 /* The notices that report a state stay under the top bar rather than scrolling
@@ -2156,11 +2220,10 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   padding-top: var(--button-space, 12px);
 }
 
-/* Every answer that is not the form's own: a tint of the text rather than a box
-   inside a border, which beside a field read as one more field. Darker under the
-   pointer and darker still while it is pressed, so a click is seen to land. */
 /* The quieter buttons float as glass: let partly through, softened, a fine
-   line round them and a sheen along the top. */
+   line round them and a sheen along the top. A tint of the text under the
+   pointer, and while pressed a tint of the accent, so a press is seen to land
+   and cannot be taken for a chosen tab, which is the full neon. */
 button.secondary {
   backdrop-filter: blur(10px);
   background: var(--glass);
@@ -2169,12 +2232,18 @@ button.secondary {
   color: var(--text);
 }
 
-button.secondary:hover {
-  background: color-mix(in srgb, var(--text) 8%, var(--glass));
-  filter: none;
+@media (hover: hover) {
+  button.secondary:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--glass));
+    filter: none;
+  }
 }
 
-button.secondary:active { background: color-mix(in srgb, var(--text) 14%, var(--glass)); }
+button.secondary:active,
+.screen-tab:not([aria-selected="true"]):active {
+  background: color-mix(in srgb, var(--accent) 26%, var(--glass));
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
 
 /* The tabs of the long screens.
 
@@ -2203,9 +2272,11 @@ button.secondary:active { background: color-mix(in srgb, var(--text) 14%, var(--
   padding: 0 18px;
 }
 
-.screen-tab:hover {
-  background: color-mix(in srgb, var(--text) 8%, var(--glass));
-  filter: none;
+@media (hover: hover) {
+  .screen-tab:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--glass));
+    filter: none;
+  }
 }
 
 .screen-tab[aria-selected="true"] {
@@ -2592,7 +2663,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 32px;
 }
 
-.date-open:hover { background: none; color: var(--text); filter: none; }
+@media (hover: hover) {
+  .date-open:hover { background: none; color: var(--text); filter: none; }
+}
 
 /* A finger, not a mouse. 30x32 is comfortable with a pointer and small for a
  * thumb, so on anything without a fine pointer the target grows to the size a
@@ -2660,7 +2733,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .cal-day.outside { opacity: .35; }
 
 .cal-day.has-entries { cursor: pointer; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.cal-day.has-entries:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); filter: none; }
+@media (hover: hover) {
+  .cal-day.has-entries:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); filter: none; }
+}
 
 .cal-day.today { outline: 2px solid var(--accent); outline-offset: -1px; }
 
@@ -2910,8 +2985,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   padding: 2px;
 }
 
-.logo-use-button:hover,
 .logo-use-button:focus-visible { border-color: var(--accent); }
+
+@media (hover: hover) {
+  .logo-use-button:hover { border-color: var(--accent); }
+}
 
 /* Where the choosing happens. The image is shown as large as the card allows,
    because the part being aimed at is often a mark a few percent of the whole. */
@@ -3014,7 +3092,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 
 .site-footer a { color: var(--accent); text-decoration: none; }
-.site-footer a:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .site-footer a:hover { text-decoration: underline; }
+}
 
 /* The two corners. Taken out of the flow so the branding stays centred in the
    footer rather than being shoved off-centre by whatever they happen to hold,
@@ -3063,8 +3143,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 18px;
 }
 
-.footer-corner:hover svg,
 .footer-corner:focus-visible svg { fill: var(--accent); }
+
+@media (hover: hover) {
+  .footer-corner:hover svg { fill: var(--accent); }
+}
 
 /* Narrow enough that a corner would overlap wrapped branding text: put both
    corners back in the flow, the mark first and the version on its own last
@@ -3285,7 +3368,9 @@ input[type="file"] { border: none; background: none; box-shadow: none; padding: 
   width: auto;
 }
 
-.password-toggle:hover { color: var(--text); filter: none; }
+@media (hover: hover) {
+  .password-toggle:hover { color: var(--text); filter: none; }
+}
 
 /* The slash marks the state the field is *in*, so it shows while the password
  * is readable - which is the state worth noticing across a shared desk. */
@@ -3330,9 +3415,11 @@ a.tab {
   text-decoration: none;
 }
 
-a.tab:hover {
-  color: var(--accent);
-  text-decoration: underline;
+@media (hover: hover) {
+  a.tab:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 
 /* The one link that stands under a sentence rather than beside a button or a
@@ -3540,7 +3627,9 @@ a.tab:hover {
   user-select: none;
 }
 
-.log-levels label:hover { border-color: var(--accent); }
+@media (hover: hover) {
+  .log-levels label:hover { border-color: var(--accent); }
+}
 
 /* :has so the chip itself shows the state. Where it is unsupported the
    checkbox is still visible inside the chip, so nothing becomes unusable. */
@@ -3975,10 +4064,16 @@ a.tab:hover {
     width: 1px;
   }
 
-  .who[data-initials]:hover,
   .who[data-initials][aria-expanded="true"] {
     background: var(--neon);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  @media (hover: hover) {
+    .who[data-initials]:hover {
+      background: var(--neon);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
   }
 
   /* Under the initials, from the bar's right edge, and headed by the name and
@@ -4200,8 +4295,11 @@ input[readonly]:focus, textarea[readonly]:focus {
   width: 12px;
 }
 
-.tile-grip:hover,
 .tile-grip:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
+
+@media (hover: hover) {
+  .tile-grip:hover { background: var(--quiet); color: var(--text); filter: none; }
+}
 
 /* The eye a tile is put away with, beside its handle and the same height: open
    on a tile on the greeting, closed on one put away, the pair of a switch. */
@@ -4220,8 +4318,11 @@ input[readonly]:focus, textarea[readonly]:focus {
 
 .dashboard-area.editing .tile.put-away .tile-hide { visibility: hidden; }
 
-.tile-hide:hover,
 .tile-hide:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
+
+@media (hover: hover) {
+  .tile-hide:hover { background: var(--quiet); color: var(--text); filter: none; }
+}
 
 /* The handles and the eyes only while the dashboard is being customized: the
    screen is opened to read figures, and arranging them is the exception. */
