@@ -3986,8 +3986,13 @@ a.tab {
     padding: 0 4px;
     position: fixed;
     right: 12px;
+    transition: opacity 220ms ease;
     z-index: 32;
   }
+
+  /* Faded out while the page is scrolled and back once it rests, and out of a
+     press's way while it is gone - see wireDockFading. */
+  .dock.faded { opacity: 0; pointer-events: none; }
 
   .dock-item,
   .dock-clock {

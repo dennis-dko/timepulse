@@ -21760,6 +21760,61 @@ function wireDock() {
   $('#dock-clock')?.addEventListener('click', pressTheDockClock);
 }
 
+/** DOCK_REST_MS is how long the page has to be still before the dock comes back. */
+const DOCK_REST_MS = 450;
+
+/** DOCK_GESTURE_MS is how soon after a finger, a wheel or a key a scroll counts as theirs. */
+const DOCK_GESTURE_MS = 600;
+
+/** The keys that scroll a page, which are a scroll somebody started as a finger is. */
+const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+
+/**
+ * wireDockFading fades the dock out while somebody scrolls the page and back in
+ * once the page has come to rest - asked for by the maintainer on 2026-12-03, for
+ * a telephone and the app, so that what is being scrolled to is not read through
+ * the dock.
+ *
+ * A scroll somebody started, and the glide that carries on after the finger has
+ * left the glass: never one the page makes itself, bringing a card into view or
+ * a new screen to its top - which every press on the dock does, so the dock went
+ * out and came back under the very finger that had pressed it. Only where the
+ * dock is drawn, which is a telephone's width; not while More's sheet is open,
+ * whose own list is what moves then; and not for somebody whose system asks for
+ * less motion, for whom a dock coming and going with every scroll is exactly the
+ * motion they asked to be spared - for them it stays.
+ */
+function wireDockFading() {
+  const dock = $('#dock');
+  if (!dock) return;
+
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let gesture = -Infinity;
+  let rest = null;
+
+  const started = () => { gesture = performance.now(); };
+
+  for (const event of ['touchstart', 'touchmove', 'wheel']) {
+    window.addEventListener(event, started, { passive: true });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (SCROLLING_KEYS.has(e.key)) started();
+  });
+
+  window.addEventListener('scroll', () => {
+    if (calm.matches || navigationMenuIsOpen() || !dock.checkVisibility()) return;
+
+    // Faded already means this is the same scroll gliding on.
+    if (!dock.classList.contains('faded') && performance.now() - gesture > DOCK_GESTURE_MS) return;
+
+    dock.classList.add('faded');
+
+    clearTimeout(rest);
+    rest = setTimeout(() => dock.classList.remove('faded'), DOCK_REST_MS);
+  }, { passive: true });
+}
+
 /**
  * pressTheDockClock leads to the stopwatch, and on it presses the card's Start
  * or Stop and book. The card's own button rather than a request of its own, so
@@ -23123,6 +23178,7 @@ async function init() {
     });
     wireNavigationMenu();
     wireDock();
+    wireDockFading();
     wireAccountMenu();
     wireAccountPlacing();
     wireBannerSentences();
