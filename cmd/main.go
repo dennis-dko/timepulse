@@ -1105,6 +1105,10 @@ func main() {
 		setupHandler = setupHandler.FromInstaller(installerToken, sessions)
 	}
 
+	// What this binary's migrations say about a database, which a connection is
+	// measured against before it is saved or restarted into.
+	chain := appconfig.NewChain(migration.Versions())
+
 	handlers := v1.Handlers{
 		Auth: rest.NewAuthHandler(sessions, authorizer, instanceName, instanceTimezone).
 			WithMaintenance(maintenanceState).
@@ -1138,14 +1142,16 @@ func main() {
 		Setup:      setupHandler,
 		Logs:       rest.NewLogHandler(logs, authorizer),
 		Restart: rest.NewRestartHandler(settingsService, authorizer, cfg, ds, applyLogLevel != nil, fileTelemetry).
-			WithFileSchedule(fileSchedule),
+			WithFileSchedule(fileSchedule).
+			WithMigrationChain(chain),
 		Update: rest.NewUpdateHandler(authorizer,
 			selfupdate.New(cfg.UpdateFeed, cfg.UpdateToken), hub, version, cfg.UpdateCheck).
 			// Present only where the deployment added the overlay that runs it;
 			// see deploy/compose.update.yaml for what that grants and why the
 			// application is not the thing granted it.
 			WithImageUpdater(imageupdate.New(os.Getenv("TIMEPULSE_UPDATE_REQUESTS"))).
-			WithConnection(ds),
+			WithConnection(ds).
+			WithMigrationChain(chain),
 		Backups:    rest.NewBackupHandler(backups, authorizer),
 		Timers:     rest.NewTimerHandler(timers, authorizer, instanceTimezone),
 		Schedules:  rest.NewScheduleHandler(workWeeks, authorizer),
@@ -1177,6 +1183,7 @@ func main() {
 			WithAnnouncements(hub).
 			WithLiveLogLevel(applyLogLevel, logs.Level).
 			WithRunningConnection(ds).
+			WithMigrationChain(chain).
 			WithFileTelemetry(fileTelemetry).
 			WithFileSchedule(fileSchedule).
 			WithOpenIDCheck(openIDSignIn.Check),

@@ -1046,6 +1046,63 @@ func SharedDatabase(t *testing.T) string {
 	return filepath.Join(tempdir.New(t), "shared")
 }
 
+// Elsewhere is a database beside an instance's own, for a case that points the
+// settings card at it.
+type Elsewhere struct {
+	// Card is the connection as the settings card names it, password included.
+	Card map[string]any
+
+	// DB is the database itself, to put something in before the card is pointed
+	// at it.
+	DB *sql.DB
+}
+
+// AnotherDatabase makes a database nothing has migrated beside the instance's
+// own - a SQLite file in a folder of its own, or a database of its own on the
+// server the suite is pointed at - so that a case can ask what the settings card
+// makes of what it holds on every dialect the suite runs on.
+func AnotherDatabase(t *testing.T) Elsewhere {
+	t.Helper()
+
+	dialect := "sqlite"
+	name := filepath.Join(tempdir.New(t), "elsewhere")
+	card := map[string]any{"dialect": dialect, "name": name}
+	conn := "file:" + name + ".db"
+
+	if dsn := os.Getenv(DSNEnv); dsn != "" {
+		var env []string
+
+		env, dialect, conn = serverEnv(t, dsn)
+		card = map[string]any{"dialect": dialect}
+
+		fields := map[string]string{
+			"DB_HOST": "host", "DB_PORT": "port", "DB_USER": "user",
+			"DB_PASSWORD": "password", "DB_NAME": "name", "DB_SSL_MODE": "sslMode",
+		}
+
+		for _, variable := range env {
+			key, value, _ := strings.Cut(variable, "=")
+			if field, ok := fields[key]; ok {
+				card[field] = value
+			}
+		}
+	}
+
+	db, err := sql.Open(dialect, conn)
+	if err != nil {
+		t.Fatalf("cannot open another %s database: %v", dialect, err)
+	}
+
+	// Registered after the database's own removal, so it runs before it.
+	t.Cleanup(func() { _ = db.Close() })
+
+	if err := db.Ping(); err != nil {
+		t.Fatalf("cannot reach another %s database: %v", dialect, err)
+	}
+
+	return Elsewhere{Card: card, DB: db}
+}
+
 // SharedServerDatabase is SharedDatabase's counterpart on the server the suite
 // is pointed at: the DB_* variables of a database of its own that two instances
 // started by one test can both be given, and nil where the suite runs on SQLite.

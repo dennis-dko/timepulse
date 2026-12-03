@@ -348,32 +348,45 @@ func ProbeDatasource(ctx context.Context, ds Datasource) error {
 		return err
 	}
 
-	driver, dsn, err := driverDSN(ds)
+	db, err := openAndProbe(ctx, ds)
 	if err != nil {
 		return err
 	}
 
-	db, err := sql.Open(driver, dsn)
+	return db.Close()
+}
+
+// openAndProbe opens the connection and runs a trivial query, and hands the
+// connection back open for whoever has more to ask of it.
+func openAndProbe(ctx context.Context, ds Datasource) (*sql.DB, error) {
+	driver, dsn, err := driverDSN(ds)
 	if err != nil {
-		return fmt.Errorf("cannot open the connection: %w", err)
+		return nil, err
 	}
 
-	defer func() { _ = db.Close() }()
+	db, err := sql.Open(driver, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("cannot open the connection: %w", err)
+	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
 	if err := db.PingContext(probeCtx); err != nil {
-		return fmt.Errorf("cannot reach the database: %w", err)
+		_ = db.Close()
+
+		return nil, fmt.Errorf("cannot reach the database: %w", err)
 	}
 
 	// A ping can succeed against a server while the named database is missing
 	// or unreadable, so a real statement is issued too.
 	if _, err := db.ExecContext(probeCtx, "SELECT 1"); err != nil {
-		return fmt.Errorf("connected, but the database is not usable: %w", err)
+		_ = db.Close()
+
+		return nil, fmt.Errorf("connected, but the database is not usable: %w", err)
 	}
 
-	return nil
+	return db, nil
 }
 
 // testTimeout keeps an unreachable host from holding the request open.
@@ -424,7 +437,7 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 
 	switch strings.ToLower(ds.Dialect) {
 	case "sqlite":
-		return "sqlite", fmt.Sprintf("file:%s.db", strings.TrimSuffix(ds.Name, ".db")), nil
+		return "sqlite", "file:" + sqliteFile(ds), nil
 	case "postgres":
 		sslMode := ds.SSLMode
 		if sslMode == "" {

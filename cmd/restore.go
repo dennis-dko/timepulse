@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
 
 	"gofr.dev/pkg/gofr"
@@ -16,10 +15,9 @@ import (
 )
 
 // newestSchema is the newest migration this binary carries, which the installer
-// holds an uploaded backup's schema to. The chain is the same for every dialect;
-// only what each step runs differs.
+// holds an uploaded backup's schema to.
 func newestSchema() int64 {
-	return slices.Max(slices.Collect(maps.Keys(migration.All(sqldb.DialectSQLite))))
+	return slices.Max(migration.Versions())
 }
 
 // restoreRequest is the backup the installer was given and what came with it:

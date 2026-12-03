@@ -78,6 +78,10 @@ type UpdateHandler struct {
 	// running is the connection this process opened; see WithConnection.
 	running appconfig.Datasource
 
+	// chain is what this binary's migrations say about a database; see
+	// WithMigrationChain.
+	chain appconfig.Chain
+
 	// awaitingImage is set from the moment a request for an image is written
 	// until its answer has been read. The updater marks itself running only once
 	// it takes the request, up to three seconds later, and a press in that gap
@@ -103,6 +107,15 @@ func (h *UpdateHandler) WithImageUpdater(images *imageupdate.Updater) *UpdateHan
 // image asks after before the container is recreated; see theNextStartWouldStart.
 func (h *UpdateHandler) WithConnection(running appconfig.Datasource) *UpdateHandler {
 	h.running = running
+
+	return h
+}
+
+// WithMigrationChain attaches what this binary's migrations say about a
+// database, which the update asks of the next start's before replacing the
+// process; see theNextStartWouldStart.
+func (h *UpdateHandler) WithMigrationChain(chain appconfig.Chain) *UpdateHandler {
+	h.chain = chain
 
 	return h
 }
@@ -569,7 +582,7 @@ func (h *UpdateHandler) Apply(c *gofr.Context) (any, error) {
 	// install ends in a restart - at once where the platform can do it, and the
 	// page asks for it - and one into a database that does not answer is refused,
 	// which left the announcement standing on every screen.
-	if err := theNextStartWouldStart(c, h.running); err != nil {
+	if _, err := theNextStartWouldStart(c, h.running, h.chain); err != nil {
 		return nil, err
 	}
 
@@ -650,7 +663,7 @@ func (h *UpdateHandler) askForTheImage(c *gofr.Context, version string) (any, er
 	// removes the image it replaced without looking at whether the new one comes
 	// up, so a container that cannot reach its database would go round its
 	// restart policy for good with the old image already gone.
-	if err := theNextStartWouldStart(c, h.running); err != nil {
+	if _, err := theNextStartWouldStart(c, h.running, h.chain); err != nil {
 		return nil, err
 	}
 

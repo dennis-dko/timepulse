@@ -68,9 +68,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 		// formatting model.RoleUser onto one formatting a column type, and stayed
 		// green the whole way.
 		{
-			reference: "internal/infrastructure/persistence/migration/migration.go:1485",
+			reference: "internal/infrastructure/persistence/migration/migration.go:1496",
 			resolved:  "internal/infrastructure/persistence/migration/migration.go",
-			line:      1485,
+			line:      1496,
 			contains:  "WHERE name = '%s') WHERE role_id IS NULL",
 		},
 		{
@@ -80,9 +80,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "const configLocation",
 		},
 		{
-			reference: "restart_handler.go:488",
+			reference: "restart_handler.go:510",
 			resolved:  "internal/interface/api/v1/rest/restart_handler.go",
-			line:      488,
+			line:      510,
 			contains:  "time.Sleep(",
 		},
 		{
