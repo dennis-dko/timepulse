@@ -78,7 +78,6 @@ var namedOnPurpose = map[string]string{
 	// Somebody else's names.
 	"initMetricsServer":  "GoFr's, which metricsPort mirrors",
 	"toLocale":           "the prefix of the JavaScript toLocale* methods",
-	"checkVisibility":    "a DOM method",
 	"getFromStringItem":  "excelize's, where the spilled shared string is read",
 	"sharedStringItem":   "excelize's",
 	"userAccountControl": "Active Directory's attribute, which a sign-in asks for by name",
