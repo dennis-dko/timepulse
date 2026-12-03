@@ -183,10 +183,9 @@ func ManagerPermissions() []string {
 // AdministeringPermissions are the rights that amount to the installation:
 // settings:manage is it, roles:write can tick it on a role, and users:write can
 // hand that role - or the admin role itself - to any account, its holder's own
-// included. A role holding any of them is not handed to an account nobody chose
-// one by one: the directory's default role may hold none of them, and a
-// directory entry naming the address of a local account that holds one does not
-// take that account over.
+// included. A directory entry naming the address of a local account that holds
+// one does not take that account over. The directory's default role is held to
+// more than these: it may hold none of SystemAdminPermissions.
 func AdministeringPermissions() []string {
 	return []string{PermSettingsManage, PermRoleWrite, PermUserWrite}
 }
