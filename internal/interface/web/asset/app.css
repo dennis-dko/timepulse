@@ -4349,11 +4349,26 @@ input[readonly]:focus, textarea[readonly]:focus {
    screen is opened to read figures, and arranging them is the exception. */
 .dashboard-area:not(.editing) :is(.tile-grip, .tile-hide) { display: none; }
 
-/* "Customize dashboard", at the right above the tiles, and always there. It
-   came up only where the pointer or the keyboard was, which kept it out of the
-   way and out of sight; the maintainer asked on 2026-12-02 for it to stand out
-   instead. While customizing it says Done. */
+/* "Customize dashboard", at the right above the tiles. Where a pointer can rest
+   it comes up where the pointer or the keyboard is and stays out of the way
+   otherwise - transparent rather than gone, so Tab still reaches it and shows
+   it - and once up it stands out as the chip every link is. A touch screen has
+   no pointer resting on the tiles, so there it is always shown, and while
+   customizing it says Done and stays. The maintainer asked on 2026-12-02 for it
+   always shown, and the same day for it back under the pointer, standing out. */
 .dashboard-bar { display: flex; justify-content: flex-end; margin-bottom: var(--button-space, 12px); }
+
+#dashboard-edit { transition: opacity 0.15s ease; }
+
+/* The keyboard's focus rather than any: a button keeps the focus a click gave it,
+   and the link stayed up after Done was clicked and the pointer had left. */
+@media (hover: hover) {
+  .dashboard-area:not(.editing, :hover, :has(:focus-visible)) #dashboard-edit { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dashboard-edit { transition: none; }
+}
 
 /* Read by a screen reader and drawn nowhere: what a move or a put-away did, which
    whoever can see the tiles sees happen. */
