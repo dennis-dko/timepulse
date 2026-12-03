@@ -76,3 +76,49 @@ func TestARestartIntoADatabaseThatDoesNotAnswerIsRefused(t *testing.T) {
 		t.Error("the refusal reached the client as an internal error")
 	}
 }
+
+// A restart into a database the next start could not use is refused, though it
+// answers.
+//
+// Another application's tables end the start on its first migration, which
+// creates a table under a name already taken. A later version's schema is used
+// blind by this binary, which is the one a restart starts again: GoFr runs only
+// the migrations above the newest one applied, so it runs nothing and says
+// nothing. Either way the installation would not come back usable, with nothing
+// left in a browser to put it right.
+//
+// Not parallel, because the stored connection is read from the working directory.
+func TestARestartIntoADatabaseTheStartCouldNotUseIsRefused(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	sqliteWith(t, "foreign", "CREATE TABLE users (id INTEGER)")
+	sqliteWith(t, "newer",
+		"CREATE TABLE gofr_migrations (version BIGINT)",
+		"INSERT INTO gofr_migrations VALUES (20260730120000)",
+		"INSERT INTO gofr_migrations VALUES (20270101000000)",
+		"CREATE TABLE users (id INTEGER)")
+
+	running := appconfig.Datasource{Dialect: "sqlite", Name: "timepulse.db"}
+
+	for _, c := range []struct{ name, code string }{
+		{"foreign", "restartForeignDatabase"},
+		{"newer", "restartNewerDatabase"},
+	} {
+		if err := appconfig.SaveDatasource(appconfig.DatasourceFile, appconfig.Datasource{Dialect: "sqlite", Name: c.name}); err != nil {
+			t.Fatal(err)
+		}
+
+		h := NewRestartHandler(nil, NewAuthorizer(false), appconfig.Config{}, running, false, appconfig.Telemetry{}).
+			WithMigrationChain(schemaChain)
+
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/settings/restart", nil)
+
+		_, err := h.Restart(&gofr.Context{
+			Context:   context.Background(),
+			Request:   gofrHTTP.NewRequest(r),
+			Container: &container.Container{Logger: logging.NewMockLogger(logging.ERROR)},
+		})
+
+		refusedWith(t, err, http.StatusConflict, c.code)
+	}
+}

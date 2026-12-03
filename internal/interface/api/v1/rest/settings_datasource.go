@@ -20,6 +20,18 @@ type DatasourceRequest struct {
 	SSLMode  string `json:"sslMode"`
 }
 
+// DatasourceSave is the connection the card saves, and whether whoever saves it
+// has been asked about an empty database.
+type DatasourceSave struct {
+	DatasourceRequest
+
+	// ConfirmEmpty says the sender was asked and agreed. An empty database, or a
+	// SQLite file that is not there yet, becomes a new, empty installation at the
+	// next start, and is kept only with this set - the maintainer chose on
+	// 2026-12-03 for that to be confirmed rather than only said.
+	ConfirmEmpty bool `json:"confirmEmpty"`
+}
+
 // DatasourceResponse reports the stored connection without its password.
 type DatasourceResponse struct {
 	DatasourceRequest
@@ -99,7 +111,7 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	var req DatasourceRequest
+	var req DatasourceSave
 	if err := bind(c, &req); err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -130,14 +142,26 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 	// restarted by its runtime - asks nobody, and a typo saved here lay in the
 	// file until then. The connection this process runs on needs no proof, so a
 	// server down for a moment does not stop the card being saved unchanged.
+	//
+	// And what it holds is read, because a database that answers can still be one
+	// that start cannot use; see refusedContents.
+	var found appconfig.Contents
+
 	if len(databasePending(h.running, ds)) > 0 {
-		if err := appconfig.TestDatasource(c, ds); err != nil {
+		contents, err := appconfig.ChooseDatasource(c, ds, h.chain)
+		if err != nil {
 			if detail, ours := apperror.Detail(err); ours && detail.Code != "" {
 				return nil, toHTTPError(err)
 			}
 
 			return nil, unreachableConnection(err)
 		}
+
+		if err := refusedContents(contents, req.ConfirmEmpty); err != nil {
+			return nil, toHTTPError(err)
+		}
+
+		found = contents
 	}
 
 	if err := appconfig.SaveDatasource(appconfig.DatasourceFile, ds); err != nil {
@@ -159,10 +183,45 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 	// the way the restart card reads it, so the two cannot answer differently.
 	stored, _ := appconfig.LoadDatasource(appconfig.DatasourceFile)
 
-	return map[string]any{
+	saved := map[string]any{
 		"status":          "saved",
 		"restartRequired": len(databasePending(h.running, stored)) > 0,
-	}, nil
+	}
+
+	// What the database holds, where it was read - so that an earlier version's
+	// can be said to be brought up to this one at the next start.
+	if found != "" {
+		saved["contents"] = found
+	}
+
+	return saved, nil
+}
+
+// refusedContents answers a database the next start could not use as it is - a
+// later version's schema or another application's tables, refused as the
+// installer refuses them - and, unless whoever saves has confirmed it, an empty
+// database or a SQLite file that is not there yet, where the next start sets up a
+// new, empty installation instead of keeping the one in use. The installer asks
+// nothing about those two: a new installation is what it is there for.
+func refusedContents(contents appconfig.Contents, confirmed bool) error {
+	if refusal := contents.Refusal(); refusal != nil {
+		return refusal
+	}
+
+	switch contents {
+	case appconfig.ContentsEmpty:
+		if !confirmed {
+			return apperror.Conflictf("the database is empty: the next start sets up a new, empty " +
+				"installation in it; send confirmEmpty to keep it").WithCode("datasourceEmpty")
+		}
+	case appconfig.ContentsMissing:
+		if !confirmed {
+			return apperror.Conflictf("the file does not exist yet: the next start creates it as a new, " +
+				"empty installation; send confirmEmpty to keep it").WithCode("datasourceFileMissing")
+		}
+	}
+
+	return nil
 }
 
 // unreachableConnection answers a save of a connection the database did not
@@ -204,7 +263,8 @@ func (h *SettingsHandler) TestDatasource(c *gofr.Context) (any, error) {
 		ds.Password = keptPassword(ds, h.connectionInForce())
 	}
 
-	if err := appconfig.TestDatasource(c, ds); err != nil {
+	contents, err := appconfig.ChooseDatasource(c, ds, h.chain)
+	if err != nil {
 		// A failed probe is information, not a server fault - so it comes back
 		// as a 200 with the reason in it rather than as an error status.
 		//
@@ -216,13 +276,20 @@ func (h *SettingsHandler) TestDatasource(c *gofr.Context) (any, error) {
 		return map[string]any{"ok": false, "error": probeFailure(err)}, nil
 	}
 
+	// What a save would refuse whatever it is told, the test reports as a
+	// failure. An empty database is a success here: the test asks nothing, and
+	// what it found is said beside it.
+	if err := refusedContents(contents, true); err != nil {
+		return map[string]any{"ok": false, "error": probeFailure(err)}, nil
+	}
+
 	// No message on the way out. What a success is called is the interface's
 	// business and it has a translated sentence for it; this one was written
 	// here in English and shown in preference to it, so a German screen
 	// answered "connection established". A failure still carries its own text,
 	// because what went wrong is not a fixed set of sentences code could
 	// translate.
-	return map[string]any{"ok": true}, nil
+	return map[string]any{"ok": true, "contents": contents}, nil
 }
 
 // connectionInForce is the connection the card is filled from, and so the one an

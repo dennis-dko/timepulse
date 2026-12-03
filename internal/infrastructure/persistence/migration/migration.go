@@ -3,6 +3,8 @@ package migration
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"gofr.dev/pkg/gofr/migration"
@@ -10,6 +12,15 @@ import (
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
 )
+
+// Versions is every migration this binary carries, oldest first. The chain is
+// the same for every dialect; only what each step runs differs.
+func Versions() []int64 {
+	versions := slices.Collect(maps.Keys(All(sqldb.DialectSQLite)))
+	slices.Sort(versions)
+
+	return versions
+}
 
 // All returns the migration set for the given dialect, keyed by version.
 //

@@ -20,11 +20,11 @@ import (
 // inside gofr.New(), so anything read afterwards is a start too late. That is why
 // this goes around the application's own repositories rather than through them -
 // those need the datasource GoFr has not created yet - and opens the same
-// connection TestDatasource has just proved, with the same drivers.
+// connection ProbeDatasource has just proved, with the same drivers.
 //
 // A read that fails is not an error worth stopping for. On a first start the
 // settings table does not exist, because the migrations run after this; and a
-// database that is genuinely unreachable was already caught by TestDatasource a
+// database that is genuinely unreachable was already caught by ProbeDatasource a
 // moment ago. The caller reports it and carries on with the configuration file's
 // values.
 func StoredTelemetry(ctx context.Context, ds Datasource) (model.Telemetry, error) {

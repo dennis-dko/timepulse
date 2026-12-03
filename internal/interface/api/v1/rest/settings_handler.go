@@ -37,6 +37,11 @@ type SettingsHandler struct {
 	// connected to rather than an empty form.
 	running appconfig.Datasource
 
+	// chain is what this binary's migrations say about a database, which a
+	// changed connection is measured against before it is kept; see
+	// WithMigrationChain.
+	chain appconfig.Chain
+
 	// activeTelemetry is the metrics and tracing configuration this process
 	// started with, for the same reason: what is stored takes effect at the next
 	// start, and only this says what is happening now.
@@ -160,6 +165,16 @@ func NewSettingsHandler(
 // the next start, with nothing on screen saying so.
 func (h *SettingsHandler) WithRunningConnection(running appconfig.Datasource) *SettingsHandler {
 	h.running = running
+
+	return h
+}
+
+// WithMigrationChain attaches what this binary's migrations say about a
+// database. A connection that answers can still hold something the next start
+// cannot use - a newer version's schema, or another application's tables - and
+// only the chain can tell those from this version's own.
+func (h *SettingsHandler) WithMigrationChain(chain appconfig.Chain) *SettingsHandler {
+	h.chain = chain
 
 	return h
 }

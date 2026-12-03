@@ -1647,13 +1647,13 @@
           "settings"
         ],
         "summary": "Save the database connection; applied on the next restart",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`) or tables that are not TimePulse's (`datasourceForeign`) are refused, because that start could not use them; an empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`.",
         "responses": {
           "200": {
             "description": "Saved"
           },
           "409": {
-            "description": "The database does not answer (`datasourceUnreachable`); nothing was saved, and what the driver said is under \"detail\""
+            "description": "The database does not answer (`datasourceUnreachable`, with what the driver said under \"detail\"), holds what the next start could not use (`datasourceNewerSchema`, `datasourceForeign`), or is empty and was not confirmed (`datasourceEmpty`, `datasourceFileMissing`); nothing was saved"
           }
         }
       }
@@ -1690,7 +1690,7 @@
           "settings"
         ],
         "summary": "Probe a database connection without saving or switching to it",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. What the database holds comes back as `contents` - `current`, `older`, `empty` or `missing` - and one a save would refuse whatever it was told, a newer version of TimePulse or another application's tables, comes back as a failure with its code. A SQLite file that does not exist is reported, not made.",
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
@@ -3177,7 +3177,7 @@
           "settings"
         ],
         "summary": "Restart the process",
-        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or the environment's where none is stored - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`.",
+        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or the environment's where none is stored - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`. What that database holds is read too: tables that are not TimePulse's are refused, because the start would end on its first migration, and so is a newer version of TimePulse, which this binary would use blind.",
         "responses": {
           "201": {
             "description": "Restarting"
@@ -3186,7 +3186,7 @@
             "description": "The platform cannot restart in place (`restartUnsupported`)"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`); nothing was restarted"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`) or a newer version of TimePulse (`restartNewerDatabase`); nothing was restarted"
           }
         }
       }
@@ -3420,6 +3420,9 @@
           },
           "403": {
             "description": "Not an administrator of this installation"
+          },
+          "409": {
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`) or holds tables that are not TimePulse's (`restartForeignDatabase`); nothing was installed"
           },
           "500": {
             "description": "The download or the checksum failed"

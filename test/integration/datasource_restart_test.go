@@ -61,10 +61,13 @@ func TestTheDatabaseSettingsAgreeWithTheRestartCard(t *testing.T) {
 		}
 
 		// The password left out, which keeps the one in force for the same server
-		// and user.
+		// and user. Confirmed, because another SQLite file is one that is not there
+		// yet, and the card keeps a connection to a new installation only once
+		// somebody has said so.
 		admin.must(admin.api(http.MethodPut, "/settings/datasource", map[string]any{
 			"dialect": running.Dialect, "name": name, "host": running.Host,
 			"port": running.Port, "user": running.User, "sslMode": running.SSLMode,
+			"confirmEmpty": true,
 		}), http.StatusOK).Data(t, &saved)
 
 		return saved.RestartRequired
@@ -87,7 +90,7 @@ func TestTheDatabaseSettingsAgreeWithTheRestartCard(t *testing.T) {
 	moved := running + "-moved"
 
 	if a.Dialect() == "sqlite" {
-		// A file of its own, which the save opens before keeping it.
+		// A file of its own, which the save looks for before keeping it.
 		if !save(moved) {
 			t.Error("saving another database answered that no restart is required")
 		}

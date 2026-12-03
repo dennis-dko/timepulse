@@ -44,6 +44,10 @@ type RestartHandler struct {
 	// environment and never comes back.
 	running appconfig.Datasource
 
+	// chain is what this binary's migrations say about a database; see
+	// WithMigrationChain.
+	chain appconfig.Chain
+
 	// liveLogLevel says whether a saved log level is already in force, which it
 	// is wherever the process output is captured. Kept as a flag rather than
 	// inferred, because "the sink exists" is main's knowledge and this card's job
@@ -87,6 +91,15 @@ func NewRestartHandler(
 		fromFile:     fromFile,
 		startedAt:    time.Now(),
 	}
+}
+
+// WithMigrationChain attaches what this binary's migrations say about a
+// database, which the restart asks of the next start's before replacing the
+// process; see theNextStartWouldStart.
+func (h *RestartHandler) WithMigrationChain(chain appconfig.Chain) *RestartHandler {
+	h.chain = chain
+
+	return h
 }
 
 // WithFileSchedule attaches the directory schedule the configuration file gives.
@@ -469,8 +482,17 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 
 	// Ahead of the platform's own refusal, so that a restart that could not go
 	// ahead anyway does not depend on which of the two is asked first.
-	if err := theNextStartWouldStart(c, h.running); err != nil {
+	contents, err := theNextStartWouldStart(c, h.running, h.chain)
+	if err != nil {
 		return nil, err
+	}
+
+	// A restart starts this binary again, which can only use a later version's
+	// schema blind. An update is let past this, because what it installs may be
+	// the version that schema came from.
+	if contents == appconfig.ContentsNewer {
+		return nil, toHTTPError(apperror.Conflictf("the database the next start would open holds a newer " +
+			"version of TimePulse than this one; nothing was restarted").WithCode("restartNewerDatabase"))
 	}
 
 	if !restart.Supported() {
@@ -515,12 +537,24 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 // Settings screen, would be restarted into and not come back, with nothing left
 // in a browser to put it right. A connection the driver would misread is let
 // through, because main lets it through too.
-func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource) error {
-	if err := appconfig.ProbeDatasource(ctx, nextConnection(running)); err != nil {
-		return refusedRestart(err)
+//
+// What the database holds is asked as well, and another application's tables are
+// refused here for every caller: whatever version starts, its first migration
+// creates a table under a name already taken and the start ends there. What else
+// was found is handed back for the caller to judge.
+func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource, chain appconfig.Chain) (appconfig.Contents, error) {
+	contents, err := appconfig.InspectDatasource(ctx, nextConnection(running), chain)
+	if err != nil {
+		return "", refusedRestart(err)
 	}
 
-	return nil
+	if contents == appconfig.ContentsForeign {
+		return "", toHTTPError(apperror.Conflictf("the database the next start would open holds tables " +
+			"that are not TimePulse's, so the start would end on its first migration; nothing was " +
+			"restarted").WithCode("restartForeignDatabase"))
+	}
+
+	return contents, nil
 }
 
 // refusedRestart answers a restart into a database that does not answer: the

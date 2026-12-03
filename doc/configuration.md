@@ -170,10 +170,35 @@ For PostgreSQL also set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and
 button probes them before you commit. A connection saved there is written to
 `configs/datasource.json` and applied on the next restart; switching a live
 database under running requests is not safe, so it is deliberately not done.
-Saving does not try the connection, so that one can be prepared for a server
-that is not up yet - but the restart button does: it refuses to restart into a
-database that does not answer, because the start would end on it and nothing
-would be left to put it right from. Any other restart still reads the file.
+Saving a changed connection tries it first and keeps it only when the database
+answers, because a start nobody pressed for - the host back after a power cut -
+ends on one that does not, with nothing left to put it right from. It also
+reads what the database holds, the way that start's migrations would meet it:
+
+| The database holds | Saving it |
+| --- | --- |
+| this version's installation | keeps it |
+| an earlier version's | keeps it, and the next start brings it up to this version - after which the earlier one cannot use it |
+| nothing, or it is a SQLite file that does not exist yet | keeps it only once you confirm: the next start sets up a new, empty installation there, with the built-in administrator on its initial password. Nothing is deleted; the database in use keeps its data |
+| a newer version of TimePulse | refuses it: this version would use it blind, because GoFr runs only the migrations above the newest one applied |
+| tables of another application | refuses it: the first migration would end the start on a table that is already there |
+
+*Test connection* says the same before anything is saved, and creates nothing:
+a SQLite name that does not exist is reported rather than made, which is how a
+mistyped one used to become a new installation. The restart button and the
+update ask the connection the next start opens again just before they replace
+the process: they refuse a database that does not answer or holds another
+application's tables, and the restart also one holding a newer version. Any
+other restart still reads the file.
+
+The installer reads the database the same way before it accepts one, and
+refuses another application's tables and a newer version for the same reason:
+once the connection is written down every start opens it, so a start that ends
+on it never serves the installer again. An empty database or a file that does
+not exist yet is what the installer is for, so it asks nothing about either;
+its *Test connection* says what it found, and a database holding an
+installation is started on as it is - which is how a binary that has lost its
+connection file finds its installation again.
 
 PostgreSQL needs a password here even where the server asks for none - any value
 does then. The connection is written with the values as they are, and in that

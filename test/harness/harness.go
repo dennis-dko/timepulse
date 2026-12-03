@@ -551,6 +551,32 @@ func FreshDatasource(t *testing.T) map[string]string {
 
 	env, _, _ := serverEnv(t, dsn)
 
+	return answerOf(env)
+}
+
+// SharedDatasource is a database an instance can be started on and an installer
+// pointed at afterwards: the variables that start one there, and the installer's
+// answer naming the same database - a SQLite file of SharedDatabase's, or a
+// database of its own on the server the suite is pointed at. It is how a case
+// shows an installer an installation in use on every dialect the suite runs on.
+func SharedDatasource(t *testing.T) (env []string, answer map[string]string) {
+	t.Helper()
+
+	dsn := os.Getenv(DSNEnv)
+	if dsn == "" {
+		name := SharedDatabase(t)
+
+		return []string{"DB_NAME=" + name}, map[string]string{"dialect": "sqlite", "name": name}
+	}
+
+	env, _, _ = serverEnv(t, dsn)
+
+	return env, answerOf(env)
+}
+
+// answerOf is the installer's answer naming the database the DB_* variables do,
+// in the words the settings card uses as well.
+func answerOf(env []string) map[string]string {
 	fields := map[string]string{
 		"DB_DIALECT": "dialect", "DB_HOST": "host", "DB_PORT": "port", "DB_USER": "user",
 		"DB_PASSWORD": "password", "DB_NAME": "name", "DB_SSL_MODE": "sslMode",
@@ -1044,6 +1070,55 @@ func SharedDatabase(t *testing.T) string {
 	t.Helper()
 
 	return filepath.Join(tempdir.New(t), "shared")
+}
+
+// Elsewhere is a database beside an instance's own, for a case that points the
+// settings card at it.
+type Elsewhere struct {
+	// Card is the connection as the settings card names it, password included.
+	Card map[string]any
+
+	// DB is the database itself, to put something in before the card is pointed
+	// at it.
+	DB *sql.DB
+}
+
+// AnotherDatabase makes a database nothing has migrated beside the instance's
+// own - a SQLite file in a folder of its own, or a database of its own on the
+// server the suite is pointed at - so that a case can ask what the settings card
+// makes of what it holds on every dialect the suite runs on.
+func AnotherDatabase(t *testing.T) Elsewhere {
+	t.Helper()
+
+	dialect := "sqlite"
+	name := filepath.Join(tempdir.New(t), "elsewhere")
+	card := map[string]any{"dialect": dialect, "name": name}
+	conn := "file:" + name + ".db"
+
+	if dsn := os.Getenv(DSNEnv); dsn != "" {
+		var env []string
+
+		env, dialect, conn = serverEnv(t, dsn)
+		card = map[string]any{}
+
+		for field, value := range answerOf(env) {
+			card[field] = value
+		}
+	}
+
+	db, err := sql.Open(dialect, conn)
+	if err != nil {
+		t.Fatalf("cannot open another %s database: %v", dialect, err)
+	}
+
+	// Registered after the database's own removal, so it runs before it.
+	t.Cleanup(func() { _ = db.Close() })
+
+	if err := db.Ping(); err != nil {
+		t.Fatalf("cannot reach another %s database: %v", dialect, err)
+	}
+
+	return Elsewhere{Card: card, DB: db}
 }
 
 // SharedServerDatabase is SharedDatabase's counterpart on the server the suite

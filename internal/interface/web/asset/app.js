@@ -11297,12 +11297,20 @@ function wireAdmin() {
     const body = datasourcePayload(e.target);
 
     saveForm(e.target,
-      () => api('/settings/datasource', { method: 'PUT', body: JSON.stringify(body) }),
+      () => saveDatasourceAskingAboutEmpty(body),
       null,
       // loadAdmin ends with loadRestart, so the card follows - and announceSave
       // reads what that just worked out, rather than promising a restart on
       // every press of a form somebody only opened to look at.
-      async () => { await loadAdmin(); announceSave(); });
+      async (saved) => {
+        await loadAdmin();
+        announceSave();
+
+        if (saved?.contents === 'older') {
+          toast(t('admin.dsOlderSaved',
+            'The database holds an earlier version of TimePulse; the next start brings it up to this one.'), 'info');
+        }
+      });
   });
 
   $('#form-ldap').elements.enabled.addEventListener('change',
@@ -11339,6 +11347,50 @@ function wireAdmin() {
 }
 
 /**
+ * Saves the database card, and asks first where the database is empty or the
+ * SQLite file is not there yet: the next start sets up a new, empty installation
+ * there, and the maintainer chose on 2026-12-03 for that to be confirmed rather
+ * than only said. A missing file is named, because a mistyped name looks exactly
+ * like one to be made. Declined, nothing is saved and nothing more is said.
+ */
+async function saveDatasourceAskingAboutEmpty(body) {
+  const send = (extra) => api('/settings/datasource',
+    { method: 'PUT', body: JSON.stringify({ ...body, ...extra }) });
+
+  try {
+    return await send({});
+  } catch (err) {
+    const code = err.refusal?.code;
+    if (code !== 'datasourceEmpty' && code !== 'datasourceFileMissing') throw err;
+
+    const why = code === 'datasourceFileMissing'
+      ? fillIn(t('admin.dsMissingText', 'The file {0} does not exist yet. The next start creates it and sets up a new, empty installation in it: without the accounts, projects and hours of this one, and with the built-in administrator on its initial password.'),
+        [`${String(body.name ?? '').replace(/\.db$/, '')}.db`])
+      : t('admin.dsEmptyText', 'The database is empty. The next start sets up a new, empty installation in it: without the accounts, projects and hours of this one, and with the built-in administrator on its initial password.');
+
+    const yes = await confirmDialog({
+      title: t('admin.dsEmptyTitle', 'Set up a new installation?'),
+      // The reassurance is part of the question rather than its detail, which the
+      // dialog draws in the colour of a failure.
+      text: `${why} ${t('admin.dsEmptyKept', 'Nothing is deleted: the data of this installation stays in the database it uses now.')}`,
+      confirmLabel: t('admin.dsEmptyConfirm', 'Save anyway'),
+    });
+
+    if (!yes) throw Object.assign(new Error('an empty database not saved'), { declined: true });
+
+    return send({ confirmEmpty: true });
+  }
+}
+
+/** What Test connection says it found in a database, by the server's word for it. */
+const DATABASE_FOUND = {
+  current: () => t('admin.dsFoundCurrent', 'It holds an installation of this version.'),
+  older: () => t('admin.dsFoundOlder', 'It holds an earlier version of TimePulse, which the next start brings up to this one.'),
+  empty: () => t('admin.dsFoundEmpty', 'It is empty: saved, it becomes a new installation at the next start.'),
+  missing: () => t('admin.dsFoundMissing', 'The file does not exist yet: saved, it is created as a new installation at the next start.'),
+};
+
+/**
  * Tries a connection and reports the outcome under the card that asked for it.
  *
  * The waiting line has to be taken back by whichever way the attempt ends. It used
@@ -11371,6 +11423,11 @@ async function runConnectionTest(result, attempt) {
       result.replaceChildren(el('span', {
         text: t('admin.testOk', 'The connection works.'),
       }));
+
+      // And what the database holds, where the answer says: whether saving it
+      // keeps an installation, brings an earlier one up or starts a new one.
+      const found = DATABASE_FOUND[outcome.contents]?.();
+      if (found) result.append(' ', el('span', { text: found }));
     } else {
       showRefusal(result, outcome.error ?? { message: outcome.message });
     }
