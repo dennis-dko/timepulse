@@ -47,7 +47,7 @@ func roleForArrival(
 // administrator's rights - over the accounts, the roles or the installation.
 // Such a role is never the one every account from the directory starts with,
 // and a local account holding it is never taken over by a directory entry
-// naming its address.
+// naming its address - roleReachesOthers asks that, and more.
 //
 // Three of the six are the installation itself, a step or two apart:
 // settings:manage is it, roles:write can tick it on a role, and users:write can
@@ -60,6 +60,23 @@ func roleForArrival(
 // chose to hand them to whoever can write an entry to the directory.
 func roleHoldsAdministration(role *model.Role) bool {
 	return slices.ContainsFunc(model.SystemAdminPermissions(), func(right string) bool {
+		return slices.Contains(role.Permissions, right)
+	})
+}
+
+// roleReachesOthers reports whether a role holds a right beyond its holder's
+// own work: one of the administration's, or one of a manager's team rights,
+// which reach the accounts an administrator assigned. A local account holding
+// one is never taken over by a directory entry naming its address.
+//
+// Wider than what keeps the directory's default role in check, on purpose, and
+// decided by the maintainer on 2026-12-03. An arrival has nobody assigned to it,
+// so a team right on the default role reaches nobody until an administrator
+// chooses somebody. A local manager's account already reaches the people
+// assigned to it, and taking it over would hand their hours to whoever wrote
+// the entry.
+func roleReachesOthers(role *model.Role) bool {
+	return roleHoldsAdministration(role) || slices.ContainsFunc(model.TeamPermissions(), func(right string) bool {
 		return slices.Contains(role.Permissions, right)
 	})
 }

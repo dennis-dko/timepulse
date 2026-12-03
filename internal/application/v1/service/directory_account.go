@@ -111,8 +111,9 @@ func (s *SessionService) reconcileExternal(
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
-	// Nor may the directory claim any other account that administers this
-	// installation.
+	// Nor may the directory claim any other account whose rights reach beyond
+	// its own work: one that administers this installation, or a manager's,
+	// which reaches the accounts an administrator assigned to it.
 	//
 	// Matching by address is how an installation moves from local passwords to a
 	// directory without anybody losing their hours, and that is worth keeping.
@@ -124,7 +125,8 @@ func (s *SessionService) reconcileExternal(
 	// The built-in account was refused above for exactly this reason, and it is
 	// not the only account that administers. An installation that gives somebody
 	// the admin role has decided that person administers it, which is precisely
-	// what makes their address worth claiming.
+	// what makes their address worth claiming. A manager's address is worth it
+	// for the same reason: the hours of the people assigned to them come with it.
 	//
 	// Only when the directory is claiming an account rather than signing in to
 	// one it already owns: an administrator whose account is directory-backed
@@ -132,12 +134,12 @@ func (s *SessionService) reconcileExternal(
 	changed := false
 
 	if !existing.IsExternal {
-		administers, err := s.administers(ctx, existing)
+		reaches, err := s.reachesOthers(ctx, existing)
 		if err != nil {
 			return nil, err
 		}
 
-		if administers {
+		if reaches {
 			return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 		}
 
@@ -177,9 +179,8 @@ func (s *SessionService) reconcileExternal(
 	return s.users.Update(ctx, existing)
 }
 
-// administers reports whether the account holds rights of the administration
-// rather than over a working day; roleHoldsAdministration says which rights
-// those are.
+// reachesOthers reports whether the account holds a right beyond its own work;
+// roleReachesOthers says which rights those are.
 //
 // A role that is not there counts as no permissions, which is the reading
 // principalFor already takes of the same condition: an account pointing at a
@@ -192,7 +193,7 @@ func (s *SessionService) reconcileExternal(
 // database failing this one query let the directory adopt a local administrator
 // and sign in with everything they hold - the guard opening exactly when
 // nothing could be checked.
-func (s *SessionService) administers(ctx context.Context, user *model.User) (bool, error) {
+func (s *SessionService) reachesOthers(ctx context.Context, user *model.User) (bool, error) {
 	role, err := s.roles.GetByID(ctx, user.RoleID)
 	if err != nil {
 		if apperror.KindOf(err) == apperror.KindNotFound {
@@ -202,5 +203,5 @@ func (s *SessionService) administers(ctx context.Context, user *model.User) (boo
 		return false, err
 	}
 
-	return roleHoldsAdministration(role), nil
+	return roleReachesOthers(role), nil
 }
