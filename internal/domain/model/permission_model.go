@@ -180,16 +180,6 @@ func ManagerPermissions() []string {
 	return append(UserPermissions(), TeamPermissions()...)
 }
 
-// AdministeringPermissions are the rights that amount to the installation:
-// settings:manage is it, roles:write can tick it on a role, and users:write can
-// hand that role - or the admin role itself - to any account, its holder's own
-// included. A directory entry naming the address of a local account that holds
-// one does not take that account over. The directory's default role is held to
-// more than these: it may hold none of SystemAdminPermissions.
-func AdministeringPermissions() []string {
-	return []string{PermSettingsManage, PermRoleWrite, PermUserWrite}
-}
-
 // IsPermission reports whether name is a permission this application enforces.
 func IsPermission(name string) bool {
 	return slices.Contains(AllPermissions(), name)

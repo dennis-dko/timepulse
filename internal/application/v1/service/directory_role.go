@@ -43,30 +43,21 @@ func roleForArrival(
 	return roles.GetByName(ctx, fallback)
 }
 
-// roleAdministers reports whether a role holds rights over the installation
-// rather than over a working day: any of model.AdministeringPermissions.
-//
-// All three are asked about, because they are the same right a step or two
-// apart: settings:manage is the installation, roles:write can tick it on a role,
-// and users:write can hand that role - or the admin role itself - to its own
-// account. Guarding one without the others leaves the door beside the one that
-// was locked, and users:write was that door until 2026-11-14.
-func roleAdministers(role *model.Role) bool {
-	return slices.ContainsFunc(model.AdministeringPermissions(), func(right string) bool {
-		return slices.Contains(role.Permissions, right)
-	})
-}
-
 // roleHoldsAdministration reports whether a role holds any of the built-in
-// administrator's rights - over the accounts, the roles or the installation -
-// which keeps it from being the role every account from the directory starts
-// with.
+// administrator's rights - over the accounts, the roles or the installation.
+// Such a role is never the one every account from the directory starts with,
+// and a local account holding it is never taken over by a directory entry
+// naming its address.
 //
-// Wider than roleAdministers on purpose, and decided by the maintainer on
-// 2026-12-03: an arrival nobody chose one by one is given no administration at
-// all, so reading every account, reading the roles and deleting an account are
-// kept from it as well as the three rights that amount to the installation.
-// Taking a local account over is still asked of roleAdministers.
+// Three of the six are the installation itself, a step or two apart:
+// settings:manage is it, roles:write can tick it on a role, and users:write can
+// hand that role - or the admin role itself - to any account, its holder's own
+// included. Guarding one without the others leaves the door beside the one that
+// was locked, and users:write was that door until 2026-11-14. The other three -
+// reading every account, reading the roles, deleting an account - were asked
+// only of the default role until the maintainer decided on 2026-12-03 that both
+// ways in ask the same six: they are not a working day either, and nobody
+// chose to hand them to whoever can write an entry to the directory.
 func roleHoldsAdministration(role *model.Role) bool {
 	return slices.ContainsFunc(model.SystemAdminPermissions(), func(right string) bool {
 		return slices.Contains(role.Permissions, right)
