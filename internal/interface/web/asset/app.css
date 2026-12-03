@@ -442,19 +442,18 @@ body {
    place on the bar is marked while it is. */
 .who[data-initials].current { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 
-/* The way out on one line. The automatic minimum above is the widest the
-   selects' longest options and the button's longest word make it, so the button
-   could still shrink to "Sign" with "out" under it - which it did from 932 to
-   1,366 pixels, on a laptop's window. Held to its words, it leaves the squeeze to
-   the account beside it, which is cut short with the whole of it in its
-   tooltip. */
+/* The way out on one line. The automatic minimum above is only the button's
+   longest word, so the button could shrink to "Sign" with "out" under it - which
+   it did from 932 to 1,366 pixels, on a laptop's window. Held to its words, it
+   leaves the squeeze to the account beside it, which is cut short with the whole
+   of it in its tooltip. */
 .topbar-controls > button { white-space: nowrap; }
 
 /* The bar's own controls are pills like every other, at the bar's height rather
    than a form's where there is a mouse to aim with: a row of 48-pixel controls
    would make the bar a third taller. A finger gets the full height. */
 @media (min-width: 901px) and (pointer: fine) {
-  .topbar-controls > button, .topbar-controls > select { min-height: 40px; padding: 0 16px; }
+  .topbar-controls > button { min-height: 40px; padding: 0 16px; }
 }
 
 .topbar h1 { font-size: 18px; margin: 0; }
@@ -2745,8 +2744,6 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .login-actions { flex-direction: column; }
 }
 
-.lang { width: auto; }
-
 /* The enrolment QR code.
    A white plate under it rather than the surface colour: the code carries its own
    light margin, and on the dark theme a code floating on a dark card reads as a
@@ -4237,7 +4234,6 @@ a.tab {
     margin-top: 6px;
     padding-top: var(--button-space);
   }
-  .sheet-account > select,
   .sheet-account > button { min-height: 44px; width: 100%; }
 
   /* Under the bar, from its left edge, rather than under the name: upright the
