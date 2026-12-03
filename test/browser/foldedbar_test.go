@@ -10,28 +10,30 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// The appearance, the language and the way out are behind the account's name at
+// The account's own places and the way out are behind the account's name at
 // every width.
 //
-// They are three controls beside an account's name, and the longest of them
-// reads "Automatic (by time of day)" - wider than a telephone on their own, so
-// on a narrow screen they wrapped into two further lines of a bar that is at
-// the top of every screen and stays there. Measured on a 390px screen before
-// they were folded away: the bar came to 190px, a quarter of the window, on a
-// screen whose navigation had already been folded away for the same reason.
+// They were three controls beside an account's name when they were folded away -
+// the appearance, the language and the way out, the longest reading "Automatic
+// (by time of day)" - and on a narrow screen they wrapped into two further lines
+// of a bar that is at the top of every screen and stays there. Measured on a
+// 390px screen: the bar came to 190px, a quarter of the window, on a screen
+// whose navigation had already been folded away for the same reason. The
+// appearance and the language have stood on My account's profile since
+// 2026-12-04.
 //
 // What stays on a wide bar is the account's round, because that is the one thing
 // there that answers a question somebody has without pressing anything, and
-// pressing it opens the three controls under it. On a telephone the round
-// stands in More's place in the dock and the three are at the foot of More's
-// sheet - see TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole.
+// pressing it opens the controls under it. On a telephone the round stands in
+// More's place in the dock and the controls are at the foot of More's sheet -
+// see TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole.
 func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 
-	folding := []string{"#theme-picker", "#language-picker", "#logout"}
+	folding := []string{"#account-places", "#logout"}
 
 	// Wide: behind the account's name, which opens them - since 2026-11-27, when
 	// the bar became one line and three controls beside a name no longer fitted.
@@ -61,7 +63,7 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 	// the dock - variant A, the maintainer's choice on 2026-12-03 - so the bar
 	// holds none of them and no round either.
 	p.run("a telephone", chromedp.EmulateViewport(390, 760))
-	p.waitEvaluates("the account's controls in More's sheet", `String(['#theme-picker', '#language-picker', '#logout']
+	p.waitEvaluates("the account's controls in More's sheet", `String(['#account-places', '#logout']
 		.every((part) => document.querySelector('#sheet-account').contains(document.querySelector(part))))`, "true")
 
 	for _, control := range folding {
@@ -104,15 +106,6 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 		t.Errorf("More's aria-controls is %q, want only tabs", names)
 	}
 
-	// Using one of them leaves the sheet open: three controls behind one press,
-	// and a sheet that shuts on the first of them makes the other two two more
-	// presses each.
-	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
-
-	if p.attr("#nav-toggle", "aria-expanded") != "true" {
-		t.Error("choosing an appearance closed what the language is still in")
-	}
-
 	// The way out works from in there, which is the whole point of it being in
 	// there.
 	p.run("sign out", pressSignOut(),
@@ -124,8 +117,8 @@ func TestTheAccountControlsAreBehindTheNameAtEveryWidth(t *testing.T) {
 }
 
 // On a telephone More opens one sheet with the places to go and the account -
-// its name at the head, the appearance, the language and the way out at the
-// foot - and every part of it is whole inside the window, scrolled to where it
+// its name at the head, its own places and the way out at the foot - and every
+// part of it is whole inside the window, scrolled to where it
 // does not fit at once. Variant A, the maintainer's choice on 2026-12-03, after
 // the two had been apart since 2026-11-30.
 //
@@ -153,7 +146,7 @@ func TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole(t *testing.T) {
 	p.settleWelcome()
 	p.chooseLanguage("de")
 
-	controls := []string{"#theme-picker", "#language-picker", "#logout"}
+	controls := []string{`#account-places .tab[data-view="settings"]`, `#account-places .tab[data-view="admin"]`, "#logout"}
 
 	for _, size := range []struct{ w, h int64 }{{360, 640}, {390, 844}, {412, 780}} {
 		at := fmt.Sprintf("%dx%d", size.w, size.h)
@@ -357,7 +350,7 @@ func TestTheAccountIsItsInitialsAndItsMenuNamesIt(t *testing.T) {
 			return {
 				text: head.innerText,
 				shown: b.height > 0,
-				above: b.bottom <= document.querySelector('#theme-picker').getBoundingClientRect().top,
+				above: b.bottom <= document.querySelector('#logout').getBoundingClientRect().top,
 			};
 		})())`, &head)
 
