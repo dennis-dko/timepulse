@@ -191,6 +191,15 @@ the process: they refuse a database that does not answer or holds another
 application's tables, and the restart also one holding a newer version. Any
 other restart still reads the file.
 
+The installer reads the database the same way before it accepts one, and
+refuses another application's tables and a newer version for the same reason:
+once the connection is written down every start opens it, so a start that ends
+on it never serves the installer again. An empty database or a file that does
+not exist yet is what the installer is for, so it asks nothing about either;
+its *Test connection* says what it found, and a database holding an
+installation is started on as it is - which is how a binary that has lost its
+connection file finds its installation again.
+
 PostgreSQL needs a password here even where the server asks for none - any value
 does then. The connection is written with the values as they are, and in that
 form an empty password takes the database's name for itself, so the server opens
