@@ -17587,6 +17587,41 @@ async function downloadWorkbook(doc, name) {
   });
 }
 
+/**
+ * checkWorkbook asks what the time entries' file would do, answered for the
+ * ticks the card starts with.
+ *
+ * The first answer counts every row against its day, as an import that chooses
+ * nothing would, and the rows that start unticked take no room - so where there
+ * are any, the days are asked again with those rows left out, and only that
+ * answer is shown. The card used to show the first one and correct it a moment
+ * later: an entry recorded already was counted twice, so the new rows of its day
+ * were drawn red, over the day's limit, for as long as the second request took,
+ * which read as the import refusing them.
+ *
+ * The rows to leave out are read from the answer rather than from the choice,
+ * whose list of them counts only rows already drawn.
+ */
+async function checkWorkbook() {
+  const result = await sendWorkbook(true);
+  const check = { result, choice: null };
+
+  check.choice = importChoice(result, () => {
+    showWorkbookChoice(check);
+    recheckWorkbook(check);
+  });
+
+  const rows = result?.rows ?? [];
+
+  if (rows.some((row) => !row.problem && !check.choice.has(row.row))) {
+    const unticked = rows.filter((row) => !check.choice.has(row.row)).map((row) => row.row).join(',');
+
+    check.result = await sendWorkbook(true, unticked);
+  }
+
+  return check;
+}
+
 /** Sends the chosen file, either to look or to write, leaving out the rows skip names. */
 async function sendWorkbook(dryRun, skip) {
   const input = $('#wb-file');
@@ -18134,25 +18169,11 @@ function wireWorkbook() {
   // translated and the file it describes is not going to be sent again on a
   // language change.
   $('#wb-preview').addEventListener('click', () => mutate(
-    () => sendWorkbook(true), null,
-    (result) => {
-      const check = { result, choice: null };
-
-      check.choice = importChoice(result, () => {
-        showWorkbookChoice(check);
-        recheckWorkbook(check);
-      });
-
+    () => checkWorkbook(), null,
+    (check) => {
       workbookCheck = check;
       redrawable('workbookPreview', () => renderWorkbookPreview(check));
       openImportDialog($('#wb-dialog'), $('#wb-file').files?.[0]?.name);
-
-      // This check counted every row against its day, as an import that chooses
-      // nothing would. The rows that start unticked take no room, so the days are
-      // asked again for what is ticked.
-      if ((result?.rows ?? []).some((row) => !row.problem && !check.choice.has(row.row))) {
-        recheckWorkbook(check);
-      }
     }));
 
   // One notice, saying what was imported and said before the reload, so a slow
