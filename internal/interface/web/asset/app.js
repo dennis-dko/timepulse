@@ -9828,13 +9828,14 @@ async function loadOpenIDSettings() {
   // reached it - written whatever is being typed below, since nobody types it.
   $('#openid-redirect').value = config.redirectUri ?? '';
 
+  keepSecret(form.elements.clientSecret, config.hasSecret, !beingEdited(form));
+
   if (beingEdited(form)) return;
 
   form.elements.enabled.checked = Boolean(config.enabled);
   form.elements.issuer.value = config.issuer ?? '';
   form.elements.clientId.value = config.clientId ?? '';
   form.elements.label.value = config.label ?? '';
-  form.elements.clientSecret.value = '';
 }
 
 function openIDPayload() {
@@ -9844,7 +9845,7 @@ function openIDPayload() {
     enabled: form.elements.enabled.checked,
     issuer: form.elements.issuer.value.trim(),
     clientId: form.elements.clientId.value.trim(),
-    clientSecret: form.elements.clientSecret.value,
+    clientSecret: secretOf(form.elements.clientSecret),
     label: form.elements.label.value.trim(),
   };
 }
@@ -10442,6 +10443,61 @@ function showRunningConnection(form, ds) {
  */
 const KEPT_PASSWORD = '\u2022'.repeat(8);
 
+/**
+ * keepSecret makes a box stand for a secret the server keeps, where stored says
+ * there is one - the directory's bind password and the provider's client secret,
+ * as the database card does for its password: the stand-in while nobody types
+ * in it, empty for typing once clicked into, and the stand-in again when left
+ * empty. The maintainer asked on 2026-12-03 for every field to show what was
+ * saved, and an empty box beside a stored secret read as "none stored"; the
+ * secret itself never reaches the page. reset puts a box somebody typed in back
+ * to the stand-in, which is right once their secret has been saved and wrong
+ * while they are still filling the card in.
+ */
+function keepSecret(box, stored, reset) {
+  if (!box) return;
+
+  if (stored) box.dataset.keptSecret = 'yes';
+  else delete box.dataset.keptSecret;
+
+  if (reset && document.activeElement !== box) box.value = '';
+
+  showKeptSecret(box);
+}
+
+/** showKeptSecret fills an untouched box with the stand-in where a secret is kept, and shuts its eye. */
+function showKeptSecret(box) {
+  const typed = box.value !== '' && box.value !== KEPT_PASSWORD;
+  const eye = box.closest('.password-field')?.querySelector('button');
+
+  if (!typed && document.activeElement !== box) {
+    box.value = box.dataset.keptSecret === 'yes' ? KEPT_PASSWORD : '';
+  }
+
+  // Nothing behind the dots to reveal.
+  if (eye) eye.disabled = box.value === KEPT_PASSWORD;
+}
+
+/** secretOf is what a box standing for a kept secret sends: nothing for the stand-in, which keeps the one stored. */
+function secretOf(box) {
+  return box.value === KEPT_PASSWORD ? '' : box.value;
+}
+
+/** wireKeptSecrets empties a kept secret's box for typing when it is clicked into, and fills it again when left empty. */
+function wireKeptSecrets() {
+  for (const box of [$('#form-ldap')?.elements.bindPassword, $('#form-openid')?.elements.clientSecret]) {
+    if (!box) continue;
+
+    box.addEventListener('focus', () => {
+      if (box.value !== KEPT_PASSWORD) return;
+
+      box.value = '';
+      showKeptSecret(box);
+    });
+    box.addEventListener('blur', () => showKeptSecret(box));
+  }
+}
+
 /** The port a database type is reached on when none is given. */
 function defaultPortOf(dialect) {
   if (dialect === 'postgres') return '5432';
@@ -10770,6 +10826,8 @@ async function loadAdmin() {
     // leaves it showing nothing at all.
     ldapForm.elements.defaultRole.value = ldap.defaultRole || ORDINARY_ROLE;
   }
+
+  keepSecret(ldapForm.elements.bindPassword, ldap.hasPassword, !beingEdited(ldapForm));
 
   holdTheDirectoryToTheServersRules(ldapForm);
 
@@ -11649,7 +11707,7 @@ function ldapPayload() {
     port: Number(form.elements.port.value || 389),
     baseDn: form.elements.baseDn.value.trim(),
     bindDn: form.elements.bindDn.value.trim(),
-    bindPassword: form.elements.bindPassword.value,
+    bindPassword: secretOf(form.elements.bindPassword),
     userFilter: form.elements.userFilter.value.trim(),
     nameAttribute: form.elements.nameAttribute.value.trim(),
     emailAttribute: form.elements.emailAttribute.value.trim(),
@@ -23244,6 +23302,7 @@ async function init() {
     wireWelcome();
     wirePasskeys();
     wireOpenID();
+    wireKeptSecrets();
     wireWorkDays();
     wireLogViewer();
     wireMaintenance();
