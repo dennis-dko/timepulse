@@ -38,7 +38,7 @@ Implemented, and verified against a running instance:
   implementation is checked against the RFC's published test vectors, so it
   interoperates with real authenticator apps.
 
-  Enrolment shows a **QR code** to scan, with the key to type folded away behind
+  Enrolment shows a **QR code** to scan, with the key to type open beside
   it for a machine with no camera and for when a code will not scan. The code is
   rendered by the binary as an inline SVG, so it needs no external service — the
   strict `Content-Security-Policy` already allows `data:` images. It is cleared
