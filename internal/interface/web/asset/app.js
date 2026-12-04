@@ -13463,6 +13463,14 @@ const TOUR_STEPS = [
       + 'and only you see it.'),
   },
   {
+    target: '#appearance-card',
+    view: 'settings',
+    title: () => t('tour.appearance.title', 'Light or dark, and your language'),
+    text: () => t('tour.appearance.text',
+      'How the screen looks and which language it speaks. Both are kept with your account, '
+      + 'so every device you sign in on follows them.'),
+  },
+  {
     target: '#form-working-times',
     view: 'settings',
     title: () => t('tour.account.title', 'My account'),
@@ -13761,10 +13769,10 @@ const TOUR_STEPS = [
     target: '#topbar-controls',
     view: null,
     media: '(min-width: 901px)',
-    title: () => t('tour.theme.title', 'Your menu'),
-    text: () => t('tour.theme.text',
-      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
-      + 'the language and signing out. That is everything; enjoy.'),
+    title: () => t('tour.menu.title', 'Your menu'),
+    text: () => t('tour.menu.text',
+      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      + 'That is everything; enjoy.'),
   },
   // The same on a telephone, where the picture stands in More's place and these
   // are at the foot of its sheet.
@@ -13772,10 +13780,10 @@ const TOUR_STEPS = [
     target: '#sheet-account',
     view: null,
     media: '(max-width: 900px)',
-    title: () => t('tour.theme.title', 'Your menu'),
-    text: () => t('tour.theme.text',
-      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
-      + 'the language and signing out. That is everything; enjoy.'),
+    title: () => t('tour.menu.title', 'Your menu'),
+    text: () => t('tour.menu.text',
+      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      + 'That is everything; enjoy.'),
   },
 ];
 
@@ -13896,8 +13904,8 @@ function placeTour(node) {
  * Opens the bar's fold when the step points inside it, and puts it back when
  * the step does not.
  *
- * The bar keeps some of its own things folded away: the appearance picker, the
- * language and the way out behind the account's name, and on a screen too
+ * The bar keeps some of its own things folded away: the account's own places
+ * and the way out behind the account's name, and on a screen too
  * narrow to hold it the navigation behind the burger. An element in there has
  * no box at all, and placeTour rings a box - so the step about the navigation
  * ringed twelve pixels in the top left corner of a 390px screen while the
@@ -21946,12 +21954,13 @@ function pressTheDockClock() {
 }
 
 /**
- * The account's name opens the appearance, the language and the way out.
+ * The account's name opens its own places - My account, and Settings where the
+ * role may open them - and the way out.
  *
- * They stand under the name at every width, closed by the same things that
- * close the drawer: a press anywhere else and Escape. Choosing one of them
- * leaves them open, because somebody changing the language may change the
- * appearance next.
+ * They stand under the name on a wide screen, closed by the same things that
+ * close the drawer: a press anywhere else and Escape. The appearance and the
+ * language stood there too until 2026-12-04, when the maintainer moved them to
+ * My account's profile.
  *
  * On a telephone they shared the burger's drawer, under the places to go, and
  * the name opened that drawer too. The maintainer asked for them apart on
@@ -22004,8 +22013,8 @@ const TELEPHONE = window.matchMedia('(max-width: 900px)');
 /**
  * placeTheAccount puts the account's controls where the width keeps the account:
  * under its round mark on a wide screen, and in More's sheet on a telephone -
- * its name at the head of the sheet above the places, its own places, the
- * appearance, the language and the way out at the foot - so that More, carrying
+ * its name at the head of the sheet above the places, its own places and the
+ * way out at the foot - so that More, carrying
  * the account's round, opens one sheet with everything the dock does not show.
  * Variant A of three drawn on the running page, the maintainer's choice on
  * 2026-12-03: the round at the top right was out of a thumb's reach, and a sixth
@@ -22023,7 +22032,7 @@ function placeTheAccount() {
   const foot = $('#sheet-account');
   if (!tabs || !controls || !head || !foot) return;
 
-  const parts = ['#account-places', '#theme-picker', '#language-picker', '#logout'].map((part) => $(part)).filter(Boolean);
+  const parts = ['#account-places', '#logout'].map((part) => $(part)).filter(Boolean);
 
   if (TELEPHONE.matches) {
     tabs.prepend(head);
