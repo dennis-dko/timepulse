@@ -290,15 +290,16 @@
       </nav>
 
       <span class="topbar-side topbar-side-end">
-        <!-- The account: its name, and behind the name the appearance, the
-             language and the way out, which open under it when it is pressed,
-             on a wide screen. On a telephone the round stands in More's place in
-             the dock instead and these open in More's sheet - variant A, the
-             maintainer's choice on 2026-12-03; see placeTheAccount. Three controls beside a name made the bar too wide
-             to hold the navigation on the same line, and they are chosen
-             rarely; the name answers a question without being pressed, so it is
-             what stays in view - as its initials on a telephone, see .who
-             there. -->
+        <!-- The account: its name, and behind the name its own places and the
+             way out, which open under it when it is pressed, on a wide screen.
+             On a telephone the round stands in More's place in the dock instead
+             and these open in More's sheet - variant A, the maintainer's choice
+             on 2026-12-03; see placeTheAccount. Controls beside a name made the
+             bar too wide to hold the navigation on the same line; the name
+             answers a question without being pressed, so it is what stays in
+             view - as its initials on a telephone, see .who there. The
+             appearance and the language were behind it too until 2026-12-04,
+             when the maintainer moved them to My account's profile. -->
         <div class="account" id="account">
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
@@ -315,12 +316,6 @@
               <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
               <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
             </nav>
-            <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
-              <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
-              <option value="light" data-i18n="theme.light">Light</option>
-              <option value="dark" data-i18n="theme.dark">Dark</option>
-            </select>
-            <select id="language-picker" class="lang" data-i18n-aria="app.language" aria-label="Language"></select>
             <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
           </div>
         </div>
@@ -1025,7 +1020,7 @@
             <button type="button" class="secondary" id="quick-template-save" data-own-only data-i18n="tpl.save">Save as template</button>
             <p class="quick-preview muted" id="quick-preview" role="status"></p>
           </div>
-          <details class="quick-how">
+          <details class="quick-how" open>
             <summary data-i18n="quick.how">How to write it</summary>
             <ul class="muted">
               <li data-i18n="quick.how.hours">Hours with their unit - 2.5h, 2h30, 90min - or the time worked: 9-11:30.</li>
@@ -1897,6 +1892,28 @@
                accept="image/png,image/jpeg">
       </div>
 
+      <!-- How the screen looks and which language it speaks: settings of the
+           account like its picture, kept with it and put back on every device it
+           signs in on. Under the account's round until 2026-12-04, when the
+           maintainer moved them here - the menu is for going somewhere. A choice
+           takes hold at once, so the card has nothing to save. -->
+      <div class="card" id="appearance-card" data-tab="profile">
+        <h2 data-i18n="appearance.title">Appearance and language</h2>
+        <p class="muted" data-i18n="appearance.hint">Kept with your account, so every device you sign in on looks the same and speaks your language.</p>
+        <div class="grid">
+          <label data-i18n="app.theme">Appearance
+            <select id="theme-picker" data-i18n-aria="app.theme" aria-label="Appearance">
+              <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
+              <option value="light" data-i18n="theme.light">Light</option>
+              <option value="dark" data-i18n="theme.dark">Dark</option>
+            </select>
+          </label>
+          <label data-i18n="app.language">Language
+            <select id="language-picker" data-i18n-aria="app.language" aria-label="Language"></select>
+          </label>
+        </div>
+      </div>
+
       <!-- Not for the account that records no time. The built-in administrator
            has no working day, so a daily target and a daily ceiling are two
            figures nothing would ever measure against - and settings:write:own
@@ -2014,7 +2031,7 @@
         <div id="totp-setup" hidden>
           <p class="muted" data-i18n="totp.instructions">Scan this code with your authenticator app, or add the key by hand, and confirm the code it shows:</p>
           <img id="totp-qr" class="qr" alt="" hidden>
-          <details id="totp-manual">
+          <details id="totp-manual" open>
             <summary data-i18n="totp.manual">Enter the key by hand instead</summary>
             <pre class="secret" id="totp-secret"></pre>
             <pre class="secret" id="totp-uri"></pre>
