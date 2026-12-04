@@ -12,7 +12,7 @@ import (
 )
 
 // A connection that will not open says so in the reader's language, and keeps
-// what the driver said one click away.
+// what the driver said under it.
 //
 // This is the case the whole arrangement exists for. The failure comes back as
 // "dial tcp 10.0.0.4:5432: connect: connection refused" or "password
@@ -22,9 +22,10 @@ import (
 // complained about are in the fields directly above, the only line offered was
 // the one line that reader could not use.
 //
-// So the sentence is generic and translated, and the driver's own words are
-// folded away underneath for whoever is going to act on them - which on this
-// screen is often the same person, a moment later.
+// So the sentence is generic and translated, and the driver's own words stand
+// underneath for whoever is going to act on them - which on this screen is often
+// the same person, a moment later. Folded away until 2026-12-04, when the
+// maintainer asked for every fold to start open.
 func TestAFailedConnectionSaysSoInGermanAndKeepsTheDetail(t *testing.T) {
 	t.Parallel()
 
@@ -207,29 +208,35 @@ func TestAFailedConnectionSaysSoInGermanAndKeepsTheDetail(t *testing.T) {
 		t.Errorf("the sentence is not the German one: %q", leading)
 	}
 
-	// The detail is there and is folded away rather than absent: the words that
-	// say what actually happened are the ones an administrator needs.
+	// The detail is there rather than absent: the words that say what actually
+	// happened are the ones an administrator needs.
 	if p.count("#datasource-test-result details.refusal-detail") != 1 {
 		t.Fatal("the failure offers nothing to expand, so what the driver said is gone")
 	}
 
-	// Closed to begin with. Open, it would put a paragraph of somebody else's
-	// English on the screen for every reader who cannot use it.
+	// Open to begin with, as every fold is since the maintainer asked on
+	// 2026-12-04, and saying what actually failed.
 	var open bool
 
 	p.run("is it open", chromedp.Evaluate(
 		`document.querySelector('#datasource-test-result details').open`, &open))
 
-	if open {
-		t.Error("the technical detail is unfolded by default")
+	if !open {
+		t.Error("the technical detail starts folded away")
 	}
-
-	// And unfolding it gives the driver's own words back.
-	p.run("unfold it", p.click("#datasource-test-result details summary"))
 
 	detail := p.text("#datasource-test-result details")
 
 	if !strings.Contains(detail, "127.0.0.1") && !strings.Contains(detail, "connect") {
-		t.Errorf("the expanded detail does not say what actually failed: %q", detail)
+		t.Errorf("the detail does not say what actually failed: %q", detail)
+	}
+
+	// And whoever does not want it folds it away.
+	p.run("fold it away", p.click("#datasource-test-result details summary"))
+	p.run("is it closed", chromedp.Evaluate(
+		`document.querySelector('#datasource-test-result details').open`, &open))
+
+	if open {
+		t.Error("pressing the technical detail's line did not fold it away")
 	}
 }

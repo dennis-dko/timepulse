@@ -621,11 +621,17 @@ function refusalDetail(err) {
   return parts.join('\n\n');
 }
 
-/** A fold-away block of text that is not in the reader's language. */
+/**
+ * A block of text that is not in the reader's language, open to begin with as
+ * every fold is since the maintainer asked on 2026-12-04, and folded away by
+ * whoever does not want it.
+ */
 function detailDisclosure(detail) {
   const box = el('details', { class: 'refusal-detail' },
     el('summary', { text: t('detail.show', 'Technical details') }),
     el('pre', { class: 'refusal-text', text: detail }));
+
+  box.open = true;
 
   return box;
 }
@@ -1432,10 +1438,10 @@ function toast(message, kind = 'ok', detail = '') {
 
   const body = el('div', { class: 'toast-body' }, el('span', { class: 'toast-text', text: message }));
 
-  // The words of whatever actually failed, folded away. Shown open it would be a
-  // paragraph of somebody else's English across the corner of the screen for
-  // every reader who cannot use it; left out altogether it would be gone by the
-  // time the person who can use it is asked.
+  // The words of whatever actually failed, under the sentence. Left out
+  // altogether they would be gone by the time the person who can use them is
+  // asked. Open, as every fold is since the maintainer asked on 2026-12-04, even
+  // though they are somebody else's English: the reader folds them away.
   if (detail) body.append(detailDisclosure(detail));
 
   const dismiss = el('button', {
@@ -1477,14 +1483,10 @@ function toast(message, kind = 'ok', detail = '') {
 
   function run() {
     since = Date.now();
-    pending = setTimeout(() => {
-      // Not while somebody is reading the detail they just opened. The timer is
-      // there so a notice nobody is looking at goes away by itself, and one that
-      // has been unfolded is the opposite of that.
-      if (note.querySelector('details[open]')) return;
-
-      leave();
-    }, remaining);
+    // Whether its detail is open says nothing about whether anybody is reading
+    // it, now that every detail starts open; the pointer and the keyboard on the
+    // notice do, and hold it.
+    pending = setTimeout(leave, remaining);
   }
 
   function hold() {
@@ -13089,15 +13091,17 @@ function wireTOTP() {
     $('#totp-secret').textContent = setup.secret;
     $('#totp-uri').textContent = setup.uri;
 
-    // The picture is the ordinary way in; the typed key stays folded away behind
-    // it for a machine with no camera, and for when a code will not scan.
+    // The picture is the ordinary way in, and the typed key stands beside it for a
+    // machine with no camera, and for when a code will not scan.
     const qr = $('#totp-qr');
     qr.hidden = !setup.qr;
     qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
     if (setup.qr) qr.src = setup.qr;
 
-    // Open on the key when there is no picture, or the screen would offer nothing.
-    $('#totp-manual').open = !setup.qr;
+    // Open again for every enrolment, as every fold starts: it was folded away
+    // behind the picture until the maintainer asked on 2026-12-04 for every fold
+    // to start open, and a reader may have folded it during the last one.
+    $('#totp-manual').open = true;
 
     $('#totp-setup').hidden = false;
     showCodeField($('#totp-code-field'), true);
