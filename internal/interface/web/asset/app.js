@@ -3166,7 +3166,7 @@ function ensurePagerControls(table, pager) {
       el('label', {}, el('span', { class: 'pager-query-label' }), search),
       choice ? el('label', {}, el('span', { class: 'pager-choice-label' }), choice) : null);
 
-    anchor.parentElement.insertBefore(pager.tools, bulkBarOf(table) ?? anchor);
+    anchor.before(pager.tools);
   }
 
   if (!pager.nav) {
@@ -3420,31 +3420,49 @@ function ensureBulkBar(table) {
   const anchor = tableAnchor(table);
   if (!anchor.parentElement) return null;
 
+  // No words here: refreshBulkBar writes them, and writes them again every time
+  // the bar is refreshed. Set once at creation they survived a language change
+  // as the old language's, over a count beside them in the new one.
   const bar = el('div', { class: 'bulk-bar', 'data-for': table.id },
-    el('span', { class: 'bulk-count' }),
-    el('button', {
-      // No text here: refreshBulkBar writes it, and writes it again every time
-      // the bar is refreshed. Set once at creation it survived a language change
-      // as the old language's word, over a count beside it in the new one.
-      class: 'danger',
-      onclick: () => runBulkDelete(table),
-    }));
+    el('button', { type: 'button', class: 'secondary bulk-clear', onclick: () => clearBulkSelection(table) },
+      spriteIcon('icon-close')),
+    el('span', { class: 'bulk-count' }));
 
   // Time entries can be given a project together as well - the other half of
   // recording hours first and categorising them later, which was otherwise one
-  // entry at a time. Their words are written by refreshBulkBar, like the
-  // delete button's.
+  // entry at a time.
   if (table.dataset.assigns !== undefined && can('timesheets:transfer')) {
     bar.append(
       el('select', { class: 'bulk-project' }),
       el('button', { type: 'button', class: 'secondary bulk-assign', onclick: () => runBulkAssign(table) }));
   }
 
-  // Above the table rather than below it: in a long table the bar would be off
-  // the screen, and the rows being ticked start at the top.
-  anchor.parentElement.insertBefore(bar, anchor);
+  // The destructive answer last, at the end of the bar, away from the way out.
+  bar.append(el('button', { type: 'button', class: 'danger', onclick: () => runBulkDelete(table) }));
+
+  // Under the table rather than above it. Above, it came in with the first tick
+  // and pushed the table down under the pointer that had just ticked a row, which
+  // the maintainer asked to be rid of on 2026-12-06. A long table keeps it in view
+  // all the same, because it floats at the window's foot while the card reaches
+  // past it (see .bulk-bar). After the page steps where there are any, because it
+  // stands in for them while rows are ticked; a pager made later goes in directly
+  // after the table, so it still ends up before the bar.
+  const steps = anchor.nextElementSibling?.classList.contains('pager') ? anchor.nextElementSibling : null;
+  (steps ?? anchor).after(bar);
 
   return bar;
+}
+
+/**
+ * Unticks every row of a table: the bar's own way out. The focus goes to the box
+ * that ticks them all, because the button that had it goes with the bar, and a
+ * focus left on nothing starts the next Tab at the top of the page.
+ */
+function clearBulkSelection(table) {
+  for (const box of table.querySelectorAll('tbody .row-pick')) box.checked = false;
+
+  refreshBulkBar(table);
+  table.querySelector('thead .pick-all')?.focus();
 }
 
 function refreshBulkBar(table) {
@@ -3455,6 +3473,7 @@ function refreshBulkBar(table) {
   const picked = boxes.filter((box) => box.checked);
 
   bar.classList.toggle('shown', picked.length > 0);
+  bar.querySelector('.bulk-clear').setAttribute('aria-label', t('bulk.clear', 'Clear the selection'));
   bar.querySelector('.bulk-count').textContent = t('bulk.count', '{n} selected')
     .replace('{n}', String(picked.length));
   bar.querySelector('button.danger').textContent = t('bulk.delete', 'Delete selected');

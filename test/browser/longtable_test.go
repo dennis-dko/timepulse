@@ -60,6 +60,26 @@ func TestALongTablePagesSearchesAndFilters(t *testing.T) {
 		t.Fatal("thirty projects and no search above the table")
 	}
 
+	// The search above the table and the page steps under it, whatever was made
+	// first: the bar for ticked rows is made before either, under the table.
+	var order struct {
+		ToolsAbove bool `json:"toolsAbove"`
+		StepsUnder bool `json:"stepsUnder"`
+	}
+
+	p.evalJSON(`(() => {
+		const table = document.querySelector('#table-projects');
+		const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+		return JSON.stringify({
+			toolsAbove: follows(document.querySelector('`+tools+`'), table),
+			stepsUnder: follows(table, document.querySelector('`+nav+`')),
+		});
+	})()`, &order)
+
+	if !order.ToolsAbove || !order.StepsUnder {
+		t.Errorf("the search stands above the table: %v; the page steps under it: %v", order.ToolsAbove, order.StepsUnder)
+	}
+
 	// A page of the default size, and a pager that says which.
 	if got := p.count(rows); got != 25 {
 		t.Errorf("the first page holds %d rows, want the default 25", got)
@@ -111,22 +131,33 @@ func TestALongTablePagesSearchesAndFilters(t *testing.T) {
 		t.Errorf("select all on a page of ten says %q", count)
 	}
 
-	// Turning the page drops the selection, which would otherwise delete rows
-	// nobody can see.
-	p.run("turn the page", p.click(nav+` [data-page="next"]`))
-	p.waitForText(nav+` .pager-page`, "Page 2 of 3")
+	// A selection never reaches past what is on screen, which would delete rows
+	// nobody can see. The page steps make way for the bar while rows are ticked,
+	// since turning the page would drop them...
+	if p.visible(nav) {
+		t.Error("the page steps are still offered while rows are ticked")
+	}
+
+	// ...and a search, which changes what the pages hold, drops them as turning
+	// the page would.
+	p.run("search with rows ticked", chromedp.SendKeys(tools+` input.pager-query`, "project 0", chromedp.ByQuery))
+	p.waitForText(nav+` .pager-range`, "1–9 of 9")
 	p.waitGone(card + ` .bulk-bar.shown`)
 
 	// Including on the way back: the rows of the first page were ticked, and
 	// coming back to them must not bring the selection back with them.
-	p.run("go back", p.click(nav+` [data-page="previous"]`))
-	p.waitForText(nav+` .pager-page`, "Page 1 of 3")
+	p.run("clear the search again", chromedp.Evaluate(`(() => {
+		const search = document.querySelector('`+tools+` input.pager-query');
+		search.value = '';
+		search.dispatchEvent(new Event('input', { bubbles: true }));
+	})()`, nil))
+	p.waitForText(nav+` .pager-range`, "1–10 of 30")
 
 	if got := p.count(`#table-projects tbody input.row-pick:checked`); got != 0 || p.visible(card+` .bulk-bar.shown`) {
-		t.Errorf("back on the first page, %d rows are still ticked", got)
+		t.Errorf("back on the whole list, %d rows are still ticked", got)
 	}
 
-	p.run("forward again", p.click(nav+` [data-page="next"]`))
+	p.run("turn the page", p.click(nav+` [data-page="next"]`))
 	p.waitForText(nav+` .pager-page`, "Page 2 of 3")
 
 	// A document reads every row the table holds, not the page on screen, and

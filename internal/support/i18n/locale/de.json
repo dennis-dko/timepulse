@@ -149,6 +149,7 @@
   "bulk.assignRefused": "Nicht zugeordnete {0}: {1}",
   "bulk.assignTo": "Einem Projekt zuordnen …",
   "bulk.assigned": "Dem Projekt {2} zugeordnete {0}: {1}",
+  "bulk.clear": "Auswahl aufheben",
   "bulk.count": "{n} ausgewählt",
   "bulk.delete": "Ausgewählte löschen",
   "bulk.done": "Gelöschte {0}: {1}",
