@@ -1637,6 +1637,7 @@
                      from the entry on every synchronisation, and removing it here
                      removes a person the next run puts back. -->
                 <th data-i18n="field.source">Source</th>
+                <th data-i18n="field.access">Access</th>
                 <th class="num" data-i18n="field.targetPerDay">Target h/day</th>
                 <th class="num" data-i18n="field.maxPerDay">Max h/day</th>
                 <th class="actions" data-i18n="field.action">Action</th>
@@ -1646,6 +1647,31 @@
           </table>
         </div>
       </div>
+
+      <!-- Whether an account may be used, asked in a window from its row: active,
+           deactivated until somebody activates it again, or locked to the end
+           of a day. The maintainer's choice on 2026-12-06, so that somebody can
+           be kept out without deleting the hours recorded against them. The last
+           day is asked for only for a lock. -->
+      <form method="post" id="form-access" class="form" data-popup="narrow" hidden>
+        <h3 id="access-title" data-i18n="access.title">Access</h3>
+        <p class="muted" id="access-who"></p>
+        <div class="grid">
+          <label data-i18n="field.access">Access
+            <select name="access">
+              <option value="active" data-i18n="access.active">Active</option>
+              <option value="deactivated" data-i18n="access.deactivated">Deactivated</option>
+              <option value="locked" data-i18n="access.locked">Locked</option>
+            </select>
+          </label>
+          <label id="access-until-field" data-i18n="access.lastDay">Last locked day<input type="date" name="until"></label>
+        </div>
+        <p class="muted" data-i18n="access.hint">An account out of use keeps everything recorded against it. It cannot sign in, and its sessions, personal tokens and calendar addresses stop working until it is active again.</p>
+        <div class="form-actions">
+          <button type="submit" data-i18n="action.save">Save</button>
+          <button type="button" class="link" id="access-cancel" data-i18n="action.cancel">Cancel</button>
+        </div>
+      </form>
     </section>
 
     <!-- Roles -->

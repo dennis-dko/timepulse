@@ -669,6 +669,7 @@ function showRefusal(target, err) {
  * on one this does not name.
  */
 const REFUSAL_VALUES = {
+  accountLocked: { 0: fmtDate },
   archiveNeedsCompleted: { 0: statusName },
   entryExists: { 0: fmtDate },
   notFound: { 0: entityName },
@@ -6313,6 +6314,19 @@ async function loadUsers() {
       }));
     }
 
+    // Whether the account may be used - active, deactivated, locked to a day -
+    // which keeps its hours where deleting it takes them. Neither the built-in
+    // administrator nor your own, which the server refuses: the one is the way
+    // back into the installation, and the other would lock out whoever pressed it.
+    if (can('users:write') && !u.isSystem && u.id !== me.user?.id) {
+      actions.append(el('button', {
+        class: 'link',
+        'data-action': 'access',
+        text: t('access.action', 'access'),
+        onclick: () => openAccessForm(u),
+      }));
+    }
+
     // Not your own, which the server refuses too: deleting it would end the
     // session the request arrived on and leave whoever pressed it looking at a
     // sign-in screen for an account that no longer exists.
@@ -6397,13 +6411,94 @@ async function loadUsers() {
             'Managed in LDAP. The password lives there, and removing the entry there removes this account.')
           : '',
       }),
+      el('td', { text: accessLabel(u) }),
       el('td', { class: 'num', text: u.dailyTargetHours ? fmtHours(u.dailyTargetHours) : t('field.default', 'default') }),
       el('td', { class: 'num', text: u.maxDailyHours ? fmtHours(u.maxDailyHours) : t('field.default', 'default') }),
       actions,
     );
   });
 
-  fillTable($('#table-users tbody'), rows, 7, t('user.empty', 'No users yet.'));
+  fillTable($('#table-users tbody'), rows, 8, t('user.empty', 'No users yet.'));
+}
+
+/** accessName is the word for how an account stands, as the access form offers it. */
+function accessName(access) {
+  return {
+    deactivated: () => t('access.deactivated', 'Deactivated'),
+    locked: () => t('access.locked', 'Locked'),
+  }[access]?.() ?? t('access.active', 'Active');
+}
+
+/** accessLabel says how an account stands, a lock with its last day. */
+function accessLabel(user) {
+  if (user.access === 'locked' && user.lockedUntil) {
+    return fillIn(t('access.lockedUntil', 'Locked until {0}'), [fmtDate(user.lockedUntil)]);
+  }
+
+  return accessName(user.access);
+}
+
+/**
+ * Asks whether an account may be used, in a window over its row: active,
+ * deactivated until somebody activates it again, or locked to the end of a day,
+ * after which it is active again by itself. Taking an account out of use keeps
+ * its hours, which deleting it does not - the maintainer's choice on 2026-12-06.
+ */
+function openAccessForm(user) {
+  const form = $('#form-access');
+  if (!form) return;
+
+  form.reset();
+  form.dataset.user = String(user.id);
+  $('#access-who').textContent = user.name;
+  form.elements.access.value = user.access || 'active';
+  setDateField(form.elements.until, user.lockedUntil || '');
+  showAccessUntil(form);
+  form.hidden = false;
+  openFormPopup(form, closeAccessForm);
+  form.elements.access.focus();
+}
+
+/** closeAccessForm puts the access form back where it stands, out of sight. */
+function closeAccessForm() {
+  const form = $('#form-access');
+  if (!form) return;
+
+  closeFormPopup(form);
+  form.hidden = true;
+}
+
+/**
+ * showAccessUntil shows the lock's last day only for a lock, and only then asks
+ * for it: a hidden field that is still required cannot be submitted past, and
+ * the form would silently do nothing.
+ */
+function showAccessUntil(form) {
+  const locked = form.elements.access.value === 'locked';
+
+  $('#access-until-field').hidden = !locked;
+  form.elements.until.required = locked;
+}
+
+/** wireAccessForm saves the access chosen for an account, and closes the window. */
+function wireAccessForm() {
+  const form = $('#form-access');
+  if (!form) return;
+
+  form.elements.access.addEventListener('change', () => showAccessUntil(form));
+  $('#access-cancel')?.addEventListener('click', closeAccessForm);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const access = form.elements.access.value;
+    const body = { access, until: access === 'locked' ? form.elements.until.value : null };
+
+    mutate(
+      () => api(`/users/${form.dataset.user}/access`, { method: 'PUT', body: JSON.stringify(body) }),
+      t('access.saved', 'Access changed'),
+      async () => { closeAccessForm(); await refreshAll(); });
+  });
 }
 
 /**
@@ -11121,6 +11216,7 @@ const CHANGE_SENTENCES = {
   'user.role': () => t('change.userRole', 'Gave {0} the role {1}'),
   'user.password': () => t('change.userPassword', 'Set a new password for {0}'),
   'user.secondFactor': () => t('change.userSecondFactor', 'Removed the second factor of {0}'),
+  'user.access': () => t('change.userAccess', 'Set the access of {0} to {1}'),
   'user.managers': () => t('change.userManagers', 'Assigned managers to {0}'),
   'users.imported': () => t('change.usersImported', 'Imported accounts from a spreadsheet'),
   'role.created': () => t('change.roleCreated', 'Created the role {0}'),
@@ -11154,6 +11250,7 @@ function describeChange(entry) {
   const target = entry.target ? (entry.target.name || entry.detail || `#${entry.target.id}`) : '';
   const detail = {
     'user.role': () => roleTitle(entry.detail),
+    'user.access': () => accessName(entry.detail),
     'settings.maintenance': () => (entry.detail === 'true'
       ? t('change.on', 'on') : t('change.off', 'off')),
     'settings.managers': () => (entry.detail === 'true'
@@ -12366,9 +12463,18 @@ async function submitLogin(e) {
     // password that worked.
     const closed = err?.status === 503 && err?.refusal?.maintenance;
 
-    showLogin(closed
-      ? t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.')
-      : t('login.failed', 'Email address or password is not correct.'));
+    // Nor where an administrator took the account out of use: the server says so
+    // only once the password has matched, so the sentence tells the one person
+    // it reaches why a password that is right no longer opens anything.
+    const outOfUse = ['accountDeactivated', 'accountLocked'].includes(err?.refusal?.code);
+
+    if (closed) {
+      showLogin(t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.'));
+    } else if (outOfUse) {
+      showLogin(err.message);
+    } else {
+      showLogin(t('login.failed', 'Email address or password is not correct.'));
+    }
     form.elements.password.value = '';
 
     return;
@@ -23320,6 +23426,7 @@ async function init() {
     wireLogViewer();
     wireMaintenance();
     wireManagers();
+    wireAccessForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
     $('#language-picker').addEventListener('change', (e) => mutate(
