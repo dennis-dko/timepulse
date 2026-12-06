@@ -212,12 +212,35 @@ func (r *UserRepository) GetAll(_ context.Context) ([]*model.User, error) {
 }
 
 func (r *UserRepository) Update(_ context.Context, user *model.User) (*model.User, error) {
-	updated, err := r.store.update(user.ID, user)
+	current, err := r.store.get(user.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Whether the account may be used is SetAccess's alone, as in SQL: an update
+	// carrying a row read before a deactivation must not undo it.
+	next := *user
+	next.DeactivatedAt, next.LockedUntil = copyOf(current.DeactivatedAt), copyOf(current.LockedUntil)
+
+	updated, err := r.store.update(user.ID, &next)
 	if err != nil {
 		return nil, err
 	}
 
 	return r.withRoleName(updated), nil
+}
+
+func (r *UserRepository) SetAccess(_ context.Context, user *model.User) error {
+	current, err := r.store.get(user.ID)
+	if err != nil {
+		return err
+	}
+
+	current.DeactivatedAt, current.LockedUntil = copyOf(user.DeactivatedAt), copyOf(user.LockedUntil)
+
+	_, err = r.store.update(user.ID, current)
+
+	return err
 }
 
 // SetPreference writes one field, which in memory means changing it on the stored
