@@ -6394,7 +6394,7 @@ async function loadUsers() {
     }
 
     return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
-      el('td', { class: 'text', text: u.name }),
+      el('td', { class: 'text' }, u.name, ...accessNote(u)),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
       // Where the account is kept. It decides what may be done to it here, and
@@ -6411,14 +6411,27 @@ async function loadUsers() {
             'Managed in LDAP. The password lives there, and removing the entry there removes this account.')
           : '',
       }),
-      el('td', { text: accessLabel(u) }),
       el('td', { class: 'num', text: u.dailyTargetHours ? fmtHours(u.dailyTargetHours) : t('field.default', 'default') }),
       el('td', { class: 'num', text: u.maxDailyHours ? fmtHours(u.maxDailyHours) : t('field.default', 'default') }),
       actions,
     );
   });
 
-  fillTable($('#table-users tbody'), rows, 8, t('user.empty', 'No users yet.'));
+  fillTable($('#table-users tbody'), rows, 7, t('user.empty', 'No users yet.'));
+}
+
+/**
+ * accessNote is how an account out of use stands, under its name, and nothing
+ * for one in use. Under the name rather than in a column of its own, because the
+ * accounts table was already as wide as its card with German words and the
+ * fonts a Linux browser draws them in - a column more pushed it 236 pixels past
+ * the card - and because nearly every account is in use and a column would say
+ * so on every row.
+ */
+function accessNote(user) {
+  if (!user.access || user.access === 'active') return [];
+
+  return [el('span', { class: 'access-state', text: accessLabel(user) })];
 }
 
 /** accessName is the word for how an account stands, as the access form offers it. */

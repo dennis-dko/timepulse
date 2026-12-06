@@ -24,9 +24,7 @@ func TestAnAccountIsLockedFromItsRowAndToldSoAtTheSignIn(t *testing.T) {
 
 	const email, password = "leaver@example.com", "leavers-password-1"
 
-	// A German browser, because the sign-in speaks the browser's language: the
-	// account has not said which one it reads until it is signed in.
-	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{chromedp.Flag("lang", "de-DE")})
+	p := open(t)
 	p.readyAdmin()
 	p.chooseLanguage("de")
 	p.createOrdinaryAccount(t, email, password)
@@ -63,10 +61,15 @@ func TestAnAccountIsLockedFromItsRowAndToldSoAtTheSignIn(t *testing.T) {
 	shown := lastDay.Format("02.01.2006")
 
 	p.waitEvaluates("the row saying the account is locked", fmt.Sprintf(
-		`String([...document.querySelectorAll('%s td')].some((cell) => cell.textContent === %q))`,
-		row, "Gesperrt bis "+shown), "true")
+		`String(document.querySelector('%s .access-state')?.textContent ?? '')`, row),
+		"Gesperrt bis "+shown)
 
+	// The sign-in speaks the browser's language, the account having said
+	// nothing yet - so a German browser, which --lang alone does not make of
+	// the Chromium CI runs, as speakingGerman says.
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("a German browser", speakingGerman())
+	p.reloadSignedOut()
 
 	p.signIn(email, "not-the-password-at-all")
 	p.waitShown("#login-error")
