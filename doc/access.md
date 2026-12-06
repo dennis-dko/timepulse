@@ -279,6 +279,30 @@ Three things hold whatever an installation configures:
   anybody's working times, the start, end and breaks of a day, at all. There is no
   approval either: a manager looks after the hours, and nobody signs them off.
 
+### Taking an account out of use
+
+Deleting an account deletes everything recorded against it. To keep somebody out
+and their hours in, the **Access** link in the account's row under **Users**
+takes the account out of use instead:
+
+- **Active** — the account works as usual.
+- **Deactivated** — until somebody makes it active again.
+- **Locked until** a day — to the end of that day where the account keeps its
+  days, and active again from the next one without anybody lifting it.
+
+An account out of use keeps its hours, projects and reports, and shows in
+reports and to its managers as before. Nothing of it opens anything: it cannot
+sign in, and its open sessions, its personal tokens — the Android app's
+included — and its calendar addresses stop working at once. Its password is
+told how the account stands — *deactivated*, or *locked until* the day — once it
+has matched; a wrong password learns what every wrong password learns. A
+directory synchronisation never deletes an account out of use, so deactivating
+somebody who leaves keeps their hours even after their entry is gone.
+
+Neither the built-in administrator nor your own account can be taken out of use:
+the one is the way back into the installation, and the other would lock you out.
+Every change is recorded in the administration log.
+
 ## API access with personal tokens
 
 Every user can issue their own tokens under **My account**:
@@ -357,7 +381,9 @@ reconciled with the local accounts:
 
 - Accounts the directory has and this installation does not are **created**.
 - Accounts the directory no longer holds are **deleted**, together with their
-  time entries, projects, API tokens and sessions.
+  time entries, projects, API tokens and sessions — except an account an
+  administrator has [taken out of use](#taking-an-account-out-of-use), which is
+  kept with everything it holds.
 
 **The directory is only ever read.** Nothing is written back to LDAP.
 

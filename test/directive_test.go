@@ -68,9 +68,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 		// formatting model.RoleUser onto one formatting a column type, and stayed
 		// green the whole way.
 		{
-			reference: "internal/infrastructure/persistence/migration/migration.go:1496",
+			reference: "internal/infrastructure/persistence/migration/migration.go:1517",
 			resolved:  "internal/infrastructure/persistence/migration/migration.go",
-			line:      1496,
+			line:      1517,
 			contains:  "WHERE name = '%s') WHERE role_id IS NULL",
 		},
 		{

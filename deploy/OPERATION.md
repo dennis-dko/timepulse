@@ -1630,7 +1630,9 @@ directory holds and this installation lacks, and it **deletes** directory-backed
 accounts the directory no longer holds — a purge, in one transaction: running
 timers, time entries, that person's projects, API tokens, passkeys, sessions,
 then the account. It is irreversible and it takes the recorded hours with it.
-Local accounts and the built-in administrator are never touched. An account
+Local accounts and the built-in administrator are never touched, and nor is an
+account an administrator has taken out of use: deactivating somebody who leaves
+keeps their hours after their entry is gone. An account
 created here stops being local the first time its owner signs in through the
 directory: it is taken over, keeps no local password, and from then on a run
 treats it like any other directory account.

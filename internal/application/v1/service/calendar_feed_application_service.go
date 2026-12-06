@@ -227,7 +227,9 @@ func (s *CalendarFeedService) owner(ctx context.Context, key string) (*model.Cal
 		return nil, nil, missingOr(err, gone)
 	}
 
-	if user.MustChangePassword {
+	// Gone, as the address of somebody who left is: a calendar has no screen to
+	// show a refusal on, and an account out of use shares its hours with nobody.
+	if user.MustChangePassword || user.AccessAt(time.Now()) != model.AccessActive {
 		return nil, nil, gone
 	}
 

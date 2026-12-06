@@ -359,6 +359,14 @@ func (s *LDAPSyncService) run(
 			continue
 		}
 
+		// Nor an account an administrator took out of use, gone from the
+		// directory or not: deactivating somebody who leaves is how their hours
+		// outlive their entry, and a run that purged them anyway would undo the
+		// one thing it was done for.
+		if user.AccessAt(time.Now()) != model.AccessActive {
+			continue
+		}
+
 		count, countErr := s.countTimesheets(ctx, user.ID)
 		if countErr != nil {
 			return nil, countErr

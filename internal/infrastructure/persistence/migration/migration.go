@@ -209,7 +209,28 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261202010000: {UP: func(d migration.Datasource) error {
 			return keepEachPersonsPicture(d, dialect)
 		}},
+		20261206010000: {UP: func(d migration.Datasource) error {
+			return rememberWhenAnAccountWasTakenOutOfUse(d, dialect)
+		}},
+		20261206020000: {UP: func(d migration.Datasource) error {
+			return rememberWhenALockEnds(d, dialect)
+		}},
 	}
+}
+
+// rememberWhenAnAccountWasTakenOutOfUse adds the moment an administrator took an
+// account out of use - deactivated or locked, its hours kept rather than purged
+// with it. Empty is an account in use, which every account is when this arrives.
+// Two migrations rather than one with two columns, because on MySQL a second
+// schema statement that failed would leave the first behind unrecorded.
+func rememberWhenAnAccountWasTakenOutOfUse(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE users ADD COLUMN deactivated_at %s NULL", timestamp(dialect)))
+}
+
+// rememberWhenALockEnds adds the moment taking an account out of use ends by
+// itself; empty is until somebody activates the account again.
+func rememberWhenALockEnds(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE users ADD COLUMN locked_until %s NULL", timestamp(dialect)))
 }
 
 // keepEachPersonsPicture keeps the picture each account chose to be shown by:
