@@ -3258,7 +3258,7 @@
           "settings"
         ],
         "summary": "What a directory synchronisation would do",
-        "description": "Changes nothing, so an administrator can see which accounts and how many recorded entries a run would remove before committing to it.",
+        "description": "Changes nothing, so an administrator can see which accounts and how many recorded entries a run would remove before committing to it - and, in `switchedOff` and `switchedOn`, which accounts it would take out of use or put back because Active Directory switched them off or on.",
         "responses": {
           "200": {
             "description": "The report a run would produce"
@@ -3272,7 +3272,7 @@
           "settings"
         ],
         "summary": "Synchronise accounts with the directory",
-        "description": "Matches on the directory-side identifier rather than the mail address, so a renamed mailbox is not read as a departure. `aborted` carries the reason a guard stopped the run, and `abortCode` with `abortValues` the same reason for a client to put in its reader's language, as with any refusal.",
+        "description": "Matches on the directory-side identifier rather than the mail address, so a renamed mailbox is not read as a departure. `aborted` carries the reason a guard stopped the run, and `abortCode` with `abortValues` the same reason for a client to put in its reader's language, as with any refusal. `switchedOff` lists the accounts it took out of use because Active Directory switched them off - `userAccountControl` saying disabled, or `accountExpires` passed - ending their sessions, and `switchedOn` those it put back because the directory switched them on again. Only an account a run took out of use is put back that way; one an administrator deactivated stays deactivated.",
         "parameters": [
           {
             "name": "confirmed",
