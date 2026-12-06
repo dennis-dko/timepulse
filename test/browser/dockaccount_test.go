@@ -44,14 +44,13 @@ func TestOnAPhoneTheAccountStandsInTheDockAndOpensWithThePlaces(t *testing.T) {
 	p.waitShown("#tabs")
 
 	// Everything in the one sheet, in the order a thumb meets it: whose account it
-	// is, the places, the account's own places, the appearance, the language and
-	// the way out.
+	// is, the places, the account's own places and the way out.
 	var order []string
 
 	p.evalJSON(`JSON.stringify((() => {
 		const sheet = document.querySelector('#tabs');
 		const parts = ['#account-head', '.tab[data-view="overtime"]', '#account-places .tab[data-view="settings"]',
-			'#theme-picker', '#language-picker', '#logout'];
+			'#logout'];
 		return parts.filter((part) => {
 			const node = sheet.querySelector(part);
 			return node && node.checkVisibility();
@@ -59,7 +58,7 @@ func TestOnAPhoneTheAccountStandsInTheDockAndOpensWithThePlaces(t *testing.T) {
 	})())`, &order)
 
 	want := []string{"#account-head", `.tab[data-view="overtime"]`, `#account-places .tab[data-view="settings"]`,
-		"#theme-picker", "#language-picker", "#logout"}
+		"#logout"}
 
 	if len(order) != len(want) {
 		t.Fatalf("More's sheet holds %v of %v", order, want)
@@ -68,8 +67,8 @@ func TestOnAPhoneTheAccountStandsInTheDockAndOpensWithThePlaces(t *testing.T) {
 	var inOrder bool
 
 	p.evalJSON(`JSON.stringify((() => {
-		const nodes = ['#account-head', '#tabs .tab[data-view="overtime"]', '#account-places', '#theme-picker',
-			'#language-picker', '#logout'].map((part) => document.querySelector(part));
+		const nodes = ['#account-head', '#tabs .tab[data-view="overtime"]', '#account-places', '#logout']
+			.map((part) => document.querySelector(part));
 		return nodes.every((node, i) => i === 0
 			|| (nodes[i - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
 	})())`, &inOrder)
@@ -102,7 +101,7 @@ func TestOnAPhoneTheAccountStandsInTheDockAndOpensWithThePlaces(t *testing.T) {
 	p.waitEvaluates("the account back under its round mark", `String((() => {
 		const menu = document.querySelector('#topbar-controls');
 		return document.querySelector('#who').checkVisibility()
-			&& ['#account-head', '#account-places', '#theme-picker', '#language-picker', '#logout']
+			&& ['#account-head', '#account-places', '#logout']
 				.every((part) => menu.contains(document.querySelector(part)));
 	})())`, "true")
 
@@ -121,7 +120,7 @@ func TestOnAPhoneTheAccountStandsInTheDockAndOpensWithThePlaces(t *testing.T) {
 	var drawn []string
 
 	p.run("look for the account on the bar", chromedp.Evaluate(
-		`['#account-head', '#account-places', '#theme-picker', '#language-picker', '#logout']
+		`['#account-head', '#account-places', '#logout']
 			.filter((part) => document.querySelector(part).checkVisibility())`, &drawn))
 
 	if len(drawn) > 0 {

@@ -621,11 +621,17 @@ function refusalDetail(err) {
   return parts.join('\n\n');
 }
 
-/** A fold-away block of text that is not in the reader's language. */
+/**
+ * A block of text that is not in the reader's language, open to begin with as
+ * every fold is since the maintainer asked on 2026-12-04, and folded away by
+ * whoever does not want it.
+ */
 function detailDisclosure(detail) {
   const box = el('details', { class: 'refusal-detail' },
     el('summary', { text: t('detail.show', 'Technical details') }),
     el('pre', { class: 'refusal-text', text: detail }));
+
+  box.open = true;
 
   return box;
 }
@@ -1432,10 +1438,10 @@ function toast(message, kind = 'ok', detail = '') {
 
   const body = el('div', { class: 'toast-body' }, el('span', { class: 'toast-text', text: message }));
 
-  // The words of whatever actually failed, folded away. Shown open it would be a
-  // paragraph of somebody else's English across the corner of the screen for
-  // every reader who cannot use it; left out altogether it would be gone by the
-  // time the person who can use it is asked.
+  // The words of whatever actually failed, under the sentence. Left out
+  // altogether they would be gone by the time the person who can use them is
+  // asked. Open, as every fold is since the maintainer asked on 2026-12-04, even
+  // though they are somebody else's English: the reader folds them away.
   if (detail) body.append(detailDisclosure(detail));
 
   const dismiss = el('button', {
@@ -1477,14 +1483,10 @@ function toast(message, kind = 'ok', detail = '') {
 
   function run() {
     since = Date.now();
-    pending = setTimeout(() => {
-      // Not while somebody is reading the detail they just opened. The timer is
-      // there so a notice nobody is looking at goes away by itself, and one that
-      // has been unfolded is the opposite of that.
-      if (note.querySelector('details[open]')) return;
-
-      leave();
-    }, remaining);
+    // Whether its detail is open says nothing about whether anybody is reading
+    // it, now that every detail starts open; the pointer and the keyboard on the
+    // notice do, and hold it.
+    pending = setTimeout(leave, remaining);
   }
 
   function hold() {
@@ -13089,15 +13091,17 @@ function wireTOTP() {
     $('#totp-secret').textContent = setup.secret;
     $('#totp-uri').textContent = setup.uri;
 
-    // The picture is the ordinary way in; the typed key stays folded away behind
-    // it for a machine with no camera, and for when a code will not scan.
+    // The picture is the ordinary way in, and the typed key stands beside it for a
+    // machine with no camera, and for when a code will not scan.
     const qr = $('#totp-qr');
     qr.hidden = !setup.qr;
     qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
     if (setup.qr) qr.src = setup.qr;
 
-    // Open on the key when there is no picture, or the screen would offer nothing.
-    $('#totp-manual').open = !setup.qr;
+    // Open again for every enrolment, as every fold starts: it was folded away
+    // behind the picture until the maintainer asked on 2026-12-04 for every fold
+    // to start open, and a reader may have folded it during the last one.
+    $('#totp-manual').open = true;
 
     $('#totp-setup').hidden = false;
     showCodeField($('#totp-code-field'), true);
@@ -13459,6 +13463,14 @@ const TOUR_STEPS = [
       + 'and only you see it.'),
   },
   {
+    target: '#appearance-card',
+    view: 'settings',
+    title: () => t('tour.appearance.title', 'Light or dark, and your language'),
+    text: () => t('tour.appearance.text',
+      'How the screen looks and which language it speaks. Both are kept with your account, '
+      + 'so every device you sign in on follows them.'),
+  },
+  {
     target: '#form-working-times',
     view: 'settings',
     title: () => t('tour.account.title', 'My account'),
@@ -13757,10 +13769,10 @@ const TOUR_STEPS = [
     target: '#topbar-controls',
     view: null,
     media: '(min-width: 901px)',
-    title: () => t('tour.theme.title', 'Your menu'),
-    text: () => t('tour.theme.text',
-      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
-      + 'the language and signing out. That is everything; enjoy.'),
+    title: () => t('tour.menu.title', 'Your menu'),
+    text: () => t('tour.menu.text',
+      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      + 'That is everything; enjoy.'),
   },
   // The same on a telephone, where the picture stands in More's place and these
   // are at the foot of its sheet.
@@ -13768,10 +13780,10 @@ const TOUR_STEPS = [
     target: '#sheet-account',
     view: null,
     media: '(max-width: 900px)',
-    title: () => t('tour.theme.title', 'Your menu'),
-    text: () => t('tour.theme.text',
-      'Behind your picture: My account and, where your role allows, Settings; light or dark, '
-      + 'the language and signing out. That is everything; enjoy.'),
+    title: () => t('tour.menu.title', 'Your menu'),
+    text: () => t('tour.menu.text',
+      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      + 'That is everything; enjoy.'),
   },
 ];
 
@@ -13892,8 +13904,8 @@ function placeTour(node) {
  * Opens the bar's fold when the step points inside it, and puts it back when
  * the step does not.
  *
- * The bar keeps some of its own things folded away: the appearance picker, the
- * language and the way out behind the account's name, and on a screen too
+ * The bar keeps some of its own things folded away: the account's own places
+ * and the way out behind the account's name, and on a screen too
  * narrow to hold it the navigation behind the burger. An element in there has
  * no box at all, and placeTour rings a box - so the step about the navigation
  * ringed twelve pixels in the top left corner of a 390px screen while the
@@ -21942,12 +21954,13 @@ function pressTheDockClock() {
 }
 
 /**
- * The account's name opens the appearance, the language and the way out.
+ * The account's name opens its own places - My account, and Settings where the
+ * role may open them - and the way out.
  *
- * They stand under the name at every width, closed by the same things that
- * close the drawer: a press anywhere else and Escape. Choosing one of them
- * leaves them open, because somebody changing the language may change the
- * appearance next.
+ * They stand under the name on a wide screen, closed by the same things that
+ * close the drawer: a press anywhere else and Escape. The appearance and the
+ * language stood there too until 2026-12-04, when the maintainer moved them to
+ * My account's profile.
  *
  * On a telephone they shared the burger's drawer, under the places to go, and
  * the name opened that drawer too. The maintainer asked for them apart on
@@ -22000,8 +22013,8 @@ const TELEPHONE = window.matchMedia('(max-width: 900px)');
 /**
  * placeTheAccount puts the account's controls where the width keeps the account:
  * under its round mark on a wide screen, and in More's sheet on a telephone -
- * its name at the head of the sheet above the places, its own places, the
- * appearance, the language and the way out at the foot - so that More, carrying
+ * its name at the head of the sheet above the places, its own places and the
+ * way out at the foot - so that More, carrying
  * the account's round, opens one sheet with everything the dock does not show.
  * Variant A of three drawn on the running page, the maintainer's choice on
  * 2026-12-03: the round at the top right was out of a thumb's reach, and a sixth
@@ -22019,7 +22032,7 @@ function placeTheAccount() {
   const foot = $('#sheet-account');
   if (!tabs || !controls || !head || !foot) return;
 
-  const parts = ['#account-places', '#theme-picker', '#language-picker', '#logout'].map((part) => $(part)).filter(Boolean);
+  const parts = ['#account-places', '#logout'].map((part) => $(part)).filter(Boolean);
 
   if (TELEPHONE.matches) {
     tabs.prepend(head);

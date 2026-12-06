@@ -1407,7 +1407,7 @@ allowance, and so does everything else on that connection that talks to the same
 service. Running out answers `403`, which reads as a permission problem and is
 not one — nothing about this installation's rights has changed.
 
-The card says so in those words, with what the feed itself replied folded away
+The card says so in those words, with what the feed itself replied open
 underneath. Three ways out, in order of how much trouble they are:
 
 1. **Wait.** The allowance refills each hour, and the message says when.

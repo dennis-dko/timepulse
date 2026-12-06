@@ -324,8 +324,9 @@ import — is taken over the first time its owner signs in through the directory
 hours and all. From then on it is a directory account: it keeps no local
 password, so it is no longer asked for a new one and the initial password no
 longer opens it, and a synchronisation treats it like any other. An account
-holding any right of the administration — over the accounts, the roles or the
-installation — is never taken over.
+holding a right beyond its own work is never taken over: a right of the
+administration — over the accounts, the roles or the installation — or a
+manager's, which reaches the accounts assigned to it.
 
 Nor is one that already belongs to another directory entry. A directory account
 remembers its entry by the identifier the card names — `entryUUID`, or
