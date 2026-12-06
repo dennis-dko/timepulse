@@ -176,3 +176,50 @@ func TestASignOutTakesTheTemplatesWithIt(t *testing.T) {
 		t.Errorf("after the sign-out %s", what)
 	}
 }
+
+// A template that leaves the hours open says so, when it is kept and in its row
+// of the list. A template may leave out any of its three parts, so that one for
+// a project worked on for different lengths of time fills in the rest and leaves
+// the hours to be typed; the list showed a dash for them, and the maintainer took
+// a template saved without hours for a fault on 2026-12-06. Kept as it was on
+// 2026-12-07, with the hours said to be open rather than missing.
+func TestATemplateThatLeavesTheHoursOpenSaysSo(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var projectID int
+
+	p.awaitJSON(`(async () => {
+		const made = await api('/projects', {
+			method: 'POST', body: JSON.stringify({ name: 'Customer portal', startDate: '2026-01-01' }),
+		});
+		await loadProjects();
+		return made.id;
+	})()`, &projectID)
+
+	project := strconv.Itoa(projectID)
+
+	p.run("open the entries", p.click(`.tab[data-view="timesheets"]`),
+		chromedp.WaitVisible("#form-timesheet", chromedp.ByID))
+
+	p.waitForNode(`#form-timesheet select[name=projectId] option[value="` + project + `"]`)
+
+	p.run("fill in all but the hours", chromedp.Evaluate(`(() => {
+		const form = document.querySelector('#form-timesheet');
+		form.elements.projectId.value = '`+project+`';
+		form.elements.durationHours.value = '';
+		form.elements.description.value = 'Development';
+	})()`, nil))
+
+	p.run("keep it as a template", p.click("#ts-template-save"))
+	p.waitForText("#toast", "left open")
+
+	p.showTabOf("#templates-card")
+	p.waitShown("#templates-card")
+
+	if hours := p.text("#table-templates tbody td.num"); hours != "Hours left open" {
+		t.Errorf("the template's hours read %q in the list, want them said to be left open", hours)
+	}
+}
