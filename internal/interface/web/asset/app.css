@@ -121,6 +121,7 @@
     --accent: #5b8dfa;
     --accent-text: #0d1117;
     --danger: #e06c5c;
+    --danger-ground: #b4473a;
     --state-new: #4cc38a;
     --state-repeat: #d8a657;
     --violet: #9a6cff;
@@ -154,6 +155,7 @@
   --accent: #5b8dfa;
   --accent-text: #0d1117;
   --danger: #e06c5c;
+  --danger-ground: #b4473a;
   --state-new: #4cc38a;
   --state-repeat: #d8a657;
   --violet: #9a6cff;
@@ -1150,9 +1152,15 @@ button.link.danger:active { background: color-mix(in srgb, var(--danger) 24%, tr
  * this rule sets a red one at the same specificity, so source order decided it -
  * and this rule is second. Every "delete" in a table row is a .link.danger, so
  * they all got the solid background while .link.danger above kept their text red:
- * red on red, a coloured rectangle with an invisible label. */
+ * red on red, a coloured rectangle with an invisible label.
+ *
+ * On a ground of its own rather than on --danger, which is the colour danger is
+ * written in: on the dark card that has to be light, and behind white words it
+ * has to be dark. One colour cannot be both - the dark theme's coral behind
+ * white was 3.2:1 where these words need 4.5:1, and less under the pointer,
+ * which lightens a button. A theme that names no ground uses --danger. */
 button.danger:not(.link) {
-  background: var(--danger);
+  background: var(--danger-ground, var(--danger));
   color: #ffffff;
 }
 
