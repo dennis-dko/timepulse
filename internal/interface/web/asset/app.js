@@ -1916,8 +1916,9 @@ const MIN_CROP = 0.02;
  * Both choosers draw into the one image, and a data URI can be complete the
  * moment it is set. An opening that placed its selection at once used to leave
  * the handler an earlier opening had set, and the load that still followed ran
- * that opening's selection over this one's: the part chosen before was gone as
- * the chooser opened.
+ * that opening's selection over this one's: the picture's part chosen before was
+ * gone as its chooser opened, and the logo's chooser opened on the picture's
+ * square.
  */
 function whenCropImageIsReady(image, begin) {
   image.onload = null;
@@ -1952,13 +1953,10 @@ function openCropChooser(use) {
   // of this place's shape that fits, which for a wide header is the whole logo
   // and for a tab is a square of it. A starting point rather than a rule: it is
   // the one selection that needs no fitting, and every corner drags away from it.
-  const begin = () => {
+  whenCropImageIsReady(image, () => {
     cropBox = logoCrops[use] ?? largestBoxOfShape(use, image);
     drawCropBox();
-  };
-
-  if (image.complete && image.naturalWidth) begin();
-  else image.onload = begin;
+  });
 
   // Again on the next frame: the image may be decoded already while the overlay
   // it was just put into has not been laid out yet, and the first measurement
