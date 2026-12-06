@@ -296,8 +296,20 @@ sign in, and its open sessions, its personal tokens — the Android app's
 included — and its calendar addresses stop working at once. Its password is
 told how the account stands — *deactivated*, or *locked until* the day — once it
 has matched; a wrong password learns what every wrong password learns. A
-directory synchronisation never deletes an account out of use, so deactivating
-somebody who leaves keeps their hours even after their entry is gone.
+directory synchronisation never deletes an account an administrator took out of
+use, so deactivating somebody who leaves keeps their hours even after their
+entry is gone.
+
+An account Active Directory switches off — its *disabled* flag set, or its
+`accountExpires` passed — is taken out of use by the next
+[synchronisation](#synchronisation), and its row says *switched off in the
+directory*. The directory undoes that by itself: switched on there again, the
+account is active again at the next run, or as soon as its owner signs in
+through the directory. An account an administrator deactivated stays deactivated
+whatever the directory says, and one the directory switched off becomes the
+administrator's the moment they change its access — though set active while the
+directory still has it switched off, the next run takes it out of use again. A
+directory without those two attributes, OpenLDAP for one, switches nobody off.
 
 Neither the built-in administrator nor your own account can be taken out of use:
 the one is the way back into the installation, and the other would lock you out.
@@ -379,11 +391,15 @@ what the browsers need.
 Under **Settings → Directory synchronisation** the whole directory is
 reconciled with the local accounts:
 
-- Accounts the directory has and this installation does not are **created**.
+- Accounts the directory has and this installation does not are **created** —
+  unless Active Directory has them switched off.
 - Accounts the directory no longer holds are **deleted**, together with their
   time entries, projects, API tokens and sessions — except an account an
   administrator has [taken out of use](#taking-an-account-out-of-use), which is
   kept with everything it holds.
+- Accounts Active Directory has switched off are **taken out of use**, and put
+  back once it switches them on again — as long as it was a run that took them
+  out, because an administrator's deactivation is the administrator's to lift.
 
 **The directory is only ever read.** Nothing is written back to LDAP.
 
