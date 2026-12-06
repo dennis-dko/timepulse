@@ -1293,7 +1293,7 @@
   "sync.directoryUsers": "Im Verzeichnis",
   "sync.elsewhere": "Wird diesem Konto nicht angeboten. Ein Lauf löscht die Konten, die das Verzeichnis nicht mehr führt, samt der darauf erfassten Zeit; er gehört deshalb zu einem Konto, das administriert und selbst keine Zeit erfasst: dem eingebauten Administrator oder einem Konto mit der Rolle „{0}“. Mit einem solchen Konto lässt er sich ansehen, ausführen und planen.",
   "sync.entries": "Zeiteinträge",
-  "sync.hint": "Gleicht die Benutzer mit dem Verzeichnis ab. Das LDAP wird ausschließlich gelesen und nie verändert.",
+  "sync.hint": "Gleicht die Benutzer mit dem Verzeichnis ab. Das LDAP wird ausschließlich gelesen und nie verändert. Ein im Active Directory abgeschaltetes Konto wird hier deaktiviert und wieder aktiv, sobald es dort wieder eingeschaltet ist.",
   "sync.localExternal": "Lokal aus dem Verzeichnis",
   "sync.noRuns": "Noch kein Lauf hat ein Konto entfernt oder angelegt.",
   "sync.none": "Keine Konten fehlen im Verzeichnis.",
