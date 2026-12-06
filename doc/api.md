@@ -169,7 +169,7 @@ somebody would act on it:
 | --- | --- |
 | `timepulse_timesheet_hours_booked` | hours per entry — the sum is what was recorded, the count in how many pieces |
 | `timepulse_signin_failures_total` | refused sign-ins, by reason — `credentials` is somebody guessing, `totp` a second factor that did not take, `directory` a directory that stopped answering, `database` this installation's own database that did |
-| `timepulse_directory_accounts_total` | accounts the synchronisation created or deleted — the one operation that removes people together with their hours |
+| `timepulse_directory_accounts_total` | accounts the synchronisation created or deleted — the one operation that removes people together with their hours — and those it took out of use or put back because Active Directory switched them off or on again |
 | `timepulse_directory_scheduled_runs_total` | what each scheduled synchronisation came to — `completed`, `refused` by a guard, or `failed`; GoFr's own `app_cron_job_success` counts all three as a success |
 
 None of them carries a user, an address or a project name as a label. A label is

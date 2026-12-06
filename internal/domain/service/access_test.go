@@ -167,3 +167,28 @@ func TestAnUpdateFromAnEarlierReadLeavesTheAccountOutOfUse(t *testing.T) {
 		t.Errorf("an update from the row read before the deactivation left the account %q", after.AccessAt(time.Now()))
 	}
 }
+
+// What an administrator sets is theirs: an account the directory took out of use
+// and an administrator then deactivates is no longer the directory's to put back.
+func TestAnAdministratorsChoiceIsNotTheDirectorysToUndo(t *testing.T) {
+	f := newFixture(t)
+	everyday := f.role(t, "user", model.PermTimesheetWriteOwn)
+	admin := f.user(t, "chief@example.com", everyday.ID, false)
+	user := f.user(t, "switched.off@example.com", everyday.ID, false)
+	ctx := context.Background()
+
+	since := time.Now().Add(-time.Hour)
+
+	if err := f.users.SetAccess(ctx, &model.User{ID: user.ID, DeactivatedAt: &since, DeactivatedByDirectory: true}); err != nil {
+		t.Fatalf("switch it off as a run would: %v", err)
+	}
+
+	after, err := f.userDomain.SetAccess(ctx, admin, user.ID, model.AccessDeactivated, nil, "UTC")
+	if err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+
+	if after.DeactivatedByDirectory {
+		t.Error("an administrator's deactivation is still marked as the directory's, which a run would undo")
+	}
+}

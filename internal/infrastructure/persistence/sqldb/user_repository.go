@@ -22,7 +22,7 @@ const userSelect = `SELECT u.id, u.name, u.email, u.role_id, COALESCE(r.name, ''
 	u.totp_secret, u.totp_enabled, u.language, u.is_external, u.external_id, u.timezone,
 	u.tour_seen, u.theme, u.holiday_region, u.every_day_counts_from,
 	u.balance_upper_limit, u.balance_lower_limit, u.skip_unbooked_reminder, u.timer_alert_hours,
-	u.dashboard, u.deactivated_at, u.locked_until
+	u.dashboard, u.deactivated_at, u.locked_until, u.deactivated_by_directory
 	FROM users u LEFT JOIN roles r ON r.id = u.role_id`
 
 // UserRepository stores users in a SQL database.
@@ -214,8 +214,8 @@ func (r *UserRepository) SetReminders(ctx context.Context, id uint, skipUnbooked
 
 func (r *UserRepository) SetAccess(ctx context.Context, user *model.User) error {
 	found, err := r.update(ctx, "users",
-		"UPDATE users SET deactivated_at = ?, locked_until = ? WHERE id = ?",
-		user.ID, user.DeactivatedAt, user.LockedUntil, user.ID)
+		"UPDATE users SET deactivated_at = ?, locked_until = ?, deactivated_by_directory = ? WHERE id = ?",
+		user.ID, user.DeactivatedAt, user.LockedUntil, user.DeactivatedByDirectory, user.ID)
 	if err != nil {
 		return apperror.Internal(err)
 	}
@@ -268,7 +268,7 @@ func (r *UserRepository) scanUser(s scanner) (*model.User, error) {
 		&user.TOTPSecret, &user.TOTPEnabled, &user.Language, &user.IsExternal, &user.ExternalID,
 		&user.Timezone, &user.TourSeen, &user.Theme, &user.HolidayPlace, &countsFrom,
 		&upper, &lower, &user.SkipUnbookedReminder, &alertHours, &dashboard,
-		&deactivated, &lockedUntil)
+		&deactivated, &lockedUntil, &user.DeactivatedByDirectory)
 	if err != nil {
 		return nil, err
 	}

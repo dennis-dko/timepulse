@@ -221,6 +221,7 @@ func (r *UserRepository) Update(_ context.Context, user *model.User) (*model.Use
 	// carrying a row read before a deactivation must not undo it.
 	next := *user
 	next.DeactivatedAt, next.LockedUntil = copyOf(current.DeactivatedAt), copyOf(current.LockedUntil)
+	next.DeactivatedByDirectory = current.DeactivatedByDirectory
 
 	updated, err := r.store.update(user.ID, &next)
 	if err != nil {
@@ -237,6 +238,7 @@ func (r *UserRepository) SetAccess(_ context.Context, user *model.User) error {
 	}
 
 	current.DeactivatedAt, current.LockedUntil = copyOf(user.DeactivatedAt), copyOf(user.LockedUntil)
+	current.DeactivatedByDirectory = user.DeactivatedByDirectory
 
 	_, err = r.store.update(user.ID, current)
 

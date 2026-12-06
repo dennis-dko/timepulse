@@ -215,7 +215,21 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261206020000: {UP: func(d migration.Datasource) error {
 			return rememberWhenALockEnds(d, dialect)
 		}},
+		20261206030000: {UP: func(d migration.Datasource) error {
+			return rememberWhoTookAnAccountOutOfUse(d, dialect)
+		}},
 	}
+}
+
+// rememberWhoTookAnAccountOutOfUse marks an account the directory took out of
+// use - switched off in Active Directory, and taken out of use here by a run -
+// which a later run, or a sign-in, may put back once the directory switches it
+// on again. An account an administrator took out of use stays out, whatever the
+// directory says; false, which every account is when this arrives, is that or
+// an account in use.
+func rememberWhoTookAnAccountOutOfUse(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE users ADD COLUMN deactivated_by_directory %s NOT NULL DEFAULT %s",
+		boolean(dialect), falseLiteral(dialect)))
 }
 
 // rememberWhenAnAccountWasTakenOutOfUse adds the moment an administrator took an
