@@ -205,7 +205,7 @@ func newBrandingResponse(b model.Branding) BrandingResponse {
 func cropsOf(b model.Branding) map[string]CropResponse {
 	out := map[string]CropResponse{}
 
-	for name, crop := range map[string]model.LogoCrop{
+	for name, crop := range map[string]model.Crop{
 		"header": b.HeaderCrop,
 		"banner": b.BannerCrop,
 	} {
@@ -226,6 +226,6 @@ func cropsOf(b model.Branding) map[string]CropResponse {
 // cropFrom reads one back. An absent one is the whole image, which is both the
 // default and the answer for anything that makes no sense - the scaler clamps
 // what it is given rather than trusting it.
-func cropFrom(c CropResponse) model.LogoCrop {
-	return model.LogoCrop{X: c.X, Y: c.Y, W: c.W, H: c.H}
+func cropFrom(c CropResponse) model.Crop {
+	return model.Crop{X: c.X, Y: c.Y, W: c.W, H: c.H}
 }

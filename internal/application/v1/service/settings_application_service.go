@@ -75,8 +75,8 @@ func (s *SettingsService) Branding(ctx context.Context) (model.Branding, error) 
 	branding.LogoDataURI = all[model.SettingLogoDataURI]
 	branding.LogoHeader = all[model.SettingLogoHeader]
 	branding.LogoBanner = all[model.SettingLogoBanner]
-	branding.HeaderCrop = model.ParseLogoCrop(all[model.SettingLogoHeaderCrop])
-	branding.BannerCrop = model.ParseLogoCrop(all[model.SettingLogoBannerCrop])
+	branding.HeaderCrop = model.ParseCrop(all[model.SettingLogoHeaderCrop])
+	branding.BannerCrop = model.ParseCrop(all[model.SettingLogoBannerCrop])
 	branding.FooterText = all[model.SettingFooterText]
 	branding.CompanyName = all[model.SettingCompanyName]
 	branding.CompanyURL = all[model.SettingCompanyURL]
@@ -684,7 +684,7 @@ func deriveLogoSizes(branding model.Branding) (header, banner string) {
 		return "", ""
 	}
 
-	fit := func(crop model.LogoCrop, width, height int) string {
+	fit := func(crop model.Crop, width, height int) string {
 		out, err := imaging.Fit(logo, asCrop(crop), width, height)
 		if err != nil {
 			return ""
@@ -702,6 +702,6 @@ func deriveLogoSizes(branding model.Branding) (header, banner string) {
 // Two identical little structs rather than one shared: the domain names what an
 // installation chose, and the imaging package names what a scaler is given. They
 // agree today and there is no reason for either to know the other's type.
-func asCrop(c model.LogoCrop) imaging.Crop {
+func asCrop(c model.Crop) imaging.Crop {
 	return imaging.Crop{X: c.X, Y: c.Y, W: c.W, H: c.H}
 }
