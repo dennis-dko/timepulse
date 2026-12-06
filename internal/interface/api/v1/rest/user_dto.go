@@ -93,6 +93,11 @@ type UserResponse struct {
 	// LockedUntil is the last day of a lock, read where the account keeps its
 	// days; null unless the account is locked.
 	LockedUntil *Date `json:"lockedUntil"`
+
+	// DeactivatedByDirectory says the account is out of use because Active
+	// Directory switched it off, and comes back when the directory switches it
+	// on again - where one an administrator deactivated waits for them.
+	DeactivatedByDirectory bool `json:"deactivatedByDirectory"`
 }
 
 // lockedUntilOf is the last day of a lock ending at end, read in location, and
@@ -240,6 +245,7 @@ func newUserResponse(r *common.UserResult, instanceTimezone string) UserResponse
 		Access:             string(r.Access),
 		LockedUntil: lockedUntilOf(r.Access, r.LockedUntil,
 			model.EffectiveTimezone(r.Timezone, instanceTimezone)),
+		DeactivatedByDirectory: r.DeactivatedByDirectory,
 	}
 }
 
@@ -298,6 +304,8 @@ func newUserResponseFromModel(u *model.User, instanceTimezone string) UserRespon
 		EveryDayCountsFrom: optionalDate(u.EveryDayCountsFrom),
 		Access:             string(access),
 		LockedUntil:        lockedUntilOf(access, u.LockedUntil, u.TimezoneOf(instanceTimezone)),
+
+		DeactivatedByDirectory: u.DeactivatedByDirectory,
 	}
 }
 

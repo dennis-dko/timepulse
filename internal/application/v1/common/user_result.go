@@ -69,9 +69,11 @@ type UserResult struct {
 	EveryDayCountsFrom *time.Time
 
 	// Access is how the account stood when the result was built, and LockedUntil
-	// when a lock ends; see model.User.AccessAt.
-	Access      model.Access
-	LockedUntil *time.Time
+	// when a lock ends; see model.User.AccessAt. DeactivatedByDirectory says a
+	// run took it out of use because Active Directory switched it off.
+	Access                 model.Access
+	LockedUntil            *time.Time
+	DeactivatedByDirectory bool
 }
 
 func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
@@ -104,6 +106,8 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 			EveryDayCountsFrom: userModel.EveryDayCountsFrom,
 			Access:             userModel.AccessAt(now),
 			LockedUntil:        userModel.LockedUntil,
+
+			DeactivatedByDirectory: userModel.DeactivatedByDirectory,
 		})
 	}
 
