@@ -116,6 +116,20 @@ type User struct {
 	// what the synchronisation matches on: matching by mail address would read
 	// a renamed mailbox as a departure and delete the person's recorded hours.
 	ExternalID string
+
+	// DeactivatedAt is when an administrator took the account out of use, nil
+	// for an account in use, and LockedUntil when that ends by itself, nil for
+	// until somebody activates it again - see AccessAt. Written only by
+	// UserRepository.SetAccess, so that no other change to the account can put
+	// somebody back in by writing the row it read before they were taken out.
+	DeactivatedAt *time.Time
+	LockedUntil   *time.Time
+
+	// DeactivatedByDirectory marks an account a synchronisation took out of use
+	// because Active Directory switched it off, which the directory may put back
+	// by switching it on again. Taken out of use by an administrator, it stays
+	// out until an administrator puts it back. Written with the two above.
+	DeactivatedByDirectory bool
 }
 
 // Supported interface languages.

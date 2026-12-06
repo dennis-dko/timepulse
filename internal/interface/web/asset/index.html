@@ -1646,6 +1646,31 @@
           </table>
         </div>
       </div>
+
+      <!-- Whether an account may be used, asked in a window from its row: active,
+           deactivated until somebody activates it again, or locked to the end
+           of a day. The maintainer's choice on 2026-12-06, so that somebody can
+           be kept out without deleting the hours recorded against them. The last
+           day is asked for only for a lock. -->
+      <form method="post" id="form-access" class="form" data-popup="narrow" hidden>
+        <h3 id="access-title" data-i18n="access.title">Access</h3>
+        <p class="muted" id="access-who"></p>
+        <div class="grid">
+          <label data-i18n="field.access">Access
+            <select name="access">
+              <option value="active" data-i18n="access.active">Active</option>
+              <option value="deactivated" data-i18n="access.deactivated">Deactivated</option>
+              <option value="locked" data-i18n="access.locked">Locked</option>
+            </select>
+          </label>
+          <label id="access-until-field" data-i18n="access.lastDay">Last locked day<input type="date" name="until"></label>
+        </div>
+        <p class="muted" data-i18n="access.hint">An account out of use keeps everything recorded against it. It cannot sign in, and its sessions, personal tokens and calendar addresses stop working until it is active again.</p>
+        <div class="form-actions">
+          <button type="submit" data-i18n="action.save">Save</button>
+          <button type="button" class="link" id="access-cancel" data-i18n="action.cancel">Cancel</button>
+        </div>
+      </form>
     </section>
 
     <!-- Roles -->
@@ -1874,22 +1899,33 @@
            aria-labelledby="settings-tab-privacy" data-card-panel="privacy" hidden></div>
 
       <!-- The picture the bar shows in place of the account's initials, the
-           maintainer's choice on 2026-12-02. Chosen as a logo is: a file, then
-           the part of it to show, in the same chooser; what is kept is that part
-           scaled down, never the file. Seen by nobody but its owner. -->
+           maintainer's choice on 2026-12-02, with the logo's options since
+           2026-12-06: a file, then the part of it to show, in the same chooser,
+           and the preview pressed to choose another part at any time. The part
+           is cut on the server from the picture kept for it, so a second choice
+           sends the part alone. Seen by nobody but its owner. -->
       <div class="card" id="picture-card" data-tab="profile">
         <h2 data-i18n="picture.title">Profile picture</h2>
         <p class="muted" data-i18n="picture.hint">Shown on the bar in place of your initials, and to nobody but you. Choose a PNG or a JPEG, then the part of it to show.</p>
-        <div class="picture-row">
-          <span class="picture-preview" id="picture-preview" aria-hidden="true"></span>
-          <div class="row">
-            <button type="button" class="secondary" id="picture-choose" data-file="picture-file"
-                    data-i18n="picture.choose">Choose a picture…</button>
-            <button type="button" class="link danger" id="picture-remove" hidden data-i18n="picture.remove">remove</button>
-          </div>
+        <div class="row">
+          <button type="button" class="secondary" id="picture-choose" data-file="picture-file"
+                  data-i18n="picture.choose">Choose a picture…</button>
+          <button type="button" class="secondary" id="picture-remove" hidden data-i18n="picture.remove">Remove picture</button>
         </div>
         <input type="file" id="picture-file" class="file-input" tabindex="-1" aria-hidden="true"
                accept="image/png,image/jpeg">
+        <p class="muted" id="picture-crop-hint" data-i18n="picture.cropHint" hidden>This shows the part of the picture the bar draws. Press it to choose another part.</p>
+        <div class="crop-uses">
+          <figure class="crop-use">
+            <!-- Turned off rather than hidden while there is no picture: it shows
+                 the initials the bar draws then, and there is no part to choose. -->
+            <button type="button" class="crop-use-button" id="picture-recrop" disabled
+                    data-i18n-aria="picture.recrop" aria-label="Choose another part of the picture">
+              <span class="picture-preview" id="picture-preview" aria-hidden="true"></span>
+            </button>
+            <figcaption class="muted" data-i18n="picture.onTheBar">On the bar</figcaption>
+          </figure>
+        </div>
       </div>
 
       <!-- How the screen looks and which language it speaks: settings of the
@@ -2457,9 +2493,9 @@
              sign-in card used to draw, so this place's part of the logo is the one
              the API calls the banner's. -->
         <p class="muted" id="logo-crop-hint" data-i18n="admin.logoCropHint" hidden>This shows the part of the logo the header draws. Press it to choose another part.</p>
-        <div class="logo-uses" id="logo-preview-uses" hidden>
-          <figure class="logo-use">
-            <button type="button" class="logo-use-button" data-crop="banner">
+        <div class="crop-uses" id="logo-preview-uses" hidden>
+          <figure class="crop-use">
+            <button type="button" class="crop-use-button" data-crop="banner">
               <img id="logo-preview" class="logo-preview" alt="">
             </button>
             <figcaption class="muted" data-i18n="admin.logoInHeader">In the header</figcaption>
@@ -2646,7 +2682,7 @@
 
       <div class="card" id="sync-card" data-tab="directory">
         <h2 data-i18n="sync.title">Directory synchronisation</h2>
-        <p class="muted" data-i18n="sync.hint">Reconciles the users with the directory. LDAP is only ever read, never changed.</p>
+        <p class="muted" data-i18n="sync.hint">Reconciles the users with the directory. LDAP is only ever read, never changed. An account Active Directory has switched off is deactivated here, and active again once it is switched on there.</p>
         <p class="muted minus" data-i18n="sync.warning">Careful: accounts missing from the directory are deleted here, together with their recorded time, own projects and tokens. This cannot be undone. Always run the preview first.</p>
 
         <form method="post" id="form-sync-schedule" class="form">

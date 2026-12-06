@@ -67,6 +67,13 @@ type UserResult struct {
 	// EveryDayCountsFrom is the day from which every working day counts, nil
 	// while only the days booked on do.
 	EveryDayCountsFrom *time.Time
+
+	// Access is how the account stood when the result was built, and LockedUntil
+	// when a lock ends; see model.User.AccessAt. DeactivatedByDirectory says a
+	// run took it out of use because Active Directory switched it off.
+	Access                 model.Access
+	LockedUntil            *time.Time
+	DeactivatedByDirectory bool
 }
 
 func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
@@ -75,6 +82,7 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 	}
 
 	userResult := make([]*UserResult, 0, len(userModels))
+	now := time.Now()
 
 	for _, userModel := range userModels {
 		userResult = append(userResult, &UserResult{
@@ -96,6 +104,10 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 			DailyTargetHours:   userModel.DailyTargetHours,
 			MaxDailyHours:      userModel.MaxDailyHours,
 			EveryDayCountsFrom: userModel.EveryDayCountsFrom,
+			Access:             userModel.AccessAt(now),
+			LockedUntil:        userModel.LockedUntil,
+
+			DeactivatedByDirectory: userModel.DeactivatedByDirectory,
 		})
 	}
 

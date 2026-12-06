@@ -35,7 +35,7 @@ const (
 	MetricSignInFailures = "timepulse_signin_failures_total"
 
 	// MetricDirectoryAccounts counts what a synchronisation did, labelled
-	// "action" with "created" or "deleted".
+	// "action" with "created", "deleted", "switchedOff" or "switchedOn".
 	MetricDirectoryAccounts = "timepulse_directory_accounts_total"
 
 	// MetricDirectoryRuns counts what each scheduled synchronisation came to,

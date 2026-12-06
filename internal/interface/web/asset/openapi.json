@@ -1325,6 +1325,67 @@
         }
       }
     },
+    "/users/{id}/access": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Take an account out of use, or put it back",
+        "description": "Whether the account may be used: active, deactivated until somebody activates it again, or locked to the end of a day – read where the account keeps its days – after which it is active again by itself. An account out of use keeps everything recorded against it, which is how somebody is kept out without deleting their hours: none of its sessions, personal tokens or calendar addresses opens anything, the directory synchronisation never removes it, and a sign-in with its password is answered accountDeactivated or accountLocked. Needs users:write. Refused for the built-in administrator and for the caller’s own account. Recorded in the administration log.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "access"
+                ],
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "deactivated",
+                      "locked"
+                    ]
+                  },
+                  "until": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day of a lock, today or later. Needed for locked, and ignored otherwise."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account as it now stands"
+          },
+          "400": {
+            "description": "A lock without its last day, a last day already over, or an access there is none of"
+          },
+          "404": {
+            "description": "No such account"
+          },
+          "409": {
+            "description": "The built-in administrator, or your own account"
+          }
+        }
+      }
+    },
     "/users/{id}/working-times": {
       "put": {
         "tags": [
@@ -1938,7 +1999,7 @@
           "me"
         ],
         "summary": "Keep a picture",
-        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG, which is all that is kept: the file it came from, and whatever its camera wrote into it, is not. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
+        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG. The picture itself is kept beside it, so that another part can be chosen later: written out again no larger than 1024 pixels a side, in the format it came in, so whatever its camera wrote into the file is not kept. A body with a crop and no image chooses another part of the picture you have, and answers 404 when you have none. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
         "responses": {
           "200": {
             "description": "The picture kept"
@@ -1954,6 +2015,23 @@
         "responses": {
           "200": {
             "description": "Taken away"
+          }
+        }
+      }
+    },
+    "/me/picture/source": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "What another part of your picture is chosen from",
+        "description": "Answers {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}}: the picture your picture's part was cut from, at most 1024 pixels a side, and the part shown now - null for the whole. A picture kept before pictures were kept beside their part answers its own copy, whole. A route of its own, because it is many times the size of GET /me/picture, which every device asks whenever your picture changes.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "You have no picture"
           }
         }
       }
@@ -3197,7 +3275,7 @@
           "settings"
         ],
         "summary": "What a directory synchronisation would do",
-        "description": "Changes nothing, so an administrator can see which accounts and how many recorded entries a run would remove before committing to it.",
+        "description": "Changes nothing, so an administrator can see which accounts and how many recorded entries a run would remove before committing to it - and, in `switchedOff` and `switchedOn`, which accounts it would take out of use or put back because Active Directory switched them off or on.",
         "responses": {
           "200": {
             "description": "The report a run would produce"
@@ -3211,7 +3289,7 @@
           "settings"
         ],
         "summary": "Synchronise accounts with the directory",
-        "description": "Matches on the directory-side identifier rather than the mail address, so a renamed mailbox is not read as a departure. `aborted` carries the reason a guard stopped the run, and `abortCode` with `abortValues` the same reason for a client to put in its reader's language, as with any refusal.",
+        "description": "Matches on the directory-side identifier rather than the mail address, so a renamed mailbox is not read as a departure. `aborted` carries the reason a guard stopped the run, and `abortCode` with `abortValues` the same reason for a client to put in its reader's language, as with any refusal. `switchedOff` lists the accounts it took out of use because Active Directory switched them off - `userAccountControl` saying disabled, or `accountExpires` passed - ending their sessions, and `switchedOn` those it put back because the directory switched them on again. Only an account a run took out of use is put back that way; one an administrator deactivated stays deactivated.",
         "parameters": [
           {
             "name": "confirmed",

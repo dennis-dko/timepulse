@@ -34,6 +34,13 @@ type SyncCandidateResponse struct {
 	Timesheets int `json:"timesheets"`
 }
 
+// SyncAccountResponse is one account whose standing a run changes.
+type SyncAccountResponse struct {
+	UserID uint   `json:"userId"`
+	Name   string `json:"name"`
+	Email  string `json:"email"`
+}
+
 // SyncReportResponse reports what a run did, or would do.
 type SyncReportResponse struct {
 	DirectoryUsers int  `json:"directoryUsers"`
@@ -43,6 +50,12 @@ type SyncReportResponse struct {
 	Candidates []SyncCandidateResponse `json:"candidates"`
 	Deleted    []SyncCandidateResponse `json:"deleted"`
 	Created    []string                `json:"created"`
+
+	// SwitchedOff are the accounts taken out of use because Active Directory
+	// switched them off, and SwitchedOn those put back because it switched them
+	// on again - in a preview, the ones that would be.
+	SwitchedOff []SyncAccountResponse `json:"switchedOff"`
+	SwitchedOn  []SyncAccountResponse `json:"switchedOn"`
 
 	// Aborted carries the reason a guard stopped the run; empty when it ran.
 	// AbortCode and AbortValues are the same reason for the screen to translate,
@@ -170,6 +183,8 @@ func newSyncReportResponse(r *service.SyncReport) SyncReportResponse {
 		Candidates:     candidates(r.Candidates),
 		Deleted:        candidates(r.Deleted),
 		Created:        r.Created,
+		SwitchedOff:    syncAccounts(r.SwitchedOff),
+		SwitchedOn:     syncAccounts(r.SwitchedOn),
 	}
 
 	if resp.Created == nil {
@@ -177,6 +192,17 @@ func newSyncReportResponse(r *service.SyncReport) SyncReportResponse {
 	}
 
 	return resp
+}
+
+// syncAccounts is the accounts a run switched, always a list so the screen reads
+// one shape.
+func syncAccounts(in []service.SyncAccount) []SyncAccountResponse {
+	out := make([]SyncAccountResponse, 0, len(in))
+	for _, a := range in {
+		out = append(out, SyncAccountResponse{UserID: a.UserID, Name: a.Name, Email: a.Email})
+	}
+
+	return out
 }
 
 func candidates(in []service.SyncCandidate) []SyncCandidateResponse {

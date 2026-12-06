@@ -43,6 +43,7 @@ type fixture struct {
 	roleRepo      *memory.RoleRepository
 	projectRepo   *memory.ProjectRepository
 	timesheetRepo *memory.TimesheetRepository
+	sessionRepo   *memory.SessionRepository
 
 	userID    uint
 	projectID uint
@@ -101,6 +102,7 @@ func newFixture(t *testing.T) *fixture {
 		roleRepo:      roleRepo,
 		projectRepo:   projectRepo,
 		timesheetRepo: timesheetRepo,
+		sessionRepo:   sessionRepo,
 	}
 
 	user, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{

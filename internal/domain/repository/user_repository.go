@@ -62,6 +62,14 @@ type UserRepository interface {
 	// many hours a running stopwatch is - nil for the default.
 	SetReminders(ctx context.Context, id uint, skipUnbooked bool, timerAlertHours *int) error
 
+	// SetAccess writes whether the account may be used - its DeactivatedAt,
+	// LockedUntil and DeactivatedByDirectory, in one statement - and nothing else. It is their only
+	// writer: Update leaves them as they are, so that a change made from a row
+	// read before the account was taken out of use cannot put it back into use.
+	// The account rather than the two moments, which would be transposed without
+	// a word.
+	SetAccess(ctx context.Context, user *model.User) error
+
 	Delete(ctx context.Context, id uint) error
 }
 

@@ -669,6 +669,7 @@ function showRefusal(target, err) {
  * on one this does not name.
  */
 const REFUSAL_VALUES = {
+  accountLocked: { 0: fmtDate },
   archiveNeedsCompleted: { 0: statusName },
   entryExists: { 0: fmtDate },
   notFound: { 0: entityName },
@@ -1908,6 +1909,24 @@ let cropBox = { x: 0, y: 0, w: 1, h: 1 };
  */
 const MIN_CROP = 0.02;
 
+/**
+ * Places an opening's first selection once the chooser's image can be measured -
+ * at once where it already can - and leaves its load nothing else to do.
+ *
+ * Both choosers draw into the one image, and a data URI can be complete the
+ * moment it is set. An opening that placed its selection at once used to leave
+ * the handler an earlier opening had set, and the load that still followed ran
+ * that opening's selection over this one's: the picture's part chosen before was
+ * gone as its chooser opened, and the logo's chooser opened on the picture's
+ * square.
+ */
+function whenCropImageIsReady(image, begin) {
+  image.onload = null;
+
+  if (image.complete && image.naturalWidth) begin();
+  else image.onload = begin;
+}
+
 function openCropChooser(use) {
   const overlay = $('#crop-overlay');
   const image = $('#crop-image');
@@ -1934,13 +1953,10 @@ function openCropChooser(use) {
   // of this place's shape that fits, which for a wide header is the whole logo
   // and for a tab is a square of it. A starting point rather than a rule: it is
   // the one selection that needs no fitting, and every corner drags away from it.
-  const begin = () => {
+  whenCropImageIsReady(image, () => {
     cropBox = logoCrops[use] ?? largestBoxOfShape(use, image);
     drawCropBox();
-  };
-
-  if (image.complete && image.naturalWidth) begin();
-  else image.onload = begin;
+  });
 
   // Again on the next frame: the image may be decoded already while the overlay
   // it was just put into has not been laid out yet, and the first measurement
@@ -1952,16 +1968,17 @@ function openCropChooser(use) {
 
 /**
  * Opens the same chooser for the picture an account is shown by: its part is
- * chosen as a logo's is, starting from the largest square, which is what the
- * round on the bar shows of it.
+ * chosen as a logo's is, starting from the part chosen before where there is
+ * one, and otherwise from the largest square, which is what the round on the bar
+ * shows of it.
  */
-function openPictureChooser() {
+function openPictureChooser(chosen = null) {
   const overlay = $('#crop-overlay');
   const image = $('#crop-image');
   if (!overlay || !image || !pendingPicture) return;
 
   croppingFor = 'picture';
-  image.src = pendingPicture;
+  image.src = pendingPicture.image;
 
   swapTheLabel($('#crop-title'), 'crop.pictureTitle', 'Which part of the picture?');
   swapTheLabel($('#crop-whole'), 'crop.pictureWhole', 'Use the whole picture');
@@ -1969,13 +1986,10 @@ function openPictureChooser() {
 
   overlay.hidden = false;
 
-  const begin = () => {
-    cropBox = largestBoxOfShape('picture', image);
+  whenCropImageIsReady(image, () => {
+    cropBox = chosen ?? largestBoxOfShape('picture', image);
     drawCropBox();
-  };
-
-  if (image.complete && image.naturalWidth) begin();
-  else image.onload = begin;
+  });
 
   requestAnimationFrame(() => {
     if (croppingFor === 'picture' && image.naturalWidth) drawCropBox();
@@ -2056,13 +2070,15 @@ function wireCropChooser() {
   const handles = $$('.crop-handle');
   if (!overlay || !stage || !box || !handles.length) return;
 
-  for (const button of $$('.logo-use-button')) {
+  // The logo's previews. The picture's is wired with its card, because it asks
+  // the server for what another part is chosen from before the chooser opens.
+  for (const button of $$('.crop-use-button[data-crop]')) {
     button.addEventListener('click', () => openCropChooser(button.dataset.crop));
   }
 
   const close = () => {
     // A picture not kept is forgotten; keepPicture has taken it if it was.
-    if (croppingFor === 'picture') pendingPicture = '';
+    if (croppingFor === 'picture') pendingPicture = null;
 
     overlay.hidden = true;
     croppingFor = '';
@@ -5330,10 +5346,13 @@ async function loadAccountPicture() {
 function forgetTheAccountPicture() {
   accountPicture = '';
   accountPictureVersion = 0;
-  pendingPicture = '';
+  pendingPicture = null;
 }
 
-/** Draws the picture on My account, or the initials where there is none. */
+/**
+ * Draws the picture on My account, or the initials where there is none - which
+ * leave no part to choose, so the preview is pressable only beside a picture.
+ */
 function drawPictureCard() {
   const preview = $('#picture-preview');
   if (!preview) return;
@@ -5342,6 +5361,8 @@ function drawPictureCard() {
   else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
 
   $('#picture-remove').hidden = !accountPicture;
+  $('#picture-crop-hint').hidden = !accountPicture;
+  $('#picture-recrop').disabled = !accountPicture;
 }
 
 /**
@@ -5353,8 +5374,11 @@ function drawPictureCard() {
 const PICTURE_SEND_SIDE = 1024;
 const PICTURE_SEND_BYTES = 900 * 1024;
 
-/** The picture chosen and not kept yet, while its part is being chosen. */
-let pendingPicture = '';
+/**
+ * The picture whose part is being chosen, while it is: its image, and whether it
+ * is the picture the server already keeps. Null while nothing is being chosen.
+ */
+let pendingPicture = null;
 
 /** Reads a file of a picture as a copy small enough to send. */
 async function pictureToSend(file) {
@@ -5400,14 +5424,21 @@ async function pictureToSend(file) {
   return flat.toDataURL('image/jpeg', 0.9);
 }
 
-/** Keeps the chosen picture, cut to the part chosen, and draws it on the bar. */
+/**
+ * Keeps the part chosen of the picture being chosen from, and draws it on the
+ * bar. Another part of the picture already kept is sent alone: the server cuts
+ * it from the picture it keeps, and sending that again would only have it
+ * written out a second time.
+ */
 function keepPicture(crop) {
-  const image = pendingPicture;
-  if (!image) return;
+  const chosen = pendingPicture;
+  if (!chosen) return;
 
-  pendingPicture = '';
+  pendingPicture = null;
 
-  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify({ image, crop }) }),
+  const body = chosen.kept ? { crop } : { image: chosen.image, crop };
+
+  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
     t('picture.saved', 'Picture saved'),
     (kept) => {
       accountPicture = kept?.image ?? '';
@@ -5436,7 +5467,7 @@ function wirePictureCard() {
     }
 
     try {
-      pendingPicture = await pictureToSend(chosen);
+      pendingPicture = { image: await pictureToSend(chosen), kept: false };
     } catch (err) {
       toastFailure(err);
 
@@ -5444,6 +5475,28 @@ function wirePictureCard() {
     }
 
     openPictureChooser();
+  });
+
+  // Pressed to choose another part, as the logo's preview is, from the picture
+  // the server keeps for it - asked for only now, because it is many times the
+  // size of what the bar draws and only the chooser wants it.
+  $('#picture-recrop').addEventListener('click', async () => {
+    if (!accountPicture) return;
+
+    let kept;
+
+    try {
+      kept = await api('/me/picture/source');
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    if (!kept?.image) return;
+
+    pendingPicture = { image: kept.image, kept: true };
+    openPictureChooser(kept.crop ?? null);
   });
 
   $('#picture-remove').addEventListener('click', () => {
@@ -6313,6 +6366,19 @@ async function loadUsers() {
       }));
     }
 
+    // Whether the account may be used - active, deactivated, locked to a day -
+    // which keeps its hours where deleting it takes them. Neither the built-in
+    // administrator nor your own, which the server refuses: the one is the way
+    // back into the installation, and the other would lock out whoever pressed it.
+    if (can('users:write') && !u.isSystem && u.id !== me.user?.id) {
+      actions.append(el('button', {
+        class: 'link',
+        'data-action': 'access',
+        text: t('access.action', 'access'),
+        onclick: () => openAccessForm(u),
+      }));
+    }
+
     // Not your own, which the server refuses too: deleting it would end the
     // session the request arrived on and leave whoever pressed it looking at a
     // sign-in screen for an account that no longer exists.
@@ -6380,7 +6446,7 @@ async function loadUsers() {
     }
 
     return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
-      el('td', { class: 'text', text: u.name }),
+      el('td', { class: 'text' }, u.name, ...accessNote(u)),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
       // Where the account is kept. It decides what may be done to it here, and
@@ -6404,6 +6470,108 @@ async function loadUsers() {
   });
 
   fillTable($('#table-users tbody'), rows, 7, t('user.empty', 'No users yet.'));
+}
+
+/**
+ * accessNote is how an account out of use stands, under its name, and nothing
+ * for one in use. Under the name rather than in a column of its own, because the
+ * accounts table was already as wide as its card with German words and the
+ * fonts a Linux browser draws them in - a column more pushed it 236 pixels past
+ * the card - and because nearly every account is in use and a column would say
+ * so on every row.
+ */
+function accessNote(user) {
+  if (!user.access || user.access === 'active') return [];
+
+  return [el('span', { class: 'access-state', text: accessLabel(user) })];
+}
+
+/** accessName is the word for how an account stands, as the access form offers it. */
+function accessName(access) {
+  return {
+    deactivated: () => t('access.deactivated', 'Deactivated'),
+    locked: () => t('access.locked', 'Locked'),
+  }[access]?.() ?? t('access.active', 'Active');
+}
+
+/**
+ * accessLabel says how an account stands, a lock with its last day - and one the
+ * directory switched off says so, because it comes back when the directory
+ * switches it on, where one an administrator deactivated waits for them.
+ */
+function accessLabel(user) {
+  if (user.access === 'deactivated' && user.deactivatedByDirectory) {
+    return t('access.switchedOff', 'Switched off in the directory');
+  }
+
+  if (user.access === 'locked' && user.lockedUntil) {
+    return fillIn(t('access.lockedUntil', 'Locked until {0}'), [fmtDate(user.lockedUntil)]);
+  }
+
+  return accessName(user.access);
+}
+
+/**
+ * Asks whether an account may be used, in a window over its row: active,
+ * deactivated until somebody activates it again, or locked to the end of a day,
+ * after which it is active again by itself. Taking an account out of use keeps
+ * its hours, which deleting it does not - the maintainer's choice on 2026-12-06.
+ */
+function openAccessForm(user) {
+  const form = $('#form-access');
+  if (!form) return;
+
+  form.reset();
+  form.dataset.user = String(user.id);
+  $('#access-who').textContent = user.name;
+  form.elements.access.value = user.access || 'active';
+  setDateField(form.elements.until, user.lockedUntil || '');
+  showAccessUntil(form);
+  form.hidden = false;
+  openFormPopup(form, closeAccessForm);
+  form.elements.access.focus();
+}
+
+/** closeAccessForm puts the access form back where it stands, out of sight. */
+function closeAccessForm() {
+  const form = $('#form-access');
+  if (!form) return;
+
+  closeFormPopup(form);
+  form.hidden = true;
+}
+
+/**
+ * showAccessUntil shows the lock's last day only for a lock, and only then asks
+ * for it: a hidden field that is still required cannot be submitted past, and
+ * the form would silently do nothing.
+ */
+function showAccessUntil(form) {
+  const locked = form.elements.access.value === 'locked';
+
+  $('#access-until-field').hidden = !locked;
+  form.elements.until.required = locked;
+}
+
+/** wireAccessForm saves the access chosen for an account, and closes the window. */
+function wireAccessForm() {
+  const form = $('#form-access');
+  if (!form) return;
+
+  form.elements.access.addEventListener('change', () => showAccessUntil(form));
+  $('#access-cancel')?.addEventListener('click', closeAccessForm);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const access = form.elements.access.value;
+    const body = { access, until: access === 'locked' ? form.elements.until.value : null };
+
+    mutate(
+      () => api(`/users/${form.dataset.user}/access`, { method: 'PUT', body: JSON.stringify(body) }),
+      t('access.saved', 'Access changed'),
+      async () => { closeAccessForm(); await refreshAll(); });
+  });
 }
 
 /**
@@ -11121,6 +11289,7 @@ const CHANGE_SENTENCES = {
   'user.role': () => t('change.userRole', 'Gave {0} the role {1}'),
   'user.password': () => t('change.userPassword', 'Set a new password for {0}'),
   'user.secondFactor': () => t('change.userSecondFactor', 'Removed the second factor of {0}'),
+  'user.access': () => t('change.userAccess', 'Set the access of {0} to {1}'),
   'user.managers': () => t('change.userManagers', 'Assigned managers to {0}'),
   'users.imported': () => t('change.usersImported', 'Imported accounts from a spreadsheet'),
   'role.created': () => t('change.roleCreated', 'Created the role {0}'),
@@ -11154,6 +11323,7 @@ function describeChange(entry) {
   const target = entry.target ? (entry.target.name || entry.detail || `#${entry.target.id}`) : '';
   const detail = {
     'user.role': () => roleTitle(entry.detail),
+    'user.access': () => accessName(entry.detail),
     'settings.maintenance': () => (entry.detail === 'true'
       ? t('change.on', 'on') : t('change.off', 'off')),
     'settings.managers': () => (entry.detail === 'true'
@@ -11619,6 +11789,23 @@ function wireDirectorySync() {
     } else {
       parts.push(`${t('sync.deleted', 'Deleted')}: ${report.deleted.length}`);
       parts.push(`${t('sync.created', 'Created')}: ${report.created.length}`);
+    }
+
+    // Accounts Active Directory switched off or on again, only where there are
+    // any: most runs switch nobody, and a line of noughts is read past.
+    const switchedOff = report.switchedOff ?? [];
+    const switchedOn = report.switchedOn ?? [];
+
+    if (switchedOff.length) {
+      parts.push(`${report.dryRun
+        ? t('sync.wouldSwitchOff', 'Would be deactivated')
+        : t('sync.switchedOff', 'Deactivated')}: ${switchedOff.length}`);
+    }
+
+    if (switchedOn.length) {
+      parts.push(`${report.dryRun
+        ? t('sync.wouldSwitchOn', 'Would be active again')
+        : t('sync.switchedOn', 'Active again')}: ${switchedOn.length}`);
     }
 
     status.textContent = parts.join(' · ');
@@ -12366,9 +12553,18 @@ async function submitLogin(e) {
     // password that worked.
     const closed = err?.status === 503 && err?.refusal?.maintenance;
 
-    showLogin(closed
-      ? t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.')
-      : t('login.failed', 'Email address or password is not correct.'));
+    // Nor where an administrator took the account out of use: the server says so
+    // only once the password has matched, so the sentence tells the one person
+    // it reaches why a password that is right no longer opens anything.
+    const outOfUse = ['accountDeactivated', 'accountLocked'].includes(err?.refusal?.code);
+
+    if (closed) {
+      showLogin(t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.'));
+    } else if (outOfUse) {
+      showLogin(err.message);
+    } else {
+      showLogin(t('login.failed', 'Email address or password is not correct.'));
+    }
     form.elements.password.value = '';
 
     return;
@@ -13459,8 +13655,9 @@ const TOUR_STEPS = [
     view: 'settings',
     title: () => t('tour.picture.title', 'Your picture'),
     text: () => t('tour.picture.text',
-      'The picture the bar shows in place of your initials. Only the part you choose is kept, '
-      + 'and only you see it.'),
+      'The picture the bar shows in place of your initials. It is kept with the part you choose - '
+      + 'without what your camera noted in it - so that pressing the preview chooses another part '
+      + 'at any time. Only you see it.'),
   },
   {
     target: '#appearance-card',
@@ -23320,6 +23517,7 @@ async function init() {
     wireLogViewer();
     wireMaintenance();
     wireManagers();
+    wireAccessForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
     $('#language-picker').addEventListener('change', (e) => mutate(

@@ -209,7 +209,66 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261202010000: {UP: func(d migration.Datasource) error {
 			return keepEachPersonsPicture(d, dialect)
 		}},
+		20261206010000: {UP: func(d migration.Datasource) error {
+			return rememberWhenAnAccountWasTakenOutOfUse(d, dialect)
+		}},
+		20261206020000: {UP: func(d migration.Datasource) error {
+			return rememberWhenALockEnds(d, dialect)
+		}},
+		20261206030000: {UP: func(d migration.Datasource) error {
+			return rememberWhoTookAnAccountOutOfUse(d, dialect)
+		}},
+		20261206040000: {UP: func(d migration.Datasource) error {
+			return keepThePictureAPartIsCutFrom(d, dialect)
+		}},
+		20261206050000: {UP: func(d migration.Datasource) error {
+			return rememberWhichPartOfAPictureIsShown(d)
+		}},
 	}
+}
+
+// keepThePictureAPartIsCutFrom keeps, beside the copy of a picture the bar draws,
+// the picture its part was cut from, so that another part can be chosen later as
+// another part of a logo can. Written out again before it is kept, no larger than
+// 1,024 pixels, so a camera's notes are not kept with it. Empty is a picture kept
+// before this arrived, which has only its copy - and no default, because MySQL
+// gives a column this long none.
+func keepThePictureAPartIsCutFrom(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE user_pictures ADD COLUMN source %s NULL", longText(dialect)))
+}
+
+// rememberWhichPartOfAPictureIsShown adds the part of the kept picture its copy
+// shows, written as a logo's part is - four fractions, or empty for the whole.
+// A migration of its own after the picture's, because on MySQL a second schema
+// statement that failed would leave the first behind unrecorded.
+func rememberWhichPartOfAPictureIsShown(d migration.Datasource) error {
+	return execAll(d, "ALTER TABLE user_pictures ADD COLUMN crop VARCHAR(64) NOT NULL DEFAULT ''")
+}
+
+// rememberWhoTookAnAccountOutOfUse marks an account the directory took out of
+// use - switched off in Active Directory, and taken out of use here by a run -
+// which a later run, or a sign-in, may put back once the directory switches it
+// on again. An account an administrator took out of use stays out, whatever the
+// directory says; false, which every account is when this arrives, is that or
+// an account in use.
+func rememberWhoTookAnAccountOutOfUse(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE users ADD COLUMN deactivated_by_directory %s NOT NULL DEFAULT %s",
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// rememberWhenAnAccountWasTakenOutOfUse adds the moment an administrator took an
+// account out of use - deactivated or locked, its hours kept rather than purged
+// with it. Empty is an account in use, which every account is when this arrives.
+// Two migrations rather than one with two columns, because on MySQL a second
+// schema statement that failed would leave the first behind unrecorded.
+func rememberWhenAnAccountWasTakenOutOfUse(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE users ADD COLUMN deactivated_at %s NULL", timestamp(dialect)))
+}
+
+// rememberWhenALockEnds adds the moment taking an account out of use ends by
+// itself; empty is until somebody activates the account again.
+func rememberWhenALockEnds(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE users ADD COLUMN locked_until %s NULL", timestamp(dialect)))
 }
 
 // keepEachPersonsPicture keeps the picture each account chose to be shown by:

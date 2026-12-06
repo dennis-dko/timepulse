@@ -26,7 +26,8 @@ var accountExport = []struct {
 	{"account", "SELECT u.id, u.name, u.email, COALESCE(r.name, '') AS role, u.language, u.theme, " +
 		"u.timezone, u.holiday_region, u.daily_target_hours, u.max_daily_hours, u.every_day_counts_from, " +
 		"u.balance_upper_limit, u.balance_lower_limit, u.skip_unbooked_reminder, u.timer_alert_hours, " +
-		"u.is_external, u.external_id, u.totp_enabled, u.must_change_password, u.tour_seen, u.dashboard " +
+		"u.is_external, u.external_id, u.totp_enabled, u.must_change_password, u.tour_seen, u.dashboard, " +
+		"u.deactivated_at, u.locked_until, u.deactivated_by_directory " +
 		"FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = ?"},
 	{"stopwatch", "SELECT project_id, description, started_at FROM running_timers WHERE user_id = ?"},
 	{"entry-history", "SELECT id, timesheet_id, date, duration_hours, project_id, description, replaced_at, " +
@@ -51,7 +52,7 @@ var accountExport = []struct {
 	{"leave-entitlements", "SELECT from_year, days FROM vacation_entitlements WHERE user_id = ? ORDER BY from_year"},
 	{"calendar-subscription", "SELECT prefix, created_at, last_read_at FROM calendar_feeds WHERE user_id = ?"},
 	{"push-subscriptions", "SELECT origin, created_at FROM push_subscriptions WHERE user_id = ? ORDER BY id"},
-	{"picture", "SELECT image, updated_at FROM user_pictures WHERE user_id = ?"},
+	{"picture", "SELECT image, source, crop, updated_at FROM user_pictures WHERE user_id = ?"},
 	{"openid-links", "SELECT issuer, subject, created_at FROM openid_identities WHERE user_id = ? ORDER BY id"},
 	{"working-times", "SELECT day, start_minute, end_minute, break_minutes " +
 		"FROM work_days WHERE user_id = ? ORDER BY day"},

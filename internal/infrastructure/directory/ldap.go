@@ -220,22 +220,29 @@ func (l *LDAP) ListUsers(ctx context.Context) ([]appservice.ExternalUser, error)
 		}
 	}
 
-	// The login filter matches one person; listing everyone means replacing
-	// the placeholder with a wildcard.
-	filter := strings.ReplaceAll(config.UserFilter, "%s", "*")
-
 	// Paged, because directories commonly cap a plain search at 500 or 1000
 	// entries and would otherwise silently truncate - which here would read
 	// as "everyone beyond the first page has left".
-	result, err := conn.SearchWithPaging(ldap.NewSearchRequest(
-		config.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
-		0, 0, false,
-		filter, requestedAttributes(config), nil), syncPageSize)
+	result, err := conn.SearchWithPaging(listingRequest(config), syncPageSize)
 	if err != nil {
 		return nil, fmt.Errorf("listing directory users failed: %w", err)
 	}
 
-	return listed(result.Entries, config), nil
+	return listed(result.Entries, config, time.Now()), nil
+}
+
+// listingRequest is the search that lists every account for a synchronisation.
+//
+// The login filter matches one person, so listing everyone means replacing its
+// placeholder with a wildcard. And it asks for what a sign-in asks for, the two
+// attributes by which Active Directory says an account is switched off among
+// them: a run passes that on to the accounts here, and an entry carries only
+// what its search asked for.
+func listingRequest(config model.LDAPConfig) *ldap.SearchRequest {
+	return ldap.NewSearchRequest(
+		config.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
+		0, 0, false,
+		strings.ReplaceAll(config.UserFilter, "%s", "*"), entryAttributes(config), nil)
 }
 
 // listed turns the directory's answer into the entries the synchronisation
@@ -249,15 +256,16 @@ func (l *LDAP) ListUsers(ctx context.Context) ([]appservice.ExternalUser, error)
 // attribute, a mailbox removed or an attribute the bind account may no longer
 // read, into a departure, and the next run deleted it with every hour recorded
 // on it while its identifier was in the answer.
-func listed(entries []*ldap.Entry, config model.LDAPConfig) []appservice.ExternalUser {
+func listed(entries []*ldap.Entry, config model.LDAPConfig, now time.Time) []appservice.ExternalUser {
 	users := make([]appservice.ExternalUser, 0, len(entries))
 
 	for _, entry := range entries {
 		user := appservice.ExternalUser{
-			ID:    stableID(entry, config.IDAttribute),
-			Email: strings.ToLower(entry.GetAttributeValue(config.EmailAttribute)),
-			Name:  entry.GetAttributeValue(config.NameAttribute),
-			Role:  config.DefaultRole,
+			ID:       stableID(entry, config.IDAttribute),
+			Email:    strings.ToLower(entry.GetAttributeValue(config.EmailAttribute)),
+			Name:     entry.GetAttributeValue(config.NameAttribute),
+			Role:     config.DefaultRole,
+			Disabled: switchedOff(entry, now),
 		}
 
 		if user.Email == "" && user.ID == "" {
@@ -321,10 +329,11 @@ func requestedAttributes(config model.LDAPConfig) []string {
 	return attributes
 }
 
-// signInAttributes is what a sign-in asks of the directory for one entry: what
-// becomes the account, and the two attributes by which Active Directory says the
-// account is switched off - asked for here, or no entry would ever carry them.
-func signInAttributes(config model.LDAPConfig) []string {
+// entryAttributes is what a read of the directory asks of each entry, for a
+// sign-in and for a synchronisation alike: what becomes the account, and the two
+// attributes by which Active Directory says the account is switched off - asked
+// for here, or no entry would ever carry them.
+func entryAttributes(config model.LDAPConfig) []string {
 	return append(requestedAttributes(config), adAccountControl, adAccountExpires)
 }
 
@@ -447,7 +456,7 @@ func findUser(conn *ldap.Conn, config model.LDAPConfig, login string) (*ldap.Ent
 	result, err := conn.Search(ldap.NewSearchRequest(
 		config.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
 		2, int(dialTimeout.Seconds()), false,
-		filter, signInAttributes(config), nil))
+		filter, entryAttributes(config), nil))
 	if err != nil {
 		return nil, fmt.Errorf("search failed: %w", err)
 	}

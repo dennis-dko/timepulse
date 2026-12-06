@@ -84,6 +84,32 @@ type UserResponse struct {
 	// so after choosing Africa/Abidjan the option to stop choosing read "follow
 	// the instance setting (Africa/Abidjan)". It offered to change nothing.
 	InstanceTimezone string `json:"instanceTimezone"`
+
+	// Access is whether the account may be used - active, deactivated, or locked
+	// - as it stands when the answer is written, so a lock whose day is over
+	// reads active without anybody having lifted it.
+	Access string `json:"access"`
+
+	// LockedUntil is the last day of a lock, read where the account keeps its
+	// days; null unless the account is locked.
+	LockedUntil *Date `json:"lockedUntil"`
+
+	// DeactivatedByDirectory says the account is out of use because Active
+	// Directory switched it off, and comes back when the directory switches it
+	// on again - where one an administrator deactivated waits for them.
+	DeactivatedByDirectory bool `json:"deactivatedByDirectory"`
+}
+
+// lockedUntilOf is the last day of a lock ending at end, read in location, and
+// nothing for an account that is not locked.
+func lockedUntilOf(access model.Access, end *time.Time, location *time.Location) *Date {
+	if access != model.AccessLocked || end == nil {
+		return nil
+	}
+
+	day := model.LastLockedDay(*end, location)
+
+	return optionalDate(&day)
 }
 
 // CreateUserRequest is the payload for creating a user.
@@ -121,6 +147,13 @@ type AssignRoleRequest struct {
 // that nobody has one.
 type SetPasswordRequest struct {
 	Password string `json:"password"`
+}
+
+// SetAccessRequest decides whether an account may be used: active, deactivated,
+// or locked to the end of Until, the lock's last day.
+type SetAccessRequest struct {
+	Access string `json:"access"`
+	Until  *Date  `json:"until"`
 }
 
 // WorkingTimesRequest sets a user's daily target and cap.
@@ -209,6 +242,10 @@ func newUserResponse(r *common.UserResult, instanceTimezone string) UserResponse
 		DailyTargetHours:   r.DailyTargetHours,
 		MaxDailyHours:      r.MaxDailyHours,
 		EveryDayCountsFrom: optionalDate(r.EveryDayCountsFrom),
+		Access:             string(r.Access),
+		LockedUntil: lockedUntilOf(r.Access, r.LockedUntil,
+			model.EffectiveTimezone(r.Timezone, instanceTimezone)),
+		DeactivatedByDirectory: r.DeactivatedByDirectory,
 	}
 }
 
@@ -242,6 +279,8 @@ func (f InstanceTimezoneFunc) resolve(ctx context.Context) string {
 // newUserResponseFromModel converts a domain user, for the handlers that call
 // a domain service directly.
 func newUserResponseFromModel(u *model.User, instanceTimezone string) UserResponse {
+	access := u.AccessAt(time.Now())
+
 	return UserResponse{
 		ID:                 u.ID,
 		Name:               u.Name,
@@ -263,6 +302,10 @@ func newUserResponseFromModel(u *model.User, instanceTimezone string) UserRespon
 		EffectiveTimezone:  model.EffectiveTimezoneName(u.Timezone, instanceTimezone),
 		InstanceTimezone:   model.EffectiveTimezoneName("", instanceTimezone),
 		EveryDayCountsFrom: optionalDate(u.EveryDayCountsFrom),
+		Access:             string(access),
+		LockedUntil:        lockedUntilOf(access, u.LockedUntil, u.TimezoneOf(instanceTimezone)),
+
+		DeactivatedByDirectory: u.DeactivatedByDirectory,
 	}
 }
 

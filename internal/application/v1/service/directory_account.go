@@ -111,6 +111,26 @@ func (s *SessionService) reconcileExternal(
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
+	// Switched on again in the directory since a run took it out of use: the
+	// directory has just accepted the password and says the entry is on, so the
+	// account is in use again from this sign-in rather than from the next run.
+	// Only what the directory did is the directory's to undo.
+	if existing.DeactivatedByDirectory && !directoryUser.Disabled {
+		existing.DeactivatedAt, existing.LockedUntil, existing.DeactivatedByDirectory = nil, nil, false
+
+		if err := s.users.SetAccess(ctx, existing); err != nil {
+			return nil, err
+		}
+	}
+
+	// Nor an account an administrator took out of use, before anything below
+	// changes it: a sign-in refused leaves the account as it found it, rather
+	// than taken over by the directory or renamed on the way to the refusal. The
+	// directory has just accepted the password, so the refusal may say why.
+	if err := s.auth.refuseOutOfUse(ctx, existing); err != nil {
+		return nil, err
+	}
+
 	// Nor may the directory claim any other account whose rights reach beyond
 	// its own work: one that administers this installation, or a manager's,
 	// which reaches the accounts an administrator assigned to it.

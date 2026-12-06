@@ -22,6 +22,7 @@ class TokenRefused(message: String) : Refused(message)
  * it rather than as the word it travels in.
  */
 val refusalValues: Map<String, Map<Int, String>> = mapOf(
+    "accountLocked" to mapOf(0 to "fmtDate"),
     "archiveNeedsCompleted" to mapOf(0 to "statusName"),
     "entryExists" to mapOf(0 to "fmtDate"),
     "notFound" to mapOf(0 to "entityName"),

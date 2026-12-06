@@ -1630,10 +1630,25 @@ directory holds and this installation lacks, and it **deletes** directory-backed
 accounts the directory no longer holds — a purge, in one transaction: running
 timers, time entries, that person's projects, API tokens, passkeys, sessions,
 then the account. It is irreversible and it takes the recorded hours with it.
-Local accounts and the built-in administrator are never touched. An account
+Local accounts and the built-in administrator are never touched, and nor is an
+account an administrator has taken out of use: deactivating somebody who leaves
+keeps their hours after their entry is gone. An account
 created here stops being local the first time its owner signs in through the
 directory: it is taken over, keeps no local password, and from then on a run
 treats it like any other directory account.
+
+A run also **takes out of use** a directory-backed account that Active Directory
+has switched off — `userAccountControl` saying disabled, or `accountExpires`
+passed — and ends its sessions. Its personal tokens and calendar addresses stop
+working while it is out of use. It is put back once the directory switches it on
+again, at the next run or when its owner signs in through the directory. The
+account is marked as the directory's doing, and only that mark lets the
+directory put it back: an account an administrator deactivated stays
+deactivated until somebody activates it. Gone from the directory altogether, an
+account the directory switched off is deleted like any other, and an entry that
+is switched off is not created here. A directory without those two attributes
+switches nobody off. `timepulse_directory_accounts_total` counts both, as
+`switchedOff` and `switchedOn`.
 
 Three guards stand between a misconfigured filter and a mass deletion:
 

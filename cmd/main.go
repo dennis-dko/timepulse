@@ -623,6 +623,10 @@ func main() {
 	settingsService := appservice.NewSettingsService(settingsRepo, roleRepo, userRepo).
 		WithSecrets(secrets)
 
+	// The day a lock lasts to is read where the account keeps its days, which for
+	// most is the installation's zone, read per request like the handlers' own.
+	auth.WithInstanceTimezone(settingsService.Timezone)
+
 	// The administered directory schedule wins over the configuration file, the
 	// same way the administered database connection and log level do.
 	//
@@ -679,7 +683,7 @@ func main() {
 		WithMetrics(app.Metrics())
 
 	ldapSync := appservice.NewLDAPSyncService(ldapClient, userRepo, roleRepo, timesheetRepo,
-		userRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleUser).
+		userRepo, sessionRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleUser).
 		WithLimits(limits).
 		WithMetrics(app.Metrics())
 

@@ -46,10 +46,12 @@ func (s *PictureService) Version(ctx context.Context, userID uint) (int64, error
 }
 
 // Keep makes the copy of a picture the interface draws, from the part its owner
-// chose, and keeps it in place of the one before. Held to what a logo is held
-// to - a PNG or a JPEG, no larger than the bound, and no more pixels than imaging
-// will scale - because it is decoded here, from bytes somebody chose.
-func (s *PictureService) Keep(ctx context.Context, userID uint, dataURI string, crop imaging.Crop) (*model.Picture, error) {
+// chose, and keeps it in place of the one before - with the picture itself,
+// written out again, which is what another part is chosen from later. Held to
+// what a logo is held to - a PNG or a JPEG, no larger than the bound, and no
+// more pixels than imaging will scale - because it is decoded here, from bytes
+// somebody chose.
+func (s *PictureService) Keep(ctx context.Context, userID uint, dataURI string, crop model.Crop) (*model.Picture, error) {
 	if !isRasterImage(dataURI) {
 		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
 	}
@@ -69,7 +71,45 @@ func (s *PictureService) Keep(ctx context.Context, userID uint, dataURI string, 
 			WithCode("pictureTooManyPixels", imaging.MaxPixels>>20)
 	}
 
-	copied, err := imaging.Fit(dataURI, crop, model.PictureSize, model.PictureSize)
+	source, err := imaging.Recode(dataURI, model.PictureSourceSize)
+	if err != nil {
+		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
+	}
+
+	return s.cut(ctx, userID, source, crop)
+}
+
+// Recrop shows another part of the picture somebody has, cut from what the part
+// before was cut from - sent the part alone, so the picture is neither sent
+// again nor written out again for every choice. Not found when they have none.
+func (s *PictureService) Recrop(ctx context.Context, userID uint, crop model.Crop) (*model.Picture, error) {
+	kept, err := s.Source(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.cut(ctx, userID, kept.Source, crop)
+}
+
+// Source returns somebody's picture with what another part of it is chosen
+// from, and the part shown now. A picture kept before sources were has only its
+// copy, so the copy is what is chosen from, whole.
+func (s *PictureService) Source(ctx context.Context, userID uint) (*model.Picture, error) {
+	kept, err := s.pictures.SourceOf(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if kept.Source == "" {
+		kept.Source, kept.Crop = kept.Image, model.Crop{}
+	}
+
+	return kept, nil
+}
+
+// cut makes the copy of the chosen part of source and keeps the two together.
+func (s *PictureService) cut(ctx context.Context, userID uint, source string, crop model.Crop) (*model.Picture, error) {
+	copied, err := imaging.Fit(source, asCrop(crop), model.PictureSize, model.PictureSize)
 	if err != nil {
 		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
 	}
@@ -77,7 +117,10 @@ func (s *PictureService) Keep(ctx context.Context, userID uint, dataURI string, 
 	// In whole seconds, because MySQL keeps a DATETIME to the second and rounds
 	// what is finer: the version a save answered with and the one /me read back
 	// came out a second apart there.
-	picture := &model.Picture{UserID: userID, Image: copied, UpdatedAt: s.now().UTC().Truncate(time.Second)}
+	picture := &model.Picture{
+		UserID: userID, Image: copied, Source: source, Crop: crop,
+		UpdatedAt: s.now().UTC().Truncate(time.Second),
+	}
 
 	if err := s.pictures.Replace(ctx, picture); err != nil {
 		return nil, err
