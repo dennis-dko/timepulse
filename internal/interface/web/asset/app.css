@@ -1054,7 +1054,7 @@ button {
    weak as the rule above, so each of those wins with a rule of its own. The
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)) {
   min-height: var(--control);
   padding: 0 22px;
@@ -1063,7 +1063,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item, .dock-clock,
-  .logo-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1080,7 +1080,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
   /* And lifted a pixel, floating as in the example the maintainer chose - asked
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
-  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
     .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
     transform: translateY(-1px);
   }
@@ -1094,7 +1094,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    leaves nothing behind once it is let go; the quieter buttons are tinted in
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):active {
   transform: scale(0.97);
 }
@@ -3131,19 +3131,19 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 /* The use, in a box the shape the bar gives it. Wrapping rather than shrinking on
  * a narrow screen: a preview that has been squeezed is no longer showing what it
  * is a preview of. */
-.logo-uses {
+.crop-uses {
   align-items: start;
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   margin: 4px 0 8px;
 }
-.logo-use { display: grid; gap: 4px; justify-items: start; margin: 0; }
+.crop-use { display: grid; gap: 4px; justify-items: start; margin: 0; }
 
 /* The preview is a control: pressing it chooses which part of the logo the bar
    uses. It carries the cue a button does, quietly - an outlined box around a
    picture would read as a frame rather than as something to press. */
-.logo-use-button {
+.crop-use-button {
   background: none;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -3154,10 +3154,10 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   padding: 2px;
 }
 
-.logo-use-button:focus-visible { border-color: var(--accent); }
+.crop-use-button:focus-visible { border-color: var(--accent); }
 
 @media (hover: hover) {
-  .logo-use-button:hover { border-color: var(--accent); }
+  .crop-use-button:hover { border-color: var(--accent); }
 }
 
 /* Where the choosing happens. The image is shown as large as the card allows,
@@ -3208,7 +3208,7 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .crop-handle-ne { cursor: nesw-resize; right: -1px; top: -1px; }
 .crop-handle-sw { bottom: -1px; cursor: nesw-resize; left: -1px; }
 .crop-handle-se { bottom: -1px; cursor: nwse-resize; right: -1px; }
-.logo-use figcaption { font-size: 12px; }
+.crop-use figcaption { font-size: 12px; }
 
 
 /* A pill of glass floating at the foot of the page, under a line of light in the
@@ -4753,7 +4753,7 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
-  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .logo-use-button,
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
   .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {

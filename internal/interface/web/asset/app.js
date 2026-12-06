@@ -2057,7 +2057,7 @@ function wireCropChooser() {
   const handles = $$('.crop-handle');
   if (!overlay || !stage || !box || !handles.length) return;
 
-  for (const button of $$('.logo-use-button')) {
+  for (const button of $$('.crop-use-button')) {
     button.addEventListener('click', () => openCropChooser(button.dataset.crop));
   }
 

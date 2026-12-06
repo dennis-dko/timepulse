@@ -36,13 +36,13 @@ func TestAPartOfTheLogoCanBeChosenForTheBar(t *testing.T) {
 
 	// The preview is a control, and opens the chooser. One, because the bar is
 	// the one place the logo is drawn.
-	if p.count(".logo-use-button") != 1 {
+	if p.count(".crop-use-button") != 1 {
 		t.Fatalf("%d previews can be pressed, want the bar's alone",
-			p.count(".logo-use-button"))
+			p.count(".crop-use-button"))
 	}
 
 	p.run("choose the part used in the bar",
-		p.click(`.logo-use-button[data-crop="banner"]`),
+		p.click(`.crop-use-button[data-crop="banner"]`),
 		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
 
 	// The bar's shape, 656 by 192. The box is the application's answer to "as
@@ -183,7 +183,7 @@ func TestTheChosenPartCanBeAnyShape(t *testing.T) {
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	p.run("choose the part used in the bar",
-		p.click(`.logo-use-button[data-crop="banner"]`),
+		p.click(`.crop-use-button[data-crop="banner"]`),
 		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
 
 	before := p.selection(t)
