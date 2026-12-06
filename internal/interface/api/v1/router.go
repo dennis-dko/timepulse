@@ -198,6 +198,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	// The picture somebody is shown by, in place of their name on the bar.
 	app.GET(base+"/me/picture", h.Pictures.Get)
 	app.PUT(base+"/me/picture", h.Pictures.Save)
+	app.GET(base+"/me/picture/source", h.Pictures.Source)
 	app.DELETE(base+"/me/picture", h.Pictures.Delete)
 
 	// The bookings somebody makes often, kept to fill the form with.

@@ -65,13 +65,13 @@ type pictureOnTheWire struct {
 	Version int64  `json:"version"`
 }
 
-// A picture is kept as the copy the bar draws, never as the file it came from.
+// A picture is drawn from the copy of the part its owner chose.
 //
 // The maintainer asked on 2026-12-02 for the account's name on the bar to give
-// way to a picture of the account's own choosing. What is kept is the part its
-// owner chose, scaled to fit 192 pixels and written out again: a photograph that
-// arrives with its camera's notes in it - a place among them - is not stored.
-// /me says which picture is in force, and taking it away leaves the initials.
+// way to a picture of the account's own choosing. What the bar draws is the part
+// its owner chose, scaled to fit 192 pixels and written out again; what it was cut
+// from is kept beside it, as TestAnotherPartOfAPictureCanBeChosenLater says. /me
+// says which picture is in force, and taking it away leaves the initials.
 func TestAPictureIsKeptAsTheCopyTheBarDraws(t *testing.T) {
 	t.Parallel()
 
@@ -145,7 +145,7 @@ func TestAPictureIsHeldToWhatALogoIsHeldTo(t *testing.T) {
 }
 
 // An account's picture goes with the account, and is in what its owner is
-// handed of it.
+// handed of it - the picture its part was cut from too, which is kept as well.
 func TestAPictureGoesWithItsAccountAndIsInItsExport(t *testing.T) {
 	t.Parallel()
 
@@ -181,7 +181,15 @@ func TestAPictureGoesWithItsAccountAndIsInItsExport(t *testing.T) {
 	}
 
 	if len(picture) != 1 || !strings.HasPrefix(picture[0]["image"].(string), "data:image/png;base64,") {
-		t.Errorf("the export holds %d picture rows, want the one kept as it is drawn", len(picture))
+		t.Fatalf("the export holds %d picture rows, want the one kept as it is drawn", len(picture))
+	}
+
+	if source, _ := picture[0]["source"].(string); !strings.HasPrefix(source, "data:image/png;base64,") {
+		t.Errorf("the export holds no picture the part was cut from: %.40q", source)
+	}
+
+	if _, named := picture[0]["crop"]; !named {
+		t.Error("the export does not say which part of the picture is shown")
 	}
 
 	var me struct {
@@ -193,5 +201,85 @@ func TestAPictureGoesWithItsAccountAndIsInItsExport(t *testing.T) {
 
 	if left := a.Rows(t, "user_pictures", "user_id = ?", me.User.ID); left != 0 {
 		t.Errorf("%d picture(s) outlived the account they belonged to", left)
+	}
+}
+
+type pictureSourceOnTheWire struct {
+	Image string `json:"image"`
+	Crop  *struct {
+		X float64 `json:"x"`
+		Y float64 `json:"y"`
+		W float64 `json:"w"`
+		H float64 `json:"h"`
+	} `json:"crop"`
+}
+
+// Another part of a picture can be chosen later, as another part of a logo can:
+// the picture it was cut from is kept with the part chosen - no larger than 1,024
+// pixels either way - and a second choice sends the part alone. Asked for by the
+// maintainer on 2026-12-06: the profile picture was to have the options the logo
+// has.
+func TestAnotherPartOfAPictureCanBeChosenLater(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	if r := worker.api(http.MethodGet, "/me/picture/source", nil); r.Status != http.StatusNotFound {
+		t.Errorf("the picture to choose from, with none kept, answered %d, want 404", r.Status)
+	}
+
+	if r := worker.api(http.MethodPut, "/me/picture", map[string]any{
+		"crop": map[string]any{"x": 0, "y": 0, "w": 0.5, "h": 1},
+	}); r.Status != http.StatusNotFound {
+		t.Errorf("another part of no picture at all answered %d, want 404", r.Status)
+	}
+
+	var first pictureOnTheWire
+
+	worker.must(worker.api(http.MethodPut, "/me/picture", map[string]any{
+		"image": pictureOf(t, 2000, 1000),
+		"crop":  map[string]any{"x": 0.25, "y": 0, "w": 0.5, "h": 1},
+	}), http.StatusOK).Data(t, &first)
+
+	var source pictureSourceOnTheWire
+
+	worker.must(worker.api(http.MethodGet, "/me/picture/source", nil), http.StatusOK).Data(t, &source)
+
+	if got := sizeOf(t, source.Image); got.X != 1024 || got.Y != 512 {
+		t.Errorf("the picture kept to choose from is %dx%d, want the 2000x1000 chosen at 1024x512", got.X, got.Y)
+	}
+
+	if source.Crop == nil || source.Crop.X != 0.25 || source.Crop.W != 0.5 || source.Crop.H != 1 {
+		t.Errorf("the part kept is %+v, want the one chosen", source.Crop)
+	}
+
+	var second pictureOnTheWire
+
+	worker.must(worker.api(http.MethodPut, "/me/picture", map[string]any{
+		"crop": map[string]any{"x": 0, "y": 0, "w": 0.25, "h": 1},
+	}), http.StatusOK).Data(t, &second)
+
+	if got := sizeOf(t, second.Image); got.X != 96 || got.Y != 192 {
+		t.Errorf("the copy of the second part is %dx%d, want its 256x512 fitted to 96x192", got.X, got.Y)
+	}
+
+	var again pictureSourceOnTheWire
+
+	worker.must(worker.api(http.MethodGet, "/me/picture/source", nil), http.StatusOK).Data(t, &again)
+
+	if again.Image != source.Image {
+		t.Error("choosing another part changed the picture it is chosen from")
+	}
+
+	if again.Crop == nil || again.Crop.X != 0 || again.Crop.W != 0.25 {
+		t.Errorf("after the second choice the part kept is %+v, want the second", again.Crop)
+	}
+
+	var read pictureOnTheWire
+
+	worker.must(worker.api(http.MethodGet, "/me/picture", nil), http.StatusOK).Data(t, &read)
+
+	if read.Image != second.Image {
+		t.Error("the picture read back is not the copy of the second part")
 	}
 }
