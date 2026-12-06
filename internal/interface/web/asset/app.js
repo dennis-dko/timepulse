@@ -1909,6 +1909,24 @@ let cropBox = { x: 0, y: 0, w: 1, h: 1 };
  */
 const MIN_CROP = 0.02;
 
+/**
+ * Places an opening's first selection once the chooser's image can be measured -
+ * at once where it already can - and leaves its load nothing else to do.
+ *
+ * Both choosers draw into the one image, and a data URI can be complete the
+ * moment it is set. An opening that placed its selection at once used to leave
+ * the handler an earlier opening had set, and the load that still followed ran
+ * that opening's selection over this one's: the picture's part chosen before was
+ * gone as its chooser opened, and the logo's chooser opened on the picture's
+ * square.
+ */
+function whenCropImageIsReady(image, begin) {
+  image.onload = null;
+
+  if (image.complete && image.naturalWidth) begin();
+  else image.onload = begin;
+}
+
 function openCropChooser(use) {
   const overlay = $('#crop-overlay');
   const image = $('#crop-image');
@@ -1935,13 +1953,10 @@ function openCropChooser(use) {
   // of this place's shape that fits, which for a wide header is the whole logo
   // and for a tab is a square of it. A starting point rather than a rule: it is
   // the one selection that needs no fitting, and every corner drags away from it.
-  const begin = () => {
+  whenCropImageIsReady(image, () => {
     cropBox = logoCrops[use] ?? largestBoxOfShape(use, image);
     drawCropBox();
-  };
-
-  if (image.complete && image.naturalWidth) begin();
-  else image.onload = begin;
+  });
 
   // Again on the next frame: the image may be decoded already while the overlay
   // it was just put into has not been laid out yet, and the first measurement
@@ -1953,16 +1968,17 @@ function openCropChooser(use) {
 
 /**
  * Opens the same chooser for the picture an account is shown by: its part is
- * chosen as a logo's is, starting from the largest square, which is what the
- * round on the bar shows of it.
+ * chosen as a logo's is, starting from the part chosen before where there is
+ * one, and otherwise from the largest square, which is what the round on the bar
+ * shows of it.
  */
-function openPictureChooser() {
+function openPictureChooser(chosen = null) {
   const overlay = $('#crop-overlay');
   const image = $('#crop-image');
   if (!overlay || !image || !pendingPicture) return;
 
   croppingFor = 'picture';
-  image.src = pendingPicture;
+  image.src = pendingPicture.image;
 
   swapTheLabel($('#crop-title'), 'crop.pictureTitle', 'Which part of the picture?');
   swapTheLabel($('#crop-whole'), 'crop.pictureWhole', 'Use the whole picture');
@@ -1970,13 +1986,10 @@ function openPictureChooser() {
 
   overlay.hidden = false;
 
-  const begin = () => {
-    cropBox = largestBoxOfShape('picture', image);
+  whenCropImageIsReady(image, () => {
+    cropBox = chosen ?? largestBoxOfShape('picture', image);
     drawCropBox();
-  };
-
-  if (image.complete && image.naturalWidth) begin();
-  else image.onload = begin;
+  });
 
   requestAnimationFrame(() => {
     if (croppingFor === 'picture' && image.naturalWidth) drawCropBox();
@@ -2057,13 +2070,15 @@ function wireCropChooser() {
   const handles = $$('.crop-handle');
   if (!overlay || !stage || !box || !handles.length) return;
 
-  for (const button of $$('.logo-use-button')) {
+  // The logo's previews. The picture's is wired with its card, because it asks
+  // the server for what another part is chosen from before the chooser opens.
+  for (const button of $$('.crop-use-button[data-crop]')) {
     button.addEventListener('click', () => openCropChooser(button.dataset.crop));
   }
 
   const close = () => {
     // A picture not kept is forgotten; keepPicture has taken it if it was.
-    if (croppingFor === 'picture') pendingPicture = '';
+    if (croppingFor === 'picture') pendingPicture = null;
 
     overlay.hidden = true;
     croppingFor = '';
@@ -5331,10 +5346,13 @@ async function loadAccountPicture() {
 function forgetTheAccountPicture() {
   accountPicture = '';
   accountPictureVersion = 0;
-  pendingPicture = '';
+  pendingPicture = null;
 }
 
-/** Draws the picture on My account, or the initials where there is none. */
+/**
+ * Draws the picture on My account, or the initials where there is none - which
+ * leave no part to choose, so the preview is pressable only beside a picture.
+ */
 function drawPictureCard() {
   const preview = $('#picture-preview');
   if (!preview) return;
@@ -5343,6 +5361,8 @@ function drawPictureCard() {
   else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
 
   $('#picture-remove').hidden = !accountPicture;
+  $('#picture-crop-hint').hidden = !accountPicture;
+  $('#picture-recrop').disabled = !accountPicture;
 }
 
 /**
@@ -5354,8 +5374,11 @@ function drawPictureCard() {
 const PICTURE_SEND_SIDE = 1024;
 const PICTURE_SEND_BYTES = 900 * 1024;
 
-/** The picture chosen and not kept yet, while its part is being chosen. */
-let pendingPicture = '';
+/**
+ * The picture whose part is being chosen, while it is: its image, and whether it
+ * is the picture the server already keeps. Null while nothing is being chosen.
+ */
+let pendingPicture = null;
 
 /** Reads a file of a picture as a copy small enough to send. */
 async function pictureToSend(file) {
@@ -5401,14 +5424,21 @@ async function pictureToSend(file) {
   return flat.toDataURL('image/jpeg', 0.9);
 }
 
-/** Keeps the chosen picture, cut to the part chosen, and draws it on the bar. */
+/**
+ * Keeps the part chosen of the picture being chosen from, and draws it on the
+ * bar. Another part of the picture already kept is sent alone: the server cuts
+ * it from the picture it keeps, and sending that again would only have it
+ * written out a second time.
+ */
 function keepPicture(crop) {
-  const image = pendingPicture;
-  if (!image) return;
+  const chosen = pendingPicture;
+  if (!chosen) return;
 
-  pendingPicture = '';
+  pendingPicture = null;
 
-  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify({ image, crop }) }),
+  const body = chosen.kept ? { crop } : { image: chosen.image, crop };
+
+  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
     t('picture.saved', 'Picture saved'),
     (kept) => {
       accountPicture = kept?.image ?? '';
@@ -5437,7 +5467,7 @@ function wirePictureCard() {
     }
 
     try {
-      pendingPicture = await pictureToSend(chosen);
+      pendingPicture = { image: await pictureToSend(chosen), kept: false };
     } catch (err) {
       toastFailure(err);
 
@@ -5445,6 +5475,28 @@ function wirePictureCard() {
     }
 
     openPictureChooser();
+  });
+
+  // Pressed to choose another part, as the logo's preview is, from the picture
+  // the server keeps for it - asked for only now, because it is many times the
+  // size of what the bar draws and only the chooser wants it.
+  $('#picture-recrop').addEventListener('click', async () => {
+    if (!accountPicture) return;
+
+    let kept;
+
+    try {
+      kept = await api('/me/picture/source');
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    if (!kept?.image) return;
+
+    pendingPicture = { image: kept.image, kept: true };
+    openPictureChooser(kept.crop ?? null);
   });
 
   $('#picture-remove').addEventListener('click', () => {
@@ -13603,8 +13655,9 @@ const TOUR_STEPS = [
     view: 'settings',
     title: () => t('tour.picture.title', 'Your picture'),
     text: () => t('tour.picture.text',
-      'The picture the bar shows in place of your initials. Only the part you choose is kept, '
-      + 'and only you see it.'),
+      'The picture the bar shows in place of your initials. It is kept with the part you choose - '
+      + 'without what your camera noted in it - so that pressing the preview chooses another part '
+      + 'at any time. Only you see it.'),
   },
   {
     target: '#appearance-card',

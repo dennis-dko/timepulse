@@ -1999,7 +1999,7 @@
           "me"
         ],
         "summary": "Keep a picture",
-        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG, which is all that is kept: the file it came from, and whatever its camera wrote into it, is not. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
+        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG. The picture itself is kept beside it, so that another part can be chosen later: written out again no larger than 1024 pixels a side, in the format it came in, so whatever its camera wrote into the file is not kept. A body with a crop and no image chooses another part of the picture you have, and answers 404 when you have none. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
         "responses": {
           "200": {
             "description": "The picture kept"
@@ -2015,6 +2015,23 @@
         "responses": {
           "200": {
             "description": "Taken away"
+          }
+        }
+      }
+    },
+    "/me/picture/source": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "What another part of your picture is chosen from",
+        "description": "Answers {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}}: the picture your picture's part was cut from, at most 1024 pixels a side, and the part shown now - null for the whole. A picture kept before pictures were kept beside their part answers its own copy, whole. A route of its own, because it is many times the size of GET /me/picture, which every device asks whenever your picture changes.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "You have no picture"
           }
         }
       }

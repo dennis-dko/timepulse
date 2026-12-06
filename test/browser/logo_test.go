@@ -287,7 +287,7 @@ func TestSavingTheLogoRedrawsTheBarWithoutAReload(t *testing.T) {
 	}
 
 	// A different part of the logo for the bar, which is a different copy.
-	p.run("choose a part", p.click(`.logo-use-button[data-crop="banner"]`),
+	p.run("choose a part", p.click(`.crop-use-button[data-crop="banner"]`),
 		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
 	p.drag(`.crop-handle-se`, -120, 0)
 	p.run("use it", p.click("#crop-apply"))

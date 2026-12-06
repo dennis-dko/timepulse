@@ -218,7 +218,31 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261206030000: {UP: func(d migration.Datasource) error {
 			return rememberWhoTookAnAccountOutOfUse(d, dialect)
 		}},
+		20261206040000: {UP: func(d migration.Datasource) error {
+			return keepThePictureAPartIsCutFrom(d, dialect)
+		}},
+		20261206050000: {UP: func(d migration.Datasource) error {
+			return rememberWhichPartOfAPictureIsShown(d)
+		}},
 	}
+}
+
+// keepThePictureAPartIsCutFrom keeps, beside the copy of a picture the bar draws,
+// the picture its part was cut from, so that another part can be chosen later as
+// another part of a logo can. Written out again before it is kept, no larger than
+// 1,024 pixels, so a camera's notes are not kept with it. Empty is a picture kept
+// before this arrived, which has only its copy - and no default, because MySQL
+// gives a column this long none.
+func keepThePictureAPartIsCutFrom(d migration.Datasource, dialect string) error {
+	return execAll(d, fmt.Sprintf("ALTER TABLE user_pictures ADD COLUMN source %s NULL", longText(dialect)))
+}
+
+// rememberWhichPartOfAPictureIsShown adds the part of the kept picture its copy
+// shows, written as a logo's part is - four fractions, or empty for the whole.
+// A migration of its own after the picture's, because on MySQL a second schema
+// statement that failed would leave the first behind unrecorded.
+func rememberWhichPartOfAPictureIsShown(d migration.Datasource) error {
+	return execAll(d, "ALTER TABLE user_pictures ADD COLUMN crop VARCHAR(64) NOT NULL DEFAULT ''")
 }
 
 // rememberWhoTookAnAccountOutOfUse marks an account the directory took out of

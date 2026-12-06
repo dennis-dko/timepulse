@@ -6,7 +6,6 @@ import (
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
-	"github.com/dennis-dko/timepulse/internal/support/imaging"
 )
 
 // PictureHandler serves the picture somebody is shown by: theirs to read, to
@@ -22,7 +21,8 @@ func NewPictureHandler(pictures *service.PictureService, authz *Authorizer) *Pic
 }
 
 // PictureRequest is a picture to keep: the image as a PNG or JPEG data URI, and
-// the part of it to show, as fractions of the whole. No crop is the whole image.
+// the part of it to show, as fractions of the whole. No crop is the whole image;
+// no image is another part of the picture already kept.
 type PictureRequest struct {
 	Image string        `json:"image"`
 	Crop  *CropResponse `json:"crop"`
@@ -33,6 +33,13 @@ type PictureRequest struct {
 type PictureResponse struct {
 	Image   string `json:"image"`
 	Version int64  `json:"version"`
+}
+
+// PictureSourceResponse is what another part of the picture is chosen from, and
+// the part shown now - none for the whole.
+type PictureSourceResponse struct {
+	Image string        `json:"image"`
+	Crop  *CropResponse `json:"crop"`
 }
 
 // owner is the account a request is about, refused on an installation without
@@ -79,17 +86,48 @@ func (h *PictureHandler) Save(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	var crop imaging.Crop
+	var crop model.Crop
 	if req.Crop != nil {
-		crop = imaging.Crop{X: req.Crop.X, Y: req.Crop.Y, W: req.Crop.W, H: req.Crop.H}
+		crop = cropFrom(*req.Crop)
 	}
 
-	picture, err := h.pictures.Keep(c, user.ID, req.Image, crop)
+	var picture *model.Picture
+
+	if req.Image == "" {
+		picture, err = h.pictures.Recrop(c, user.ID, crop)
+	} else {
+		picture, err = h.pictures.Keep(c, user.ID, req.Image, crop)
+	}
+
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
 	return PictureResponse{Image: picture.Image, Version: picture.UpdatedAt.UnixMilli()}, nil
+}
+
+// Source handles GET /api/v1/me/picture/source: what another part of the picture
+// is chosen from, and the part shown now. A route of its own rather than more of
+// GET /me/picture, which every device asks whenever the picture changes, because
+// this is many times the size and only the chooser wants it.
+func (h *PictureHandler) Source(c *gofr.Context) (any, error) {
+	user, err := h.owner(c)
+	if err != nil {
+		return nil, err
+	}
+
+	picture, err := h.pictures.Source(c, user.ID)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	answer := PictureSourceResponse{Image: picture.Source}
+
+	if !picture.Crop.Whole() {
+		answer.Crop = &CropResponse{X: picture.Crop.X, Y: picture.Crop.Y, W: picture.Crop.W, H: picture.Crop.H}
+	}
+
+	return answer, nil
 }
 
 // Delete handles DELETE /api/v1/me/picture.
