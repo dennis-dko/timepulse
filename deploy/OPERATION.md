@@ -1637,6 +1637,19 @@ created here stops being local the first time its owner signs in through the
 directory: it is taken over, keeps no local password, and from then on a run
 treats it like any other directory account.
 
+A run also **takes out of use** a directory-backed account that Active Directory
+has switched off — `userAccountControl` saying disabled, or `accountExpires`
+passed — and ends its sessions. Its personal tokens and calendar addresses stop
+working while it is out of use. It is put back once the directory switches it on
+again, at the next run or when its owner signs in through the directory. The
+account is marked as the directory's doing, and only that mark lets the
+directory put it back: an account an administrator deactivated stays
+deactivated until somebody activates it. Gone from the directory altogether, an
+account the directory switched off is deleted like any other, and an entry that
+is switched off is not created here. A directory without those two attributes
+switches nobody off. `timepulse_directory_accounts_total` counts both, as
+`switchedOff` and `switchedOn`.
+
 Three guards stand between a misconfigured filter and a mass deletion:
 
 1. A failed directory read is an error, never "the directory is empty".

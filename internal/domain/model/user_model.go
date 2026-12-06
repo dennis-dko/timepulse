@@ -124,6 +124,12 @@ type User struct {
 	// somebody back in by writing the row it read before they were taken out.
 	DeactivatedAt *time.Time
 	LockedUntil   *time.Time
+
+	// DeactivatedByDirectory marks an account a synchronisation took out of use
+	// because Active Directory switched it off, which the directory may put back
+	// by switching it on again. Taken out of use by an administrator, it stays
+	// out until an administrator puts it back. Written with the two above.
+	DeactivatedByDirectory bool
 }
 
 // Supported interface languages.

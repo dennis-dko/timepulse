@@ -6442,8 +6442,16 @@ function accessName(access) {
   }[access]?.() ?? t('access.active', 'Active');
 }
 
-/** accessLabel says how an account stands, a lock with its last day. */
+/**
+ * accessLabel says how an account stands, a lock with its last day - and one the
+ * directory switched off says so, because it comes back when the directory
+ * switches it on, where one an administrator deactivated waits for them.
+ */
 function accessLabel(user) {
+  if (user.access === 'deactivated' && user.deactivatedByDirectory) {
+    return t('access.switchedOff', 'Switched off in the directory');
+  }
+
   if (user.access === 'locked' && user.lockedUntil) {
     return fillIn(t('access.lockedUntil', 'Locked until {0}'), [fmtDate(user.lockedUntil)]);
   }
@@ -11729,6 +11737,23 @@ function wireDirectorySync() {
     } else {
       parts.push(`${t('sync.deleted', 'Deleted')}: ${report.deleted.length}`);
       parts.push(`${t('sync.created', 'Created')}: ${report.created.length}`);
+    }
+
+    // Accounts Active Directory switched off or on again, only where there are
+    // any: most runs switch nobody, and a line of noughts is read past.
+    const switchedOff = report.switchedOff ?? [];
+    const switchedOn = report.switchedOn ?? [];
+
+    if (switchedOff.length) {
+      parts.push(`${report.dryRun
+        ? t('sync.wouldSwitchOff', 'Would be deactivated')
+        : t('sync.switchedOff', 'Deactivated')}: ${switchedOff.length}`);
+    }
+
+    if (switchedOn.length) {
+      parts.push(`${report.dryRun
+        ? t('sync.wouldSwitchOn', 'Would be active again')
+        : t('sync.switchedOn', 'Active again')}: ${switchedOn.length}`);
     }
 
     status.textContent = parts.join(' · ');

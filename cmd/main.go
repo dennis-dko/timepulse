@@ -683,7 +683,7 @@ func main() {
 		WithMetrics(app.Metrics())
 
 	ldapSync := appservice.NewLDAPSyncService(ldapClient, userRepo, roleRepo, timesheetRepo,
-		userRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleUser).
+		userRepo, sessionRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleUser).
 		WithLimits(limits).
 		WithMetrics(app.Metrics())
 

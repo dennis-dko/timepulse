@@ -33,6 +33,13 @@ type SyncCandidate struct {
 	Timesheets int
 }
 
+// SyncAccount is one local account whose standing a run changes, or would.
+type SyncAccount struct {
+	UserID uint
+	Name   string
+	Email  string
+}
+
 // SyncReport is the outcome of a synchronisation run, or of a preview.
 type SyncReport struct {
 	// DirectoryUsers is how many accounts the directory returned.
@@ -50,6 +57,13 @@ type SyncReport struct {
 	// Created lists accounts added because the directory has them and this
 	// installation did not.
 	Created []string
+
+	// SwitchedOff are the accounts in use here that Active Directory has
+	// switched off - its disabled flag, or an expiry passed - and SwitchedOn
+	// those a run took out of use that it has switched on again. A run takes the
+	// first out of use and puts the second back; a preview says it would.
+	SwitchedOff []SyncAccount
+	SwitchedOn  []SyncAccount
 
 	// Aborted explains why nothing was deleted, when a guard stopped the run:
 	// the sentence, for a log. AbortCode and AbortValues say the same for a
@@ -102,6 +116,10 @@ type LDAPSyncService struct {
 	roles      repository.RoleRepository
 	timesheets repository.TimesheetRepository
 	purger     UserPurger
+
+	// sessions ends the sessions of an account the directory switched off; see
+	// applyDirectoryAccess.
+	sessions repository.SessionRepository
 
 	// runs keeps what each run changed, and nothing about whom; see
 	// model.DirectoryRun. Nil keeps nothing, which only a test wants.
@@ -158,6 +176,7 @@ func NewLDAPSyncService(
 	roles repository.RoleRepository,
 	timesheets repository.TimesheetRepository,
 	purger UserPurger,
+	sessions repository.SessionRepository,
 	runs repository.DirectoryRunRepository,
 	maxDeleteRatio float64,
 	defaultRole string,
@@ -172,6 +191,7 @@ func NewLDAPSyncService(
 		roles:          roles,
 		timesheets:     timesheets,
 		purger:         purger,
+		sessions:       sessions,
 		runs:           runs,
 		maxDeleteRatio: maxDeleteRatio,
 		defaultRole:    defaultRole,
@@ -334,6 +354,10 @@ func (s *LDAPSyncService) run(
 	knownIDs := make(map[string]bool, len(localUsers))
 	knownEmails := make(map[string]bool, len(localUsers))
 
+	// Whole seconds, as MySQL keeps them, for the moment a run takes accounts
+	// out of use.
+	now := time.Now().Truncate(time.Second)
+
 	for _, user := range localUsers {
 		knownEmails[normalizeEmail(user.Email)] = true
 
@@ -355,15 +379,18 @@ func (s *LDAPSyncService) run(
 
 		report.LocalExternal++
 
-		if s.stillInDirectory(user, byID, byEmail) {
+		if entry, held := s.entryOf(user, byID, byEmail); held {
+			planDirectoryAccess(report, user, entry, now)
+
 			continue
 		}
 
 		// Nor an account an administrator took out of use, gone from the
 		// directory or not: deactivating somebody who leaves is how their hours
 		// outlive their entry, and a run that purged them anyway would undo the
-		// one thing it was done for.
-		if user.AccessAt(time.Now()) != model.AccessActive {
+		// one thing it was done for. One the directory took out of use is not
+		// that - its entry gone, it has left, as an entry gone always meant.
+		if user.AccessAt(now) != model.AccessActive && !user.DeactivatedByDirectory {
 			continue
 		}
 
@@ -421,6 +448,10 @@ func (s *LDAPSyncService) run(
 		return report, nil
 	}
 
+	if err := s.applyDirectoryAccess(ctx, report, now); err != nil {
+		return report, stoppedPartWay(report, err)
+	}
+
 	for _, candidate := range report.Candidates {
 		if err := s.purger.PurgeUser(ctx, candidate.UserID); err != nil {
 			// The report goes back with the error, and that is the point rather
@@ -464,7 +495,8 @@ func stoppedPartWay(report *SyncReport, cause error) error {
 		WithCode("syncStoppedPartWay", len(report.Deleted), len(report.Created))
 }
 
-// stillInDirectory reports whether the directory still holds this account.
+// entryOf is the directory's entry for this account, and whether the directory
+// still holds it.
 //
 // The stable identifier decides whenever the account has one: a renamed
 // mailbox then keeps matching, instead of looking like a departure that would
@@ -477,20 +509,77 @@ func stoppedPartWay(report *SyncReport, cause error) error {
 // under the account's address is a different entry, a successor who inherited
 // the mailbox; one with none says nothing of the kind, and reading its silence
 // as a departure deleted people the directory still held.
-func (s *LDAPSyncService) stillInDirectory(
+func (s *LDAPSyncService) entryOf(
 	user *model.User,
 	byID map[string]ExternalUser,
 	byEmail map[string]ExternalUser,
-) bool {
+) (ExternalUser, bool) {
 	if user.ExternalID != "" {
-		if _, found := byID[user.ExternalID]; found {
-			return true
+		if entry, found := byID[user.ExternalID]; found {
+			return entry, true
 		}
 	}
 
 	entry, found := byEmail[normalizeEmail(user.Email)]
+	if found && (user.ExternalID == "" || entry.ID == "") {
+		return entry, true
+	}
 
-	return found && (user.ExternalID == "" || entry.ID == "")
+	return ExternalUser{}, false
+}
+
+// planDirectoryAccess notes an account whose standing here the directory's
+// changes: in use here and switched off there - Active Directory's disabled
+// flag, or an expiry passed - or taken out of use here by a run and switched on
+// there again. An account an administrator took out of use is theirs to put
+// back, whatever the directory says, and one they put back is taken out again
+// by the next run while the directory still has it switched off.
+func planDirectoryAccess(report *SyncReport, user *model.User, entry ExternalUser, now time.Time) {
+	account := SyncAccount{UserID: user.ID, Name: user.Name, Email: user.Email}
+	inUse := user.AccessAt(now) == model.AccessActive
+
+	switch {
+	case entry.Disabled && inUse:
+		report.SwitchedOff = append(report.SwitchedOff, account)
+	case !entry.Disabled && !inUse && user.DeactivatedByDirectory:
+		report.SwitchedOn = append(report.SwitchedOn, account)
+	}
+}
+
+// applyDirectoryAccess takes out of use the accounts the directory switched off,
+// and puts back those it switched on again, as planDirectoryAccess noted them -
+// marked as the directory's doing, so that a run puts back only what a run took
+// out of use.
+//
+// The sessions of an account switched off end here, as they do on the
+// administrator's route: they would be refused while it is out of use anyway,
+// but one outliving its return - the directory's or an administrator's - would
+// let somebody back in without signing in again. After the change rather than
+// before it, so that no session can be opened in between.
+func (s *LDAPSyncService) applyDirectoryAccess(ctx context.Context, report *SyncReport, now time.Time) error {
+	for _, account := range report.SwitchedOff {
+		if err := s.users.SetAccess(ctx, &model.User{
+			ID: account.UserID, DeactivatedAt: &now, DeactivatedByDirectory: true,
+		}); err != nil {
+			return fmt.Errorf("take account %d out of use: %w", account.UserID, err)
+		}
+
+		if err := s.sessions.DeleteForUser(ctx, account.UserID); err != nil {
+			return fmt.Errorf("end the sessions of account %d, switched off: %w", account.UserID, err)
+		}
+
+		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOff")
+	}
+
+	for _, account := range report.SwitchedOn {
+		if err := s.users.SetAccess(ctx, &model.User{ID: account.UserID}); err != nil {
+			return fmt.Errorf("put account %d back in use: %w", account.UserID, err)
+		}
+
+		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOn")
+	}
+
+	return nil
 }
 
 // abort records why a guard stopped the run, once for a log and once for a screen.
@@ -566,6 +655,13 @@ func (s *LDAPSyncService) createMissing(
 		// Known by either key: an account whose address changed upstream is
 		// already matched by its identifier and must not be created twice.
 		if knownEmails[email] || (directoryUser.ID != "" && knownIDs[directoryUser.ID]) {
+			continue
+		}
+
+		// Nor somebody the directory has switched off, who could not sign in to
+		// the account and would stand in the list here as in use. Switched on
+		// again, the next run brings them in.
+		if directoryUser.Disabled {
 			continue
 		}
 

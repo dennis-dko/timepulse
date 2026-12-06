@@ -130,6 +130,11 @@ func (s *UserDomainService) SetAccess(
 			WithCode("unknownAccess", string(access))
 	}
 
+	// An administrator's choice, whatever it is: an account they take out of use
+	// is not put back by the directory switching it on, which only undoes what a
+	// synchronisation did.
+	user.DeactivatedByDirectory = false
+
 	if err := s.userRepository.SetAccess(ctx, user); err != nil {
 		return nil, err
 	}
