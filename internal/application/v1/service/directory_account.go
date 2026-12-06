@@ -111,6 +111,14 @@ func (s *SessionService) reconcileExternal(
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
+	// Nor an account an administrator took out of use, before anything below
+	// changes it: a sign-in refused leaves the account as it found it, rather
+	// than taken over by the directory or renamed on the way to the refusal. The
+	// directory has just accepted the password, so the refusal may say why.
+	if err := s.auth.refuseOutOfUse(ctx, existing); err != nil {
+		return nil, err
+	}
+
 	// Nor may the directory claim any other account whose rights reach beyond
 	// its own work: one that administers this installation, or a manager's,
 	// which reaches the accounts an administrator assigned to it.
