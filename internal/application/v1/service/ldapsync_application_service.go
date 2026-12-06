@@ -117,6 +117,10 @@ type LDAPSyncService struct {
 	timesheets repository.TimesheetRepository
 	purger     UserPurger
 
+	// sessions ends the sessions of an account the directory switched off; see
+	// applyDirectoryAccess.
+	sessions repository.SessionRepository
+
 	// runs keeps what each run changed, and nothing about whom; see
 	// model.DirectoryRun. Nil keeps nothing, which only a test wants.
 	runs repository.DirectoryRunRepository
@@ -172,6 +176,7 @@ func NewLDAPSyncService(
 	roles repository.RoleRepository,
 	timesheets repository.TimesheetRepository,
 	purger UserPurger,
+	sessions repository.SessionRepository,
 	runs repository.DirectoryRunRepository,
 	maxDeleteRatio float64,
 	defaultRole string,
@@ -186,6 +191,7 @@ func NewLDAPSyncService(
 		roles:          roles,
 		timesheets:     timesheets,
 		purger:         purger,
+		sessions:       sessions,
 		runs:           runs,
 		maxDeleteRatio: maxDeleteRatio,
 		defaultRole:    defaultRole,
@@ -541,16 +547,25 @@ func planDirectoryAccess(report *SyncReport, user *model.User, entry ExternalUse
 }
 
 // applyDirectoryAccess takes out of use the accounts the directory switched off,
-// and puts back those it switched on again, as planDirectoryAccess noted them.
-// Marked as the directory's doing, so that only the directory undoes it. A
-// session left from before is refused while the account is out of use, and
-// its owner may use it again once the directory switches them back on.
+// and puts back those it switched on again, as planDirectoryAccess noted them -
+// marked as the directory's doing, so that a run puts back only what a run took
+// out of use.
+//
+// The sessions of an account switched off end here, as they do on the
+// administrator's route: they would be refused while it is out of use anyway,
+// but one outliving its return - the directory's or an administrator's - would
+// let somebody back in without signing in again. After the change rather than
+// before it, so that no session can be opened in between.
 func (s *LDAPSyncService) applyDirectoryAccess(ctx context.Context, report *SyncReport, now time.Time) error {
 	for _, account := range report.SwitchedOff {
 		if err := s.users.SetAccess(ctx, &model.User{
 			ID: account.UserID, DeactivatedAt: &now, DeactivatedByDirectory: true,
 		}); err != nil {
-			return err
+			return fmt.Errorf("take account %d out of use: %w", account.UserID, err)
+		}
+
+		if err := s.sessions.DeleteForUser(ctx, account.UserID); err != nil {
+			return fmt.Errorf("end the sessions of account %d, switched off: %w", account.UserID, err)
 		}
 
 		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOff")
@@ -558,7 +573,7 @@ func (s *LDAPSyncService) applyDirectoryAccess(ctx context.Context, report *Sync
 
 	for _, account := range report.SwitchedOn {
 		if err := s.users.SetAccess(ctx, &model.User{ID: account.UserID}); err != nil {
-			return err
+			return fmt.Errorf("put account %d back in use: %w", account.UserID, err)
 		}
 
 		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOn")

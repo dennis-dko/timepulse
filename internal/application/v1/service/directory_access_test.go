@@ -194,3 +194,67 @@ func TestASignInPutsBackWhatTheDirectorySwitchedOnAgain(t *testing.T) {
 		t.Errorf("an administrator's deactivation was answered %v at the sign-in, want accountDeactivated", err)
 	}
 }
+
+// A session opened before the directory switched an account off does not come
+// back with the account, whoever puts it back: its owner signs in again. The
+// administrator's route ends the sessions of an account it takes out of use for
+// the same reason - one outliving the account's return would let somebody back
+// in without signing in - and a run is the same change made by the directory.
+func TestASessionDoesNotComeBackWithAnAccountTheDirectorySwitchedOff(t *testing.T) {
+	f := newSyncFixture(t, 1)
+	ctx := context.Background()
+
+	byTheDirectory := externalUser(t, f.fixture, "directory.back@example.com")
+	byAnAdministrator := externalUser(t, f.fixture, "admin.back@example.com")
+	opened := map[uint]string{}
+
+	for _, id := range []uint{byTheDirectory, byAnAdministrator} {
+		user, err := f.userRepo.GetByID(ctx, id)
+		if err != nil {
+			t.Fatalf("read account %d: %v", id, err)
+		}
+
+		session, err := f.sessions.OpenSession(ctx, user)
+		if err != nil {
+			t.Fatalf("open a session for account %d: %v", id, err)
+		}
+
+		opened[id] = session.Token
+	}
+
+	f.directory.users = []service.ExternalUser{
+		{Email: "directory.back@example.com", Disabled: true},
+		{Email: "admin.back@example.com", Disabled: true},
+	}
+
+	if _, err := f.sync.Sync(ctx); err != nil {
+		t.Fatalf("the run switching both off: %v", err)
+	}
+
+	f.directory.users[0].Disabled = false
+
+	report, err := f.sync.Sync(ctx)
+	if err != nil {
+		t.Fatalf("the run switching one on again: %v", err)
+	}
+
+	if !named(report.SwitchedOn, byTheDirectory) {
+		t.Fatalf("the run did not put back the account switched on again: %+v", report.SwitchedOn)
+	}
+
+	actor, err := f.userRepo.GetByID(ctx, f.userID)
+	if err != nil {
+		t.Fatalf("read the administrator: %v", err)
+	}
+
+	if _, err := f.userDomain.SetAccess(ctx, actor, byAnAdministrator, model.AccessActive, nil, "UTC"); err != nil {
+		t.Fatalf("an administrator putting the other back: %v", err)
+	}
+
+	for id, who := range map[uint]string{byTheDirectory: "the directory", byAnAdministrator: "an administrator"} {
+		if _, err := f.sessions.Resolve(ctx, opened[id]); err == nil {
+			t.Errorf("a session opened before the directory switched the account off let its owner back in "+
+				"once %s put it back", who)
+		}
+	}
+}

@@ -77,7 +77,7 @@ func newSyncFixture(t *testing.T, ratio float64) *syncFixture {
 		purger:    purger,
 		runs:      runs,
 		sync: service.NewLDAPSyncService(directory, f.userRepo, f.roleRepo,
-			f.timesheetRepo, purger, runs, ratio, model.RoleUser),
+			f.timesheetRepo, purger, f.sessionRepo, runs, ratio, model.RoleUser),
 	}
 }
 
@@ -292,7 +292,7 @@ func TestThePreviewCountsEntriesWithoutReadingThem(t *testing.T) {
 	purger := &recordingPurger{users: f.userRepo}
 
 	sync := service.NewLDAPSyncService(directory, f.userRepo, f.roleRepo,
-		counting, purger, nil, 1, model.RoleUser)
+		counting, purger, f.sessionRepo, nil, 1, model.RoleUser)
 
 	leaver := externalUser(t, f, "leaver@example.com")
 
