@@ -35,10 +35,11 @@ func TestAPartOfTheLogoCanBeChosenForTheBar(t *testing.T) {
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	// The preview is a control, and opens the chooser. One, because the bar is
-	// the one place the logo is drawn.
-	if p.count(".crop-use-button") != 1 {
-		t.Fatalf("%d previews can be pressed, want the bar's alone",
-			p.count(".crop-use-button"))
+	// the one place the logo is drawn - counted on the logo's form, because the
+	// profile picture's preview is the same kind of control.
+	if p.count("#form-branding .crop-use-button") != 1 {
+		t.Fatalf("%d previews of the logo can be pressed, want the bar's alone",
+			p.count("#form-branding .crop-use-button"))
 	}
 
 	p.run("choose the part used in the bar",

@@ -2184,14 +2184,8 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 }
 
 /* The picture on My account, round as the bar draws it and large enough to be
-   judged, with the initials standing in until there is one. */
-.picture-row {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--button-space);
-}
-
+   judged, with the initials standing in until there is one. Its own line height,
+   because the button it stands in has none. */
 .picture-preview {
   align-items: center;
   background: var(--neon);
@@ -2203,6 +2197,7 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   font-weight: 600;
   height: 96px;
   justify-content: center;
+  line-height: 1;
   overflow: hidden;
   width: 96px;
 }
@@ -3140,9 +3135,10 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 .crop-use { display: grid; gap: 4px; justify-items: start; margin: 0; }
 
-/* The preview is a control: pressing it chooses which part of the logo the bar
-   uses. It carries the cue a button does, quietly - an outlined box around a
-   picture would read as a frame rather than as something to press. */
+/* The preview is a control: pressing it chooses which part of the logo, or of
+   the profile picture, the bar uses. It carries the cue a button does, quietly -
+   an outlined box around a picture would read as a frame rather than as
+   something to press. */
 .crop-use-button {
   background: none;
   border: 1px solid transparent;
@@ -3157,8 +3153,14 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .crop-use-button:focus-visible { border-color: var(--accent); }
 
 @media (hover: hover) {
-  .crop-use-button:hover { border-color: var(--accent); }
+  .crop-use-button:hover:not(:disabled) { border-color: var(--accent); }
 }
+
+/* Round around the round picture. Turned off while there is no picture, and
+   then showing the initials the bar draws - so not faded as a button turned off
+   is, because what it shows is still what the bar shows. */
+#picture-recrop { border-radius: 50%; }
+.crop-use-button:disabled { cursor: default; opacity: 1; }
 
 /* Where the choosing happens. The image is shown as large as the card allows,
    because the part being aimed at is often a mark a few percent of the whole. */
