@@ -7512,7 +7512,12 @@ function drawTemplates() {
       class: template.projectId ? 'text' : 'text empty',
       text: template.projectId ? projectName(template.projectId) : t('ts.noProject', 'No project'),
     }),
-    el('td', { class: 'num', text: template.durationHours ? fmtShare(template.durationHours) : '–' }),
+    // Open rather than a dash: a template may leave the hours to be typed in each
+    // time, and a dash read as one somebody had not finished.
+    el('td', {
+      class: template.durationHours ? 'num' : 'num empty',
+      text: template.durationHours ? fmtShare(template.durationHours) : t('tpl.hoursOpen', 'Hours left open'),
+    }),
     el('td', { class: 'text', text: template.description ?? '' }),
     el('td', { class: 'actions' }, deleteButton({
       label: `${t('tpl.one', 'Template')} "${templateLabel(template)}"`,
@@ -7834,11 +7839,15 @@ function saveLineAsTemplate() {
  * Says what keeping a template did. The same one asked for again is the one
  * already kept, and is said to be there - "saved" both times made somebody who
  * saved a template just chosen from the list believe there were two of it, which
- * the maintainer asked about on 2026-12-02.
+ * the maintainer asked about on 2026-12-02. One kept without hours says that
+ * they are left open, which is allowed on purpose and was taken for a fault on
+ * 2026-12-06 while nothing said so.
  */
 async function sayTemplateKept(kept) {
   if (kept?.alreadyKept) toast(t('tpl.exists', 'This template is kept already.'), 'info');
-  else toast(t('tpl.saved', 'Saved as a template'), 'ok');
+  else if (kept && kept.durationHours == null) {
+    toast(t('tpl.savedHoursOpen', 'Saved as a template. Its hours are left open and typed in at each booking.'), 'ok');
+  } else toast(t('tpl.saved', 'Saved as a template'), 'ok');
 
   await loadTemplates();
 }
