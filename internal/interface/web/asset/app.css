@@ -1654,26 +1654,79 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   vertical-align: middle;
 }
 
-/* The bar above a table, shown only while something is ticked.
+/* The bar under a table, shown only while something is ticked: a pane of the
+ * dock's glass at the table's foot.
+ *
+ * Under it rather than above: above, it pushed the table down under the pointer
+ * that had just ticked a row - the maintainer's choice on 2026-12-07 of four
+ * drawn side by side. Sticky, so that while its card reaches past the window's
+ * foot it floats there over the rows, and rests in its place once the card's end
+ * is in view: a long table keeps it in sight, which is what standing above was
+ * for.
  *
  * Kept out of the flow when hidden rather than merely invisible: a permanently
- * reserved strip above every table is a lot of empty space for something that is
- * usually not happening. */
-/* Folds rather than squeezing. The entry list's bar holds a project list and a
+ * reserved strip under every table is a lot of empty space for something that is
+ * usually not happening.
+ *
+ * Folds rather than squeezing. The entry list's bar holds a project list and a
  * second button as well, and kept on one line on a telephone the list shrank to
  * its arrow while both buttons broke their words in two. */
 .bulk-bar {
   align-items: center;
+  backdrop-filter: blur(18px) saturate(1.5);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 28px;
+  bottom: 16px;
+  box-shadow: var(--float);
   display: none;
   flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
-  padding-bottom: 10px;
+  margin-top: 8px;
+  padding: 6px;
+  position: sticky;
+  z-index: 4;
 }
 
-.bulk-bar.shown { display: flex; }
+.bulk-bar.shown { animation: bulk-bar-in 160ms ease-out; display: flex; }
 
-.bulk-count { color: var(--muted); font-size: 13px; }
+@keyframes bulk-bar-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* The page steps make way while rows are ticked, and come back with nothing
+   ticked: turning the page drops what is ticked, so they have nothing to offer
+   a selection, and the bar stands where they stood. */
+.pager:has(+ .bulk-bar.shown) { display: none; }
+
+/* Between the table and the buttons under it, which stood clear of the table
+   or its page steps directly - see .table-wrap + .row. */
+.bulk-bar + .row { margin-top: var(--button-space); }
+
+/* Its way out, at its start, round like the dock's points. */
+.bulk-clear {
+  align-items: center;
+  border-radius: 50%;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+  width: var(--control);
+}
+
+.bulk-clear svg {
+  fill: none;
+  height: 18px;
+  stroke: currentColor;
+  width: 18px;
+}
+
+.bulk-count { font-size: 14px; font-weight: 600; margin-right: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bulk-bar.shown { animation: none; }
+}
 
 /* What a refusal could not say in the reader's language, folded away.
  *
@@ -4131,6 +4184,7 @@ a.tab {
      notice stands above it rather than on it. */
   body { padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
   .toast-stack { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+  .bulk-bar { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
 
   /* The points, folded away until asked for.
 
