@@ -207,19 +207,7 @@ func TestNoControlIsOnScreenAtNoSize(t *testing.T) {
 func signIn(t *testing.T, b *browser) {
 	t.Helper()
 
-	b.eval(fmt.Sprintf(`(() => {
-		const form = document.querySelector('#form-login');
-		form.querySelector('input[name="email"]').value = %q;
-		form.querySelector('input[name="password"]').value = %q;
-		form.querySelector('button[type="submit"]').click();
-		return 1;
-	})()`, harness.AdminEmail, harness.AdminPassword))
-
-	// Waited for rather than slept through. A fixed wait is a guess about the
-	// machine running this, and on a loaded runner the guess was short - which
-	// this reported as a sign-in that does not work in Firefox.
-	b.waitFor(`document.querySelector('#login-screen').hidden === true`,
-		"the sign-in screen never went away in Firefox")
+	signInAs(b, harness.AdminEmail, harness.AdminPassword)
 
 	post(t, b, "/api/v1/settings/timezone", `{"timezone":"Europe/Berlin"}`, "PUT")
 	post(t, b, "/api/v1/setup/complete", "null")
@@ -234,6 +222,25 @@ func signIn(t *testing.T, b *browser) {
 		if (wizard) wizard.hidden = true;
 		return 1;
 	})()`)
+}
+
+// signInAs signs in through the form, as whoever the address and password are.
+func signInAs(b *browser, email, password string) {
+	b.t.Helper()
+
+	b.eval(fmt.Sprintf(`(() => {
+		const form = document.querySelector('#form-login');
+		form.querySelector('input[name="email"]').value = %q;
+		form.querySelector('input[name="password"]').value = %q;
+		form.querySelector('button[type="submit"]').click();
+		return 1;
+	})()`, email, password))
+
+	// Waited for rather than slept through. A fixed wait is a guess about the
+	// machine running this, and on a loaded runner the guess was short - which
+	// this reported as a sign-in that does not work in Firefox.
+	b.waitFor(`document.querySelector('#login-screen').hidden === true`,
+		"the sign-in screen never went away in Firefox")
 }
 
 // createAccount adds an ordinary account, so tables have a row that may be

@@ -12,13 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -128,13 +131,16 @@ fun App(model: AppModel) {
  * What happens next depends on the phone, and the offer says which. From Android
  * 12 on there is no question: the app closes while it is replaced, and the new
  * one says so in a notification, where notifications are allowed. Below, Android
- * asks to confirm the installation first.
+ * asks to confirm the installation first. Until Android has had its last word,
+ * the offer turns a spinner and cannot be pressed: the download is done, and
+ * pressed again it would start another.
  */
 @Composable
 private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit, onLater: () -> Unit) {
     val tones = LocalTones.current
     val context = LocalContext.current
     val loading = update.loading
+    val busy = update.busy
 
     var refused by rememberSaveable { mutableStateOf(false) }
 
@@ -152,9 +158,10 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
         }
     }
 
-    // While it downloads, the offer stays: nothing else on the screen can be
-    // reached, and nothing should stop it halfway.
-    Dialog(onDismissRequest = onLater, properties = DialogProperties(dismissOnBackPress = loading == null, dismissOnClickOutside = loading == null)) {
+    // While it downloads, and until Android has had its last word, the offer
+    // stays: nothing else on the screen can be reached, and nothing should stop
+    // it halfway.
+    Dialog(onDismissRequest = onLater, properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy)) {
         Card(words.text("mobile.update.title", "A new version of the app")) {
             val version = update.offer.version
             Text(
@@ -192,6 +199,13 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
                 Text(words.text("mobile.update.loading", "Downloading … {0}%", (loading * 100).toInt().toString()), color = tones.muted, fontSize = 13.sp)
             }
 
+            if (update.handedOver) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = tones.accent, strokeWidth = 2.dp, trackColor = tones.border)
+                    Text(words.text("mobile.update.handedOver", "Downloaded. Waiting for Android …"), color = tones.muted, fontSize = 13.sp)
+                }
+            }
+
             val said = update.said ?: if (refused) {
                 words.text(
                     "mobile.update.notAllowed",
@@ -203,8 +217,8 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
 
             said?.let { Text(it, color = tones.danger, fontSize = 14.sp) }
 
-            Action(words.text("mobile.update.install", "Download and install"), primary = true, enabled = loading == null, onClick = install)
-            Action(words.text("mobile.update.later", "Later"), primary = false, enabled = loading == null, onClick = onLater)
+            Action(words.text("mobile.update.install", "Download and install"), primary = true, enabled = !busy, onClick = install)
+            Action(words.text("mobile.update.later", "Later"), primary = false, enabled = !busy, onClick = onLater)
         }
     }
 }
