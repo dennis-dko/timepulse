@@ -9076,9 +9076,11 @@ function showCalendarDay(iso, entries) {
       });
 
       // Reachable without a mouse, since a row is not a control the browser
-      // would have given a keyboard behaviour to.
+      // would have given a keyboard behaviour to. Only on the row itself: a key
+      // on one of its buttons is the button's, and cancelling it here cancelled
+      // the press, so Enter on "delete" opened the entry instead.
       row.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return;
 
         e.preventDefault();
         editTimesheet(entry);
