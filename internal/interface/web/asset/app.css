@@ -1271,7 +1271,7 @@ button.danger:not(.link) {
   grid-template-columns: max-content 1fr;
   gap: 8px 16px;
   align-items: baseline;
-  margin: 0 0 20px;
+  margin: 0 0 var(--line-space);
 }
 
 .shortcut-legend > div { display: contents; }
