@@ -22830,7 +22830,8 @@ const APPLE_KEYBOARD = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform
  * shortcutsMayAct allows it, and never with Ctrl, Alt or Command held, which
  * are the browser's: Ctrl+2 is its second tab. A key held down repeats only
  * where repeating is the point - an arrow turning the period on - and never
- * Ctrl+S, which held over a booking would book it once for every repeat.
+ * Ctrl+S, which held over a booking would book it once for every repeat. Its
+ * repeats are taken all the same, or the browser saves the page on the second.
  */
 function wireShortcuts() {
   document.addEventListener('keydown', (e) => {
@@ -22839,7 +22840,8 @@ function wireShortcuts() {
     if (e.defaultPrevented) return;
 
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
-      if (!e.repeat && saveTheFormInHand(e.target)) e.preventDefault();
+      e.preventDefault();
+      if (!e.repeat) saveTheFormInHand(e.target);
       return;
     }
 
@@ -22867,19 +22869,50 @@ function shortcutsMayAct(target) {
 }
 
 /**
- * Submits the form the focus is in, as its Save button does - validation,
+ * Submits the form somebody is in, as its Save button does - validation,
  * refusals and all - and as Enter in one of its fields already does. A second
  * press while the first is on its way is the api's to refuse, as a second press
- * of the button is. Only a form that has a submit button, so a filter is not
- * sent off by a key; anywhere else Ctrl+S stays the browser's.
+ * of the button is. Where there is no such form it says so, and saves nothing.
+ *
+ * Ctrl+S is never the browser's here, whose answer is to save the page: a page
+ * a script draws is saved as an empty frame, with nothing of what was typed in
+ * it. The maintainer met that in Firefox on 2026-12-07, in the window that adds
+ * an account, and it was no Firefox matter: a press on the window's heading had
+ * taken the focus out of the fields, and with the focus outside a form the key
+ * was left to whichever browser it was.
  */
 function saveTheFormInHand(target) {
-  const form = target?.closest?.('form');
-  if (![...(form?.elements ?? [])].some((control) => control.type === 'submit')) return false;
+  const form = formInHand(target);
 
-  form.requestSubmit();
+  if (form) {
+    form.requestSubmit();
+  } else {
+    const control = APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
+    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [control]), 'info');
+  }
+}
 
-  return true;
+/**
+ * The form Ctrl+S saves, from the first of three places that has one: the form
+ * the focus is in; with a window open, the form in that window, wherever in it
+ * the focus is - and never one under it, which the window is there to keep out
+ * of reach; with the focus on nothing, as a press beside the fields leaves it,
+ * the one form on the screen somebody has begun to fill in. Only a form with a
+ * submit button counts, so a filter is not sent off by a key, and two forms
+ * that could each be meant are neither.
+ */
+function formInHand(target) {
+  const savable = (form) => [...form.elements].some((control) => control.type === 'submit');
+  const over = topmostOverlay();
+  const focused = target?.closest?.('form');
+
+  if (focused && (!over || over.contains(focused))) return savable(focused) ? focused : null;
+
+  const onNothing = !target || target === document.body || target === document.documentElement;
+  const candidates = over ? $$('form', over) : (onNothing ? $$('form').filter(beingEdited) : []);
+  const shown = candidates.filter((form) => savable(form) && form.checkVisibility());
+
+  return shown.length === 1 ? shown[0] : null;
 }
 
 /** The places the navigation offers this reader, in its order, which a digit counts in. */

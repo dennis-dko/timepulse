@@ -250,10 +250,12 @@ func TestTheKeyboardBooksRunsTheClockSearchesAndTurnsThePeriod(t *testing.T) {
 	p.waitEvaluates("the search in hand", `document.activeElement?.id ?? ''`, "filter-ts-q")
 
 	// Ctrl+S in a form with no Save button, which the entries' filter is: the
-	// filter is not sent off, and the key stays the browser's.
+	// filter is not sent off, and the key says there is nothing to save rather
+	// than leaving the browser to save the page.
 	p.run("listen to the filter", chromedp.Evaluate(`document.querySelector('#filter-ts-q').form
 		.addEventListener('submit', () => { window.filterSent = true; }); true`, nil))
 	p.run("press Ctrl+S in the search", chromedp.KeyEvent("s", chromedp.KeyModifiers(input.ModifierCtrl)))
+	p.waitEvaluates("the answer that there is nothing to save", nothingToSave, "true")
 
 	var sent bool
 
@@ -383,7 +385,31 @@ func TestTheKeyboardBooksRunsTheClockSearchesAndTurnsThePeriod(t *testing.T) {
 		chromedp.KeyEvent("s", chromedp.KeyModifiers(input.ModifierCtrl)))
 	p.waitEvaluates("the dark appearance", `document.documentElement.dataset.themePreference`, "dark")
 	p.waitEvaluates("the card sent once", `String(window.appearanceSent)`, "1")
+
+	// Never a form under a window, which the window is there to keep out of
+	// reach: a question asked over the card, with the key pressed in the card.
+	// A submit is dispatched inside the press, so the count is read at once.
+	var again int
+
+	p.run("press Ctrl+S in the card under a question", chromedp.Evaluate(`(() => {
+		confirmDialog({ title: 'A question', text: 'Asked by the case.' });
+		document.querySelector('#theme-picker').dispatchEvent(new KeyboardEvent('keydown',
+			{ key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+		return window.appearanceSent;
+	})()`, &again))
+
+	if again != 1 {
+		t.Errorf("Ctrl+S in the card under a question sent the card again: %d times in all, want 1", again)
+	}
+
+	p.run("put the question away", chromedp.KeyEvent(kb.Escape))
+	p.waitGone(".confirm-overlay")
 }
+
+// nothingToSave asks whether the page has said that Ctrl+S found nothing to save.
+const nothingToSave = `String([...document.querySelectorAll('#toast .toast-note.info')].some((note) =>
+	note.dataset.message === fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'),
+		[APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl')])))`
 
 // The shortcuts of a single key can be switched off on the legend's card, for
 // whoever presses keys without meaning a shortcut - speech input, a screen
