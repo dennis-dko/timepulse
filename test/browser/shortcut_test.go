@@ -1,0 +1,475 @@
+//go:build browser
+
+package browser
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+)
+
+// The keyboard takes somebody to the places their role has, under the digits the
+// legend on My account's Privacy & help gives them, and to the start screen with
+// 0 - asked for by the maintainer on 2026-12-07, with that legend. None of it acts
+// on the sign-in screen, in a field somebody is typing into, under a window or a
+// menu, or during the tour.
+func TestTheKeyboardGoesWhereTheLegendSays(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+
+	// Read rather than looked at: the application is not drawn at all while the
+	// sign-in screen is up, so nothing behind it can be seen to move.
+	behind := p.shownView()
+
+	if behind == "settings" {
+		t.Fatal("My account is the screen behind the sign-in screen already, so ? cannot be seen to open it")
+	}
+
+	p.pressOnThePage("?")
+
+	if view := p.shownView(); view != behind {
+		t.Errorf("? turned the screen behind the sign-in screen from %q to %q", behind, view)
+	}
+
+	p.readyWorker()
+	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
+
+	p.pressOnThePage("?")
+	p.waitShown("#shortcuts-card")
+
+	if view := p.shownView(); view != "settings" {
+		t.Errorf("? showed the legend on %q, want My account", view)
+	}
+
+	type legendRow struct {
+		Keys []string `json:"keys"`
+		What string   `json:"what"`
+	}
+
+	var legend struct {
+		Places []string    `json:"places"`
+		Names  []string    `json:"names"`
+		Rows   []legendRow `json:"rows"`
+	}
+
+	p.evalJSON(`JSON.stringify({
+		places: [...document.querySelectorAll('#tabs .tab[data-view]')]
+			.filter((tab) => !tab.hidden).map((tab) => tab.dataset.view),
+		names: [...document.querySelectorAll('#tabs .tab[data-view]')]
+			.filter((tab) => !tab.hidden).map((tab) => tab.textContent.trim()),
+		rows: [...document.querySelectorAll('#shortcut-legend > div')].map((row) => ({
+			keys: [...row.querySelectorAll('kbd')].map((key) => key.textContent.trim()),
+			what: row.querySelector('dd')?.textContent.trim() ?? '',
+		})),
+	})`, &legend)
+
+	if len(legend.Places) < 3 {
+		t.Fatalf("the worker has the places %v, too few to tell one digit from another", legend.Places)
+	}
+
+	// Each place the account has under its digit, in the order the bar shows them.
+	for i, name := range legend.Names {
+		digit := fmt.Sprint(i + 1)
+
+		if !slices.ContainsFunc(legend.Rows, func(row legendRow) bool {
+			return slices.Equal(row.Keys, []string{digit}) && row.What == name
+		}) {
+			t.Errorf("the legend does not give %q the key %s; it reads %+v", name, digit, legend.Rows)
+		}
+	}
+
+	p.pressOnThePage("2")
+
+	if view := p.shownView(); view != legend.Places[1] {
+		t.Errorf("2 opened %q, want the second place, %q", view, legend.Places[1])
+	}
+
+	p.pressOnThePage("0")
+
+	if view := p.shownView(); view != "welcome" {
+		t.Errorf("0 opened %q, want the start screen", view)
+	}
+
+	// Not with Ctrl, Alt or Command held, which are the browser's: Ctrl+2 is its
+	// second tab. Dispatched rather than pressed, so the browser does nothing
+	// with them either.
+	p.run("press 2 with each of them held", chromedp.Evaluate(`(() => {
+		document.activeElement?.blur();
+
+		for (const held of ['ctrlKey', 'altKey', 'metaKey']) {
+			document.body.dispatchEvent(new KeyboardEvent('keydown',
+				{ key: '2', bubbles: true, cancelable: true, [held]: true }));
+		}
+
+		return true;
+	})()`, nil))
+
+	if view := p.shownView(); view != "welcome" {
+		t.Errorf("2 with Ctrl, Alt or Command held opened %q", view)
+	}
+
+	// A digit typed into a field is what was typed.
+	p.run("open the time entries", chromedp.Evaluate(`switchView('timesheets')`, nil))
+	p.showTabOf("#form-timesheet")
+	p.run("type 2 into the hours", chromedp.SendKeys(`#form-timesheet input[name="durationHours"]`, "2",
+		chromedp.ByQuery))
+
+	if view := p.shownView(); view != "timesheets" {
+		t.Errorf("a 2 typed into the hours opened %q", view)
+	}
+
+	// elsewhere is the digit of a place other than the screen on show, so a key
+	// that went through would be seen to.
+	elsewhere := func() string {
+		t.Helper()
+
+		shown := p.shownView()
+
+		for i, place := range legend.Places {
+			if place != shown && i < 9 {
+				return fmt.Sprint(i + 1)
+			}
+		}
+
+		t.Fatalf("every place is %q", shown)
+
+		return ""
+	}
+
+	stays := func(under string) {
+		t.Helper()
+
+		before := p.shownView()
+		p.pressOnThePage(elsewhere())
+
+		if view := p.shownView(); view != before {
+			t.Errorf("a digit moved the screen under %s from %q to %q", under, before, view)
+		}
+	}
+
+	p.run("ask something", chromedp.Evaluate(`confirmDialog({ title: 'A question', text: 'Asked by the case.' }); true`, nil))
+	p.waitShown(".confirm-overlay")
+	stays("a window")
+	p.run("close the window", chromedp.KeyEvent(kb.Escape))
+	p.waitGone(".confirm-overlay")
+
+	// The tour shows the screens itself.
+	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil, awaitPromise))
+	p.waitShown("#tour-bubble")
+	stays("the tour")
+	p.run("end the tour", chromedp.KeyEvent(kb.Escape))
+	p.waitGone("#tour-bubble")
+
+	p.run("open the account's menu", p.click("#who"))
+	p.waitShown("#logout")
+	stays("the account's menu")
+	p.run("close the account's menu", chromedp.KeyEvent(kb.Escape))
+	p.waitGone("#logout")
+
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.run("open More", p.click("#nav-toggle"))
+	p.waitEvaluates("More's sheet", `String(navigationMenuIsOpen())`, "true")
+	stays("More's sheet")
+}
+
+// Four things are done from the keyboard: a booking begun, the stopwatch started
+// and stopped, the screen's search, and the period of a screen that has one -
+// and Ctrl+S saves the form somebody is in, where the form has a Save button.
+func TestTheKeyboardBooksRunsTheClockSearchesAndTurnsThePeriod(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
+
+	// n: the booking's first field, from any screen.
+	p.pressOnThePage("0")
+	p.pressOnThePage("n")
+
+	var booking struct {
+		View  string `json:"view"`
+		Ready bool   `json:"ready"`
+	}
+
+	p.evalJSON(`JSON.stringify({
+		view: document.querySelector('.view:not([hidden])')?.id ?? '',
+		ready: Boolean(document.activeElement?.closest('#booking-card form'))
+			&& document.activeElement.checkVisibility(),
+	})`, &booking)
+
+	if booking.View != "view-timesheets" || !booking.Ready {
+		t.Errorf("n left %q on show with the booking ready for typing %v, want the time entries' booking",
+			booking.View, booking.Ready)
+	}
+
+	// s: from another screen to the stopwatch, without starting what nobody
+	// sees start; on it, Start, and then Stop and book.
+	p.pressOnThePage("0")
+	p.pressOnThePage("s")
+	p.waitShown("#timer-card")
+
+	if p.visible("#timer-stop") {
+		t.Error("s started the clock from another screen")
+	}
+
+	p.pressOnThePage("s")
+	p.waitShown("#timer-stop")
+
+	// The stop is held at the door, because a clock of a few seconds is refused
+	// on purpose; what is asked here is whether s presses it.
+	p.run("hold the stop", chromedp.Evaluate(`document.addEventListener('click', (event) => {
+		if (!event.target.closest?.('#timer-stop')) return;
+
+		window.stopPressed = true;
+		event.stopPropagation();
+	}, { capture: true }); true`, nil))
+
+	// Held down, the key repeats - and a clock started and stopped by a key
+	// somebody leant on would be the stopwatch's.
+	p.run("hold s down", chromedp.Evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown',
+		{ key: 's', repeat: true, bubbles: true, cancelable: true })); true`, nil))
+
+	var pressed bool
+
+	p.run("read whether the stop was pressed", chromedp.Evaluate(`window.stopPressed === true`, &pressed))
+
+	if pressed {
+		t.Error("s held down pressed the stop")
+	}
+
+	p.pressOnThePage("s")
+	p.waitEvaluates("the stop pressed", `String(window.stopPressed === true)`, "true")
+
+	// /: the screen's search, on whichever tab it is.
+	p.pressOnThePage("/")
+	p.waitEvaluates("the search in hand", `document.activeElement?.id ?? ''`, "filter-ts-q")
+
+	// Ctrl+S in a form with no Save button, which the entries' filter is: the
+	// filter is not sent off, and the key stays the browser's.
+	p.run("listen to the filter", chromedp.Evaluate(`document.querySelector('#filter-ts-q').form
+		.addEventListener('submit', () => { window.filterSent = true; }); true`, nil))
+	p.run("press Ctrl+S in the search", chromedp.KeyEvent("s", chromedp.KeyModifiers(input.ModifierCtrl)))
+
+	var sent bool
+
+	p.run("read whether the filter was sent", chromedp.Evaluate(`window.filterSent === true`, &sent))
+
+	if sent {
+		t.Error("Ctrl+S sent off the entries' filter, which has no Save button")
+	}
+
+	// The arrows: a month on, back to today, a month back.
+	p.run("open the calendar", chromedp.Evaluate(`switchView('calendar')`, nil))
+	p.showTabOf("#month-card")
+	p.atRest()
+
+	month := p.text("#calendar-title")
+
+	p.pressOnThePage(kb.ArrowRight)
+	later := p.waitChanged("#calendar-title", month)
+
+	p.pressOnThePage("t")
+	p.waitForText("#calendar-title", month)
+
+	p.pressOnThePage(kb.ArrowLeft)
+
+	if earlier := p.waitChanged("#calendar-title", month); earlier == later {
+		t.Errorf("the arrows both went to %q", later)
+	}
+
+	// On a row of tabs an arrow walks the tabs, and turns nothing on the tab it
+	// walks to.
+	p.showTabOf("#vacation-card")
+	p.atRest()
+
+	leave := p.text("#vacation-title")
+
+	p.showTabOf("#month-card")
+	p.run("stand on the tab after the leave", chromedp.Evaluate(`(() => {
+		const panel = document.querySelector('#vacation-card').closest('[role="tabpanel"]');
+		const tabs = [...panel.closest('.view').querySelectorAll('[role="tab"]')].filter((tab) => !tab.hidden);
+		const at = tabs.findIndex((tab) => tab.id === panel.getAttribute('aria-labelledby'));
+		tabs[(at + 1) % tabs.length].focus();
+		return true;
+	})()`, nil))
+	p.run("walk back to the leave", chromedp.KeyEvent(kb.ArrowLeft))
+	p.waitShown("#vacation-card")
+
+	// The year is drawn once its request is answered, so a turn is only seen
+	// after that.
+	p.atRest()
+
+	if year := p.text("#vacation-title"); year != leave {
+		t.Errorf("walking the tabs to the leave turned it from %q to %q", leave, year)
+	}
+
+	p.pressOnThePage(kb.ArrowRight)
+	next := p.waitChanged("#vacation-title", leave)
+
+	// From inside a table's box an arrow scrolls the table, and turns nothing.
+	var inTheBox bool
+
+	p.run("stand in the table's box", chromedp.Evaluate(`(() => {
+		const button = document.querySelector('#vacation-card .table-wrap button');
+		button?.focus();
+		return Boolean(button) && document.activeElement === button;
+	})()`, &inTheBox))
+
+	if !inTheBox {
+		t.Fatal("the leave's table holds nothing to stand on")
+	}
+
+	p.run("press the arrow in the box", chromedp.KeyEvent(kb.ArrowRight))
+	p.atRest()
+
+	if year := p.text("#vacation-title"); year != next {
+		t.Errorf("an arrow pressed in the leave's table turned the year from %q to %q", next, year)
+	}
+
+	p.run("open the week", chromedp.Evaluate(`switchView('week')`, nil))
+	p.atRest()
+
+	week := p.text("#week-title")
+
+	p.pressOnThePage(kb.ArrowLeft)
+	p.waitChanged("#week-title", week)
+	p.pressOnThePage("t")
+	p.waitForText("#week-title", week)
+
+	// And a screen with no today, by the year.
+	p.run("open the overtime", chromedp.Evaluate(`switchView('overtime')`, nil))
+	p.showTabOf("#year-card")
+	p.atRest()
+
+	year := p.text("#year-title")
+
+	p.pressOnThePage(kb.ArrowLeft)
+	p.waitChanged("#year-title", year)
+
+	// Ctrl+S saves the card the focus is in, as its Save button does - once,
+	// however long it is held, because held over a booking it would book once
+	// for every repeat; and not with Shift, which is Firefox's screenshot.
+	p.run("open My account", p.openFromTheAccount("settings"))
+	p.run("open its profile", p.click(`#settings-tabs [data-card-tab="profile"]`))
+	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
+	p.run("count what is sent", chromedp.Evaluate(`document.querySelector('#appearance-card')
+		.addEventListener('submit', () => { window.appearanceSent = (window.appearanceSent ?? 0) + 1; }); true`, nil))
+	p.run("hold Ctrl+S down, and press Ctrl+Shift+S", chromedp.Evaluate(`(() => {
+		const picker = document.querySelector('#theme-picker');
+		picker.focus();
+
+		picker.dispatchEvent(new KeyboardEvent('keydown',
+			{ key: 's', ctrlKey: true, repeat: true, bubbles: true, cancelable: true }));
+		picker.dispatchEvent(new KeyboardEvent('keydown',
+			{ key: 'S', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+
+		return true;
+	})()`, nil))
+
+	var times int
+
+	p.run("read how often the card was sent", chromedp.Evaluate(`window.appearanceSent ?? 0`, &times))
+
+	if times != 0 {
+		t.Errorf("a held Ctrl+S and Ctrl+Shift+S sent the card %d times, want none", times)
+	}
+
+	p.run("save it from the keyboard", chromedp.Focus("#theme-picker", chromedp.ByQuery),
+		chromedp.KeyEvent("s", chromedp.KeyModifiers(input.ModifierCtrl)))
+	p.waitEvaluates("the dark appearance", `document.documentElement.dataset.themePreference`, "dark")
+	p.waitEvaluates("the card sent once", `String(window.appearanceSent)`, "1")
+}
+
+// The shortcuts of a single key can be switched off on the legend's card, for
+// whoever presses keys without meaning a shortcut - speech input, a screen
+// reader's own keys (WCAG 2.1.4). Kept for the account in this browser, and said
+// to assistive technology only while they are on.
+func TestShortcutsOfASingleKeyCanBeSwitchedOff(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
+
+	firstPlace := `String(document.querySelector('#tabs .tab[data-view]:not([hidden])')
+		?.getAttribute('aria-keyshortcuts'))`
+
+	p.pressOnThePage("?")
+	p.waitShown("#shortcuts-card")
+	p.waitEvaluates("the first place's key", firstPlace, "1")
+
+	p.run("switch them off", p.click("#shortcuts-card label.switch"))
+
+	// Set and not saved, the switch is a form being edited, which a reload of the
+	// screens leaves alone.
+	p.run("reload every screen", chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+
+	var ticked bool
+
+	p.run("read the switch", chromedp.Evaluate(
+		`document.querySelector('#shortcuts-card').elements.singleKeys.checked`, &ticked))
+
+	if ticked {
+		t.Error("a reload of the screens put the switch back on before the card was saved")
+	}
+
+	p.run("save", p.click("#shortcuts-card button[type=submit]"))
+	p.waitEvaluates("the answer to saving", `String([...document.querySelectorAll('#toast > *')]
+		.some((shown) => shown.dataset.message === t('keys.saved', 'Keyboard shortcuts saved')))`, "true")
+
+	p.pressOnThePage("0")
+
+	if view := p.shownView(); view != "settings" {
+		t.Errorf("0 opened %q with the shortcuts of a single key switched off", view)
+	}
+
+	p.waitEvaluates("the first place's key", firstPlace, "null")
+
+	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#tabs", chromedp.ByID))
+	p.waitGone("#login-screen")
+	p.settled()
+
+	p.pressOnThePage("0")
+
+	if view := p.shownView(); view != "settings" {
+		t.Errorf("0 opened %q after a reload, so the switch was not kept", view)
+	}
+
+	p.run("open the legend", p.click(`#settings-tabs [data-card-tab="privacy"]`))
+	p.run("switch them on", p.click("#shortcuts-card label.switch"))
+	p.run("save", p.click("#shortcuts-card button[type=submit]"))
+	p.waitEvaluates("the first place's key", firstPlace, "1")
+
+	p.pressOnThePage("0")
+
+	if view := p.shownView(); view != "welcome" {
+		t.Errorf("0 opened %q with the shortcuts switched on again", view)
+	}
+}
+
+// shownView names the screen on show by its id without "view-".
+func (p *page) shownView() string {
+	p.t.Helper()
+
+	var view string
+
+	p.run("read the screen on show", chromedp.Evaluate(
+		`document.querySelector('.view:not([hidden])')?.id.replace(/^view-/, '') ?? ''`, &view))
+
+	return view
+}
+
+// pressOnThePage presses a key with nothing in hand, as somebody reading a
+// screen would.
+func (p *page) pressOnThePage(key string, options ...chromedp.KeyOption) {
+	p.t.Helper()
+
+	p.run("press "+key,
+		chromedp.Evaluate(`document.activeElement?.blur(); true`, nil),
+		chromedp.KeyEvent(key, options...))
+}

@@ -6141,6 +6141,12 @@ function showViewingFor() {
 
   applyPermissionVisibility();
 
+  // The legend after the rights and whose time is on screen, because the digits
+  // count the places those two leave - the week is one's own - and again on a
+  // change of language, which renames them. Here rather than in loadMe, which
+  // runs before loadTeam has found out whose time it is.
+  redrawable('shortcuts', drawShortcuts);
+
   // A screen that is always one's own is no place to be looking at somebody else's from.
   const current = $('.tab[aria-current="true"]');
   if (viewingFor && current?.hasAttribute('data-own-only')) switchView('timesheets');
@@ -13935,6 +13941,14 @@ const TOUR_STEPS = [
       'A personal token lets a script book time as you, connects the Android app that scans '
       + 'its code, and an AI assistant at the address the card names under the list. It carries '
       + 'exactly the rights your role has when it is used, and is shown once, when it is created.'),
+  },
+  {
+    target: '#shortcuts-card',
+    view: 'settings',
+    title: () => t('tour.keys.title', 'Keyboard shortcuts'),
+    text: () => t('tour.keys.text',
+      'Keys for the places, for booking, the stopwatch, the search and the period, and ? to come '
+      + 'back to this legend. Those of a single key can be switched off here.'),
   },
   {
     target: '#managers-card',
@@ -22714,6 +22728,328 @@ function onAHiddenTab(node) {
   return Boolean(node?.closest('[role="tabpanel"]')?.hidden);
 }
 
+// --------------------------------------------------------------- shortcuts
+
+/**
+ * The buttons that turn a screen's period, as earlier, later and today: the
+ * week, the month, the year of leave and the year. At most one row is shown at
+ * a time, because each stands on a screen or a tab of its own.
+ */
+const PERIOD_STEPS = [
+  ['#week-prev', '#week-next', '#week-today'],
+  ['#calendar-prev', '#calendar-next', '#calendar-today'],
+  ['#vacation-prev', '#vacation-next', null],
+  ['#year-prev', '#year-next', null],
+];
+
+/**
+ * The keyboard's shortcuts, asked for by the maintainer on 2026-12-07 with a
+ * legend on My account's Privacy & help. One table for the keys and the legend,
+ * so the legend cannot name a key that does nothing, nor a key act without the
+ * legend naming it.
+ *
+ * A key of its own acts only where nothing else wants it: not in a field
+ * somebody is typing into, not through a window, a menu or the tour, and not on
+ * the sign-in screen. Each action answers whether it did something, and a key
+ * that did nothing keeps what the browser does with it - Firefox's quick find on
+ * /, an arrow scrolling the page.
+ *
+ * Those keys can be switched off on the legend's card, as WCAG 2.1.4 asks of a
+ * shortcut that is a single character: speech input and a screen reader's own
+ * keys press letters nobody meant as a shortcut. Ctrl+S and Escape are no single
+ * character, and stay.
+ *
+ * `press` is what KeyboardEvent.key says, a letter in lower case; `keys` is what
+ * the legend draws; `marks` names the controls that carry a key as
+ * aria-keyshortcuts, so that a screen reader says it beside them.
+ */
+const SHORTCUTS = [
+  {
+    press: ['?'], keys: ['?'],
+    what: () => t('keys.legend', 'This legend'),
+    act: showTheShortcuts,
+  },
+  {
+    press: ['0'], keys: ['0'], marks: [['#app-title', '0']],
+    what: () => t('welcome.goTo', 'Welcome page'),
+    act: () => {
+      switchView('welcome');
+      return true;
+    },
+  },
+  {
+    press: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], places: true,
+    act: (key) => goToPlace(Number(key)),
+  },
+  {
+    press: ['n'], keys: ['N'],
+    what: () => t('ts.book', 'Book time'),
+    act: beginABooking,
+  },
+  {
+    press: ['s'], keys: ['S'], marks: [['#timer-start, #timer-stop, #dock-clock', 'S']],
+    what: () => t('keys.clock', 'Open the stopwatch, then start it, or stop it and book'),
+    act: pressTheClockKey,
+  },
+  {
+    press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
+    what: () => t('keys.search', 'Search on this screen'),
+    act: searchThisScreen,
+  },
+  {
+    press: ['ArrowLeft', 'ArrowRight'], keys: ['←', '→'], repeats: true,
+    marks: [
+      [PERIOD_STEPS.map((row) => row[0]).join(', '), 'ArrowLeft'],
+      [PERIOD_STEPS.map((row) => row[1]).join(', '), 'ArrowRight'],
+    ],
+    what: () => t('keys.period', 'The week, month or year before or after'),
+    act: turnThePeriod,
+  },
+  {
+    press: ['t'], keys: ['T'], marks: [['#week-today, #calendar-today', 'T']],
+    what: () => t('keys.today', 'Back to this week or month'),
+    act: () => pressAPeriodStep(2),
+  },
+  {
+    chord: true, keys: () => [APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl'), 'S'],
+    what: () => t('keys.save', 'Save the form you are in'),
+  },
+  {
+    chord: true, keys: ['Esc'],
+    what: () => t('keys.close', 'Close a window, a menu or the tour'),
+  },
+];
+
+/** Whether the keyboard is an Apple one, whose Command key saves where Ctrl does on any other. */
+const APPLE_KEYBOARD = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+
+/**
+ * Listens for the shortcuts. Ctrl+S is asked first and wherever the focus is,
+ * because it is for the field somebody is typing into - but not with Shift,
+ * which is Firefox's screenshot. A key of its own acts only where
+ * shortcutsMayAct allows it, and never with Ctrl, Alt or Command held, which
+ * are the browser's: Ctrl+2 is its second tab. A key held down repeats only
+ * where repeating is the point - an arrow turning the period on - and never
+ * Ctrl+S, which held over a booking would book it once for every repeat.
+ */
+function wireShortcuts() {
+  document.addEventListener('keydown', (e) => {
+    // Answered already, by a row of tabs walking on with an arrow - which would
+    // otherwise turn the period of the tab it walked to as well.
+    if (e.defaultPrevented) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
+      if (!e.repeat && saveTheFormInHand(e.target)) e.preventDefault();
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey || !singleKeysOn() || !shortcutsMayAct(e.target)) return;
+
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const shortcut = SHORTCUTS.find((entry) => entry.press?.includes(key));
+
+    if (!shortcut || (e.repeat && !shortcut.repeats)) return;
+    if (shortcut.act(key, e.target)) e.preventDefault();
+  });
+}
+
+/**
+ * Whether a key of its own may act: after a sign-in, with nothing open over the
+ * screen, and not in a field, where the key is what somebody is typing. The tour
+ * shows the screens itself, and a key moving the screen under it would leave
+ * its ring round nothing.
+ */
+function shortcutsMayAct(target) {
+  if (!$('#login-screen').hidden) return false;
+  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen()) return false;
+
+  return !target?.closest?.('input, textarea, select') && !target?.isContentEditable;
+}
+
+/**
+ * Submits the form the focus is in, as its Save button does - validation,
+ * refusals and all - and as Enter in one of its fields already does. A second
+ * press while the first is on its way is the api's to refuse, as a second press
+ * of the button is. Only a form that has a submit button, so a filter is not
+ * sent off by a key; anywhere else Ctrl+S stays the browser's.
+ */
+function saveTheFormInHand(target) {
+  const form = target?.closest?.('form');
+  if (![...(form?.elements ?? [])].some((control) => control.type === 'submit')) return false;
+
+  form.requestSubmit();
+
+  return true;
+}
+
+/** The places the navigation offers this reader, in its order, which a digit counts in. */
+function offeredPlaces() {
+  return $$('#tabs .tab[data-view]').filter((tab) => !tab.hidden && !(viewingFor && 'ownOnly' in tab.dataset));
+}
+
+function goToPlace(position) {
+  const tab = offeredPlaces()[position - 1];
+  if (!tab) return false;
+
+  switchView(tab.dataset.view);
+
+  return true;
+}
+
+/** Takes whoever pressed ? to the legend. */
+function showTheShortcuts() {
+  const card = $('#shortcuts-card');
+  if (!card || card.hidden) return false;
+
+  switchView('settings');
+  openTheTabOf(card);
+  card.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/**
+ * Puts the focus in the booking's first field, on the way of booking the card
+ * shows. What a draft holds stays, because a booking begun and left is still the
+ * one somebody meant.
+ */
+function beginABooking() {
+  const card = $('#booking-card');
+  if (!card || card.hidden) return false;
+
+  switchView('timesheets');
+  openTheTabOf(card);
+
+  const way = $(card.dataset.way === 'line' ? '#form-quick' : '#form-timesheet');
+  const field = $$('input:not([type="hidden"]), select, textarea', way).find((node) => node.checkVisibility());
+
+  if (field) {
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center' });
+  }
+
+  return true;
+}
+
+/** What the dock's clock does, and for the same reason: see pressTheDockClock. */
+function pressTheClockKey() {
+  const card = $('#timer-card');
+  if (!card || card.hidden || (viewingFor && 'ownOnly' in card.dataset)) return false;
+
+  pressTheDockClock();
+
+  return true;
+}
+
+/**
+ * Puts the focus in the search of the screen on show, opening its tab where it
+ * stands on another. One on show comes first - a table's own search among them -
+ * and a search held back by a right is never one.
+ */
+function searchThisScreen() {
+  const view = $('.view:not([hidden])');
+  if (!view) return false;
+
+  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
+  const field = fields.find((node) => node.checkVisibility())
+    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])')
+      && !(viewingFor && node.closest('[data-own-only]')));
+  if (!field) return false;
+
+  openTheTabOf(field);
+  field.focus({ preventScroll: true });
+  field.select();
+  field.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/**
+ * Turns the period of the screen on show. Not from inside a table's box, where
+ * an arrow scrolls a table wider than the screen sideways.
+ */
+function turnThePeriod(key, target) {
+  if (target?.closest?.('.table-wrap')) return false;
+
+  return pressAPeriodStep(key === 'ArrowLeft' ? 0 : 1);
+}
+
+/** Presses the period button of the given column of PERIOD_STEPS that is on show. */
+function pressAPeriodStep(column) {
+  const button = PERIOD_STEPS.map((row) => row[column] && $(row[column]))
+    .find((node) => node?.checkVisibility() && !node.disabled);
+
+  button?.click();
+
+  return Boolean(button);
+}
+
+/** Per account, as the way of booking is, so two people sharing a browser keep their own. */
+function shortcutsKey() {
+  return `timepulse_shortcuts_${me.user?.id ?? 0}`;
+}
+
+/** Whether the keys of their own act, which they do until the account switches them off here. */
+function singleKeysOn() {
+  try {
+    return localStorage.getItem(shortcutsKey()) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Draws the legend from SHORTCUTS, with the places this reader has under their
+ * digits, and marks each control with its key while the keys of their own act -
+ * a key switched off is no shortcut to announce.
+ */
+function drawShortcuts() {
+  const on = singleKeysOn();
+  const places = offeredPlaces().slice(0, 9);
+
+  for (const node of $$('[aria-keyshortcuts]')) node.removeAttribute('aria-keyshortcuts');
+
+  if (on) {
+    for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
+      for (const node of $$(selector)) node.setAttribute('aria-keyshortcuts', key);
+    }
+
+    places.forEach((tab, i) => tab.setAttribute('aria-keyshortcuts', String(i + 1)));
+  }
+
+  const rows = SHORTCUTS.flatMap((shortcut) => (shortcut.places
+    ? places.map((tab, i) => ({ keys: [String(i + 1)], what: tab.textContent.trim() }))
+    : [{
+      keys: typeof shortcut.keys === 'function' ? shortcut.keys() : shortcut.keys,
+      joint: shortcut.chord ? ' + ' : ' ',
+      what: shortcut.what(),
+    }]));
+
+  $('#shortcut-legend')?.replaceChildren(...rows.map(({ keys, joint, what }) => el('div', {},
+    el('dt', {}, ...keys.flatMap((key, i) => [i ? joint : null, el('kbd', { text: key })])),
+    el('dd', { text: what }))));
+
+  const form = $('#shortcuts-card');
+  if (form && !beingEdited(form)) form.elements.singleKeys.checked = on;
+}
+
+/** Keeps the legend card's switch when the card is saved, as every setting is kept. */
+function wireShortcutsCard() {
+  const form = $('#shortcuts-card');
+  if (!form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const on = form.elements.singleKeys.checked;
+
+    saveForm(form, async () => {
+      if (on) localStorage.removeItem(shortcutsKey());
+      else localStorage.setItem(shortcutsKey(), 'off');
+    }, t('keys.saved', 'Keyboard shortcuts saved'), drawShortcuts);
+  });
+}
+
 // --------------------------------------------------------------- bootstrap
 
 // viewTheReaderMayHave answers with the screen asked for, or the welcome screen
@@ -23638,6 +23974,8 @@ async function init() {
   // the screen.
   wireTheme();
   wireAppearanceCard();
+  wireShortcuts();
+  wireShortcutsCard();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,
