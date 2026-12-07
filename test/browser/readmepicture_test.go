@@ -262,14 +262,22 @@ func setPeriod(fromField, toField, from, to string) chromedp.Action {
 	})()`, fromField, from, toField, to), nil)
 }
 
-// chooseTheme sets the appearance the way the picker in the bar does. Left on
-// its default it follows the time of day, which at night is dark.
+// chooseTheme sets the appearance the way My account's profile does: chosen,
+// then saved with the card. Left on its default it follows the time of day,
+// which at night is dark.
 func (p *page) chooseTheme(theme string) {
 	p.t.Helper()
 
-	p.run("choose "+theme, chromedp.SetValue("#theme-picker", theme, chromedp.ByID),
-		chromedp.Evaluate(`document.querySelector('#theme-picker').dispatchEvent(new Event('change'))`, nil))
+	p.run("choose "+theme, p.chooseOption("#theme-picker", theme), saveTheAppearance())
 	p.waitEvaluates("the theme", `document.documentElement.dataset.theme`, theme)
+}
+
+// saveTheAppearance saves the card the appearance and the language are chosen
+// on, from wherever the page stands: the cases that change either do so on the
+// way to something else, and the card itself is walked by
+// TestTheAppearanceAndTheLanguageAreChosenOnMyAccountsProfile.
+func saveTheAppearance() chromedp.Action {
+	return chromedp.Evaluate(`document.querySelector('#appearance-card').requestSubmit()`, nil)
 }
 
 // showView opens a screen from its tab and waits for it to be drawn.

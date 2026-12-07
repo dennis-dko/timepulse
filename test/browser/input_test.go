@@ -141,8 +141,8 @@ func (p *page) drag(selector string, dx, dy float64) {
 
 // chooseLanguage switches the interface language and waits for what that starts.
 //
-// Choosing a language saves it to the account, and the save is followed by a
-// reload of every screen - which refills every form on its way past. A case that
+// The language is chosen on My account's profile and kept when that card is
+// saved, and the save is followed by a reload of every screen - which refills every form on its way past. A case that
 // switches language and types straight afterwards is racing that reload: on a
 // slow run the answer lands after the typing and puts the fields back the way
 // the server has them, and the case then fails complaining about a value it set
@@ -154,7 +154,7 @@ func (p *page) drag(selector string, dx, dy float64) {
 func (p *page) chooseLanguage(code string) {
 	p.t.Helper()
 
-	p.run("switch the language to "+code, p.chooseOption("#language-picker", code))
+	p.run("switch the language to "+code, p.chooseOption("#language-picker", code), saveTheAppearance())
 	p.atRest()
 
 	// Waited on the effect rather than on the requests. atRest says nothing is in

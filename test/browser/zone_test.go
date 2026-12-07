@@ -94,6 +94,7 @@ func TestAFirstSignInAdoptsTheBrowsersZoneAndLanguage(t *testing.T) {
 func (p *page) storedAccount(t *testing.T) struct {
 	Timezone string
 	Language string
+	Theme    string
 } {
 	t.Helper()
 
@@ -105,11 +106,13 @@ func (p *page) storedAccount(t *testing.T) struct {
 			.then(b => JSON.stringify({
 				timezone: b.data?.user?.timezone ?? '',
 				language: b.data?.user?.language ?? '',
+				theme: b.data?.user?.theme ?? '',
 			}))`, &raw, awaitPromise))
 
 	var account struct {
 		Timezone string `json:"timezone"`
 		Language string `json:"language"`
+		Theme    string `json:"theme"`
 	}
 
 	if err := json.Unmarshal([]byte(raw), &account); err != nil {
@@ -119,7 +122,8 @@ func (p *page) storedAccount(t *testing.T) struct {
 	return struct {
 		Timezone string
 		Language string
-	}{Timezone: account.Timezone, Language: account.Language}
+		Theme    string
+	}{Timezone: account.Timezone, Language: account.Language, Theme: account.Theme}
 }
 
 // browserTimezone is what the browser reports for itself, which is what the

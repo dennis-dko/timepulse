@@ -30,8 +30,6 @@ var (
 // which is how the second factor's code went to the server unchecked - so one
 // that submits what somebody typed belongs in a form, and the rest are named.
 var outsideAForm = map[string]string{
-	"theme-picker":       "applies the appearance as it is chosen; nothing is submitted",
-	"language-picker":    "applies the language as it is chosen",
 	"viewing-for-picker": "chooses whose time the screens show, as it is chosen",
 	"timer-project":      "the stopwatch's project, chosen from what may be booked",
 	"timer-description":  "the stopwatch's optional description, whose one rule - its length - holds while typing",

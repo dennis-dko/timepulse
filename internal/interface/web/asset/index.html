@@ -1903,8 +1903,11 @@
            2026-12-06: a file, then the part of it to show, in the same chooser,
            and the preview pressed to choose another part at any time. The part
            is cut on the server from the picture kept for it, so a second choice
-           sends the part alone. Seen by nobody but its owner. -->
-      <div class="card" id="picture-card" data-tab="profile" data-before-password>
+           sends the part alone. Seen by nobody but its owner. What is chosen or
+           removed is kept when the card is saved, as the logo is with the
+           branding - the maintainer's decision on 2026-12-07. Nothing in it is
+           a draft: a picture is not a value a reload could put back. -->
+      <form method="post" class="card form" id="picture-card" data-tab="profile" data-before-password data-no-draft>
         <h2 data-i18n="picture.title">Profile picture</h2>
         <p class="muted" data-i18n="picture.hint">Shown on the bar in place of your initials, and to nobody but you. Choose a PNG or a JPEG, then the part of it to show.</p>
         <div class="row">
@@ -1926,29 +1929,33 @@
             <figcaption class="muted" data-i18n="picture.onTheBar">On the bar</figcaption>
           </figure>
         </div>
-      </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
 
       <!-- How the screen looks and which language it speaks: settings of the
            account like its picture, kept with it and put back on every device it
            signs in on. Under the account's round until 2026-12-04, when the
            maintainer moved them here - the menu is for going somewhere. A choice
-           takes hold at once, so the card has nothing to save. -->
-      <div class="card" id="appearance-card" data-tab="profile" data-before-password>
+           takes hold when the card is saved, as every setting does: it took hold
+           at once until 2026-12-07, when the maintainer asked for a Save button
+           here like everywhere else. -->
+      <form method="post" class="card form" id="appearance-card" data-tab="profile" data-before-password>
         <h2 data-i18n="appearance.title">Appearance and language</h2>
         <p class="muted" data-i18n="appearance.hint">Kept with your account, so every device you sign in on looks the same and speaks your language.</p>
         <div class="grid">
           <label data-i18n="app.theme">Appearance
-            <select id="theme-picker" data-i18n-aria="app.theme" aria-label="Appearance">
+            <select id="theme-picker" name="theme" data-i18n-aria="app.theme" aria-label="Appearance">
               <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
               <option value="light" data-i18n="theme.light">Light</option>
               <option value="dark" data-i18n="theme.dark">Dark</option>
             </select>
           </label>
           <label data-i18n="app.language">Language
-            <select id="language-picker" data-i18n-aria="app.language" aria-label="Language"></select>
+            <select id="language-picker" name="language" data-i18n-aria="app.language" aria-label="Language"></select>
           </label>
         </div>
-      </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
 
       <!-- Not for the account that records no time. The built-in administrator
            has no working day, so a daily target and a daily ceiling are two

@@ -5421,22 +5421,35 @@ function forgetTheAccountPicture() {
   accountPicture = '';
   accountPictureVersion = 0;
   pendingPicture = null;
+  chosenPicture = null;
 }
 
 /**
- * Draws the picture on My account, or the initials where there is none - which
- * leave no part to choose, so the preview is pressable only beside a picture.
+ * Draws the picture on My account - the one chosen there while it waits for the
+ * card to be saved, and otherwise the one saved - or the initials where there is
+ * none, which leave no part to choose, so the preview is pressable only beside a
+ * picture.
  */
 function drawPictureCard() {
   const preview = $('#picture-preview');
   if (!preview) return;
 
-  if (accountPicture) preview.replaceChildren(el('img', { src: accountPicture, alt: '' }));
-  else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  const shown = chosenPicture ? chosenPicture.image ?? '' : accountPicture;
 
-  $('#picture-remove').hidden = !accountPicture;
-  $('#picture-crop-hint').hidden = !accountPicture;
-  $('#picture-recrop').disabled = !accountPicture;
+  if (shown) {
+    const picture = el('img', { alt: '' });
+
+    // A chosen part is cut here, as the logo's is, because the server has not
+    // seen it yet.
+    picture.src = chosenPicture ? cropPreview(shown, chosenPicture.crop, picture) : shown;
+    preview.replaceChildren(picture);
+  } else {
+    preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  }
+
+  $('#picture-remove').hidden = !shown;
+  $('#picture-crop-hint').hidden = !shown;
+  $('#picture-recrop').disabled = !shown;
 }
 
 /**
@@ -5453,6 +5466,14 @@ const PICTURE_SEND_BYTES = 900 * 1024;
  * is the picture the server already keeps. Null while nothing is being chosen.
  */
 let pendingPicture = null;
+
+/**
+ * What saving the picture card will do, once something was chosen on it: keep a
+ * picture with the part chosen of it - the part alone where the picture is the
+ * one the server keeps - or, where it says removed, take the picture away. Null
+ * while the card shows what is saved.
+ */
+let chosenPicture = null;
 
 /** Reads a file of a picture as a copy small enough to send. */
 async function pictureToSend(file) {
@@ -5498,34 +5519,73 @@ async function pictureToSend(file) {
   return flat.toDataURL('image/jpeg', 0.9);
 }
 
-/**
- * Keeps the part chosen of the picture being chosen from, and draws it on the
- * bar. Another part of the picture already kept is sent alone: the server cuts
- * it from the picture it keeps, and sending that again would only have it
- * written out a second time.
- */
+/** Takes the part chosen of the picture being chosen from as what saving the card keeps, and shows it there. */
 function keepPicture(crop) {
   const chosen = pendingPicture;
   if (!chosen) return;
 
   pendingPicture = null;
+  chosenPicture = { image: chosen.image, crop, kept: chosen.kept };
+  drawPictureCard();
+}
 
-  const body = chosen.kept ? { crop } : { image: chosen.image, crop };
+/**
+ * Saves what was chosen on the picture card. Another part of the picture already
+ * kept is sent alone: the server cuts it from the picture it keeps, and sending
+ * that again would only have it written out a second time. The choice stays on
+ * the card until the save has landed, so a refused one can be saved again.
+ */
+function savePictureCard(form) {
+  const chosen = chosenPicture;
 
-  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
-    t('picture.saved', 'Picture saved'),
-    (kept) => {
-      accountPicture = kept?.image ?? '';
-      accountPictureVersion = Number(kept?.version) || 0;
-      me.pictureVersion = accountPictureVersion;
-      drawAccount();
-    });
+  if (!chosen) {
+    delete form.dataset.editing;
+    toast(t('picture.unchanged', 'Nothing to save: the picture is as it was.'), 'info');
+
+    return;
+  }
+
+  // Forgotten only while it is still what was sent: a picture chosen while the
+  // save was on its way is the next thing to save.
+  const saved = (kept) => {
+    if (chosenPicture === chosen) chosenPicture = null;
+
+    accountPicture = kept?.image ?? '';
+    accountPictureVersion = Number(kept?.version) || 0;
+    me.pictureVersion = accountPictureVersion;
+    drawAccount();
+  };
+
+  if (chosen.removed) {
+    saveForm(form, () => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'),
+      () => saved(null));
+
+    return;
+  }
+
+  const body = chosen.kept ? { crop: chosen.crop } : { image: chosen.image, crop: chosen.crop };
+
+  saveForm(form, () => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
+    t('picture.saved', 'Picture saved'), saved);
 }
 
 function wirePictureCard() {
   // Opened by the button naming it in data-file, as every file chooser is.
   const picker = $('#picture-file');
-  if (!picker) return;
+  const form = $('#picture-card');
+  if (!picker || !form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    savePictureCard(form);
+  });
+
+  // A sign-out resets every form, and what was chosen here was the account's.
+  form.addEventListener('reset', () => {
+    pendingPicture = null;
+    chosenPicture = null;
+    drawPictureCard();
+  });
 
   picker.addEventListener('change', async () => {
     const chosen = picker.files?.[0];
@@ -5555,7 +5615,16 @@ function wirePictureCard() {
   // the server keeps for it - asked for only now, because it is many times the
   // size of what the bar draws and only the chooser wants it.
   $('#picture-recrop').addEventListener('click', async () => {
-    if (!accountPicture) return;
+    // A picture not saved yet is chosen from as it is on the card: the server has
+    // not seen it, so it has nothing to cut another part from.
+    if (chosenPicture?.image) {
+      pendingPicture = { image: chosenPicture.image, kept: chosenPicture.kept };
+      openPictureChooser(chosenPicture.crop ?? null);
+
+      return;
+    }
+
+    if (chosenPicture || !accountPicture) return;
 
     let kept;
 
@@ -5573,13 +5642,11 @@ function wirePictureCard() {
     openPictureChooser(kept.crop ?? null);
   });
 
+  // Taken off the card, and off the account once the card is saved. Where
+  // nothing is saved yet, removing what was chosen is only putting it back.
   $('#picture-remove').addEventListener('click', () => {
-    mutate(() => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'), () => {
-      accountPicture = '';
-      accountPictureVersion = 0;
-      me.pictureVersion = 0;
-      drawAccount();
-    });
+    chosenPicture = accountPicture ? { removed: true } : null;
+    drawPictureCard();
   });
 }
 
@@ -13430,6 +13497,10 @@ async function loadLanguages() {
   const languages = (await api('/languages'))?.languages ?? [FALLBACK_LANGUAGE];
   const picker = $('#language-picker');
 
+  // A choice waiting for its card to be saved stays, as every loader leaves a
+  // form somebody is filling in.
+  const waiting = beingEdited(picker.form) && languages.includes(picker.value) ? picker.value : '';
+
   picker.replaceChildren();
   for (const language of languages) {
     picker.append(el('option', { value: language, text: language.toUpperCase() }));
@@ -13444,7 +13515,7 @@ async function loadLanguages() {
   // select given one of those shows nothing - a blank control on the topbar of
   // every account that had never chosen, which reads as a language that could
   // not be worked out rather than one that simply was not stored.
-  picker.value = me.user?.language || activeLanguage();
+  picker.value = waiting || me.user?.language || activeLanguage();
 }
 
 // ------------------------------------------------------------- guided tour
@@ -21977,7 +22048,7 @@ const THEME_RECHECK_MS = 60_000;
  * Applies an appearance and remembers it for the next first paint.
  *
  * The remembering is a cache, not the setting. The setting lives on the account
- * - see setThemeForAccount - and the copy in this browser exists for one reason:
+ * - see wireAppearanceCard - and the copy in this browser exists for one reason:
  * theme.js runs before anything has been asked of the server, and without it the
  * page paints in the wrong colours and corrects itself a moment later. It is
  * cleared on the way out, so the next person starts from the clock.
@@ -21997,50 +22068,59 @@ function setThemePreference(preference) {
 }
 
 /**
- * Chooses an appearance: on the account where there is one, on the page where
- * there is not.
+ * Saves the card the appearance and the language are chosen on, and puts both on
+ * the screen once they are kept.
  *
- * Signed out, the sign-in screen still has to be readable by whoever is looking
- * at it, so the choice holds for the page and is not written anywhere. Signed
- * in, it goes to the account - which is the whole point of moving it off the
- * device, where a shared machine handed the next person the last one's dark
- * mode.
- *
+ * The appearance goes to the account - which is the whole point of moving it off
+ * the device, where a shared machine handed the next person the last one's dark
+ * mode - and holds for the page alone where nobody is signed in to keep it.
  * "auto" is sent as an empty value, because on the account the absence of a
  * choice is what following the clock means.
+ *
+ * The language is sent only where another one was chosen, because a new one is
+ * followed by a reload of every screen, which is what applies it.
  */
-function setThemeForAccount(preference) {
-  setThemePreference(preference);
+function wireAppearanceCard() {
+  const form = $('#appearance-card');
+  if (!form) return;
 
-  if (!me.user) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
 
-  // Quietly: this is a preference, and a notice saying it was saved is a notice
-  // about something the person can already see happened.
-  api('/me/theme', {
-    method: 'PUT',
-    body: JSON.stringify({ theme: preference === 'auto' ? '' : preference }),
-  }).then(() => {
-    me.user.theme = preference === 'auto' ? '' : preference;
-  }).catch(() => {
-    // It holds for this page either way, which is what somebody just asked for.
+    const theme = form.elements.theme.value;
+    const stored = theme === 'auto' ? '' : theme;
+    const language = form.elements.language.value;
+    const another = Boolean(language) && language !== activeLanguage();
+
+    saveForm(form, async () => {
+      if (me.user) {
+        await api('/me/theme', { method: 'PUT', body: JSON.stringify({ theme: stored }) });
+        me.user.theme = stored;
+      }
+
+      if (another) await api('/me/language', { method: 'PUT', body: JSON.stringify({ language }) });
+    }, t('appearance.saved', 'Appearance and language saved'), async () => {
+      setThemePreference(theme);
+
+      if (another) await refreshAll();
+    });
   });
 }
 
-/** Puts the signed-in account's appearance on the screen. */
+/** Puts the signed-in account's appearance on the screen, and in its picker unless a choice there waits to be saved. */
 function applyAccountTheme() {
   setThemePreference(me.user?.theme || 'auto');
 
   const picker = $('#theme-picker');
-  if (picker) picker.value = me.user?.theme || 'auto';
+  if (picker && !beingEdited(picker.form)) picker.value = me.user?.theme || 'auto';
 }
 
-/** Wires the appearance picker and keeps "automatic" honest as the day passes. */
+/** Puts the appearance this device keeps in its picker, and keeps "automatic" honest as the day passes. */
 function wireTheme() {
   const picker = $('#theme-picker');
   const theme = window.timePulseTheme;
 
   picker.value = theme.stored();
-  picker.addEventListener('change', (e) => setThemeForAccount(e.target.value));
 
   setInterval(() => {
     if (document.documentElement.dataset.themePreference !== 'auto') return;
@@ -23554,9 +23634,10 @@ async function init() {
     });
   }
 
-  // Appearance is a device setting and needs no session, so the picker works on
-  // the sign-in screen too.
+  // The appearance this device keeps, which holds until an account's is put on
+  // the screen.
   wireTheme();
+  wireAppearanceCard();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,
@@ -23655,10 +23736,6 @@ async function init() {
     wireAccessForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
-    $('#language-picker').addEventListener('change', (e) => mutate(
-      () => api('/me/language', { method: 'PUT', body: JSON.stringify({ language: e.target.value }) }),
-      null,
-      refreshAll));
 
     resetBookingDate();
   } catch (err) {

@@ -82,6 +82,7 @@ func TestChoosingAnotherFileDoesNotBringTheOldVerdictBack(t *testing.T) {
 		const picker = document.querySelector('#language-picker');
 		picker.value = 'de';
 		picker.dispatchEvent(new Event('change', { bubbles: true }));
+		picker.form.requestSubmit();
 
 		return picker.value;
 	})()`, nil))
