@@ -426,10 +426,11 @@ func TestTheAccountTableOffersTheSameSelection(t *testing.T) {
 	}
 }
 
-// The bar is drawn inside the card of the table it acts on, directly above it.
+// The bar is drawn inside the card of the table it acts on, directly under it or
+// under its page steps.
 //
-// It is put above the box its table scrolls in. The backup table had no such box
-// and stood in its card directly, so "above the table's box" was above the whole
+// It is put beside the box its table scrolls in. The backup table had no such box
+// and stood in its card directly, so "beside the table's box" was beside the whole
 // card: the bar landed between two cards, on the page's background, with nothing
 // beside it saying which list "4 selected" counted.
 func TestTheSelectionBarIsDrawnInsideItsTablesCard(t *testing.T) {
@@ -450,17 +451,19 @@ func TestTheSelectionBarIsDrawnInsideItsTablesCard(t *testing.T) {
 
 	var where struct {
 		InCard     bool `json:"inCard"`
-		AboveTable bool `json:"aboveTable"`
+		UnderTable bool `json:"underTable"`
 	}
 
 	p.evalJSON(`(() => {
 		const bar = document.querySelector('.bulk-bar.shown');
 		const table = document.querySelector('#table-backups');
-		const next = bar.nextElementSibling;
+		const holds = (node) => !!node && (node === table || node.contains(table));
+		let before = bar.previousElementSibling;
+		if (before?.classList.contains('pager')) before = before.previousElementSibling;
 
 		return JSON.stringify({
 			inCard: bar.closest('.card') === table.closest('.card'),
-			aboveTable: !!next && (next === table || next.contains(table)),
+			underTable: holds(before),
 		});
 	})()`, &where)
 
@@ -468,8 +471,8 @@ func TestTheSelectionBarIsDrawnInsideItsTablesCard(t *testing.T) {
 		t.Error("the selection bar of the backup table is drawn outside the backup card")
 	}
 
-	if !where.AboveTable {
-		t.Error("the selection bar of the backup table does not stand directly above the table")
+	if !where.UnderTable {
+		t.Error("the selection bar of the backup table does not stand directly under the table")
 	}
 }
 
