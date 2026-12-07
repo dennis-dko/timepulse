@@ -28,7 +28,11 @@ func TestAnAccountIsLockedFromItsRowAndToldSoAtTheSignIn(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 	p.createOrdinaryAccount(t, email, password)
-	p.run("open the accounts", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil))
+
+	// Awaited rather than left to atRest, which finds nothing in flight between two
+	// of refreshAll's requests, before the accounts are read again: on a CI runner
+	// the account created a line earlier was then not in the list yet.
+	p.run("open the accounts", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
 	p.atRest()
 
 	var id int
