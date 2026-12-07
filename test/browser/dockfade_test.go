@@ -31,6 +31,11 @@ const fadesWatched = `(() => {
 // browser itself takes: what CDP's synthesized touch gesture sends a headless
 // Chrome stops at the first touch and scrolls nothing, measured.
 func fingerDrawn(y, dy float64) chromedp.Action {
+	return chromedp.Tasks{fingerHeld(y, dy), fingerLifted()}
+}
+
+// fingerHeld is fingerDrawn with the finger left on the glass at the end.
+func fingerHeld(y, dy float64) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
 		if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: 8, Y: y}}).Do(ctx); err != nil {
 			return err
@@ -44,6 +49,13 @@ func fingerDrawn(y, dy float64) chromedp.Action {
 			}
 		}
 
+		return nil
+	})
+}
+
+// fingerLifted takes every finger off the glass.
+func fingerLifted() chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
 		return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
 	})
 }
@@ -192,4 +204,59 @@ func TestOnAPhoneATapOnTheDockLeavesItWhereItIs(t *testing.T) {
 	if watched.Faded {
 		t.Error("the dock faded under a tap on one of its places, as the page scrolled to the screen it opened")
 	}
+}
+
+// While a finger rests on the page the dock stays away, however long the page
+// has been still under it, and it comes back once the finger is lifted.
+//
+// Asked for by the maintainer on 2026-12-07. Somebody who stops scrolling with
+// the finger still on the glass is reading what they scrolled to, and the dock
+// came back over it as soon as the page had been still for DOCK_REST_MS.
+func TestOnAPhoneTheDockStaysAwayWhileAFingerRestsOnThePage(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.readyWorker()
+
+	var room float64
+
+	p.evalJSON(`JSON.stringify(document.documentElement.scrollHeight - window.innerHeight)`, &room)
+
+	if room < 400 {
+		t.Fatalf("the greeting is only %.0fpx taller than the window; this case needs a page to scroll", room)
+	}
+
+	p.run("note whether the dock comes back", chromedp.Evaluate(`(() => {
+		const dock = document.querySelector('#dock');
+		let faded = false;
+		window.dockBack = false;
+
+		new MutationObserver(() => {
+			const now = dock.classList.contains('faded');
+			if (faded && !now) window.dockBack = true;
+			faded = now;
+		}).observe(dock, { attributes: true, attributeFilter: ['class'] });
+	})()`, nil))
+	p.run("a finger scrolls and stays on the glass", fingerHeld(600, -240))
+
+	var held struct {
+		Faded bool `json:"faded"`
+		Back  bool `json:"back"`
+	}
+
+	// Three times as long as the page has to be still for the dock to come back.
+	p.awaitJSON(`(async () => {
+		await new Promise((done) => setTimeout(done, 3 * DOCK_REST_MS));
+		return { faded: document.querySelector('#dock').classList.contains('faded'), back: window.dockBack };
+	})()`, &held)
+
+	if !held.Faded || held.Back {
+		t.Errorf("with a finger resting on the page the dock was faded %v and had come back %v; want it away throughout",
+			held.Faded, held.Back)
+	}
+
+	p.run("the finger lifted", fingerLifted())
+	p.waitEvaluates("the dock back once the finger is lifted",
+		`String(!document.querySelector('#dock').classList.contains('faded'))`, "true")
 }

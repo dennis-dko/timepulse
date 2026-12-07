@@ -22162,7 +22162,7 @@ function wireDock() {
   $('#dock-clock')?.addEventListener('click', pressTheDockClock);
 }
 
-/** DOCK_REST_MS is how long the page has to be still before the dock comes back. */
+/** DOCK_REST_MS is how long the page has to be still, with no finger on it, before the dock comes back. */
 const DOCK_REST_MS = 450;
 
 /** DOCK_GESTURE_MS is how soon after a finger moving, a wheel or a key a scroll counts as theirs. */
@@ -22185,6 +22185,11 @@ const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'H
  * whose own list is what moves then; and not for somebody whose system asks for
  * less motion, for whom a dock coming and going with every scroll is exactly the
  * motion they asked to be spared - for them it stays.
+ *
+ * And not back while a finger still rests on the glass - asked for by the
+ * maintainer on 2026-12-07: somebody who stops scrolling with the finger down is
+ * reading what they scrolled to, and the dock came back over it. It waits for the
+ * finger to be lifted.
  */
 function wireDockFading() {
   const dock = $('#dock');
@@ -22192,9 +22197,26 @@ function wireDockFading() {
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let gesture = -Infinity;
+  let held = false;
   let rest = null;
 
   const started = () => { gesture = performance.now(); };
+
+  const backAtRest = () => {
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (!held) dock.classList.remove('faded'); }, DOCK_REST_MS);
+  };
+
+  // Captured, so that nothing on the page can keep a lifted finger from being
+  // heard and leave the dock away until the next touch.
+  window.addEventListener('touchstart', () => { held = true; }, { passive: true, capture: true });
+
+  for (const event of ['touchend', 'touchcancel']) {
+    window.addEventListener(event, (e) => {
+      held = e.touches.length > 0;
+      if (!held && dock.classList.contains('faded')) backAtRest();
+    }, { passive: true, capture: true });
+  }
 
   // A finger that moves, not one that lands: a tap lands and leaves, and counted
   // as it landed, a tap on the dock faded it under the press after all.
@@ -22214,9 +22236,7 @@ function wireDockFading() {
     if (!dock.classList.contains('faded') && performance.now() - gesture > DOCK_GESTURE_MS) return;
 
     dock.classList.add('faded');
-
-    clearTimeout(rest);
-    rest = setTimeout(() => dock.classList.remove('faded'), DOCK_REST_MS);
+    backAtRest();
   }, { passive: true });
 }
 
