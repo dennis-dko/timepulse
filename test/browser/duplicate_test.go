@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -20,6 +21,22 @@ func (p *page) fillTheBookingForm(hours, description string) {
 		form.elements.description.value = '`+description+`';
 		return true;
 	})()`, nil))
+}
+
+// waitForNotice waits for a notice of a kind saying a sentence, wherever it
+// stands in the stack: the first notice of that kind may be an earlier one.
+func (p *page) waitForNotice(kind, message string) {
+	p.t.Helper()
+
+	// Without words this would be waiting for nothing in particular, which any
+	// notice satisfies - or none, as a search for an empty text did.
+	if message == "" {
+		p.t.Fatalf("asked to wait for a %s notice with no words", kind)
+	}
+
+	p.waitEvaluates("a "+kind+" notice saying "+message, fmt.Sprintf(
+		`String([...document.querySelectorAll('#toast .toast-note.%s')].some((note) => note.dataset.message === %q))`,
+		kind, message), "true")
 }
 
 // TestATemplateKeptAgainIsSaidToBeThere holds the booking form's "Save as a
@@ -42,11 +59,22 @@ func TestATemplateKeptAgainIsSaidToBeThere(t *testing.T) {
 	p.evalJSON(`JSON.stringify({ saved: t('tpl.saved', ''), exists: t('tpl.exists', '') })`, &words)
 
 	p.fillTheBookingForm("0.25", "Daily")
+
+	// An earlier notice still being read when the answer comes, as the answer to
+	// choosing the language above can be. Notices stack, and each stays for as
+	// long as its sentence takes to read, so a longer one shown first outlasts a
+	// shorter one shown after it, and the first notice of a kind is not the
+	// answer. Shown here rather than left to the timing of the language's answer,
+	// which failed this case once that answer came in German, a longer sentence
+	// than the English before it.
+	p.run("leave an earlier notice up", chromedp.Evaluate(`toast('An earlier notice, still being read `+
+		`while the template is kept, as the answer to choosing a language can be.', 'ok'); true`, nil))
+
 	p.run("keep it as a template", p.click("#ts-template-save"))
-	p.waitForText("#toast .toast-note.ok", words.Saved)
+	p.waitForNotice("ok", words.Saved)
 
 	p.run("keep it again", p.click("#ts-template-save"))
-	p.waitForText("#toast .toast-note.info", words.Exists)
+	p.waitForNotice("info", words.Exists)
 
 	var kept int
 
