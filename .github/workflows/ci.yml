@@ -415,8 +415,8 @@ jobs:
       - name: Directory and tracing tests
         env:
           TIMEPULSE_TEST_LDAP: localhost:5389
-          TIMEPULSE_TEST_JAEGER: localhost:54317
-          TIMEPULSE_TEST_JAEGER_QUERY: http://localhost:51686
+          TIMEPULSE_TEST_JAEGER: localhost:24317
+          TIMEPULSE_TEST_JAEGER_QUERY: http://localhost:26686
         run: |
           set -euo pipefail
           go test -tags integration -count=1 -timeout 15m -v \
