@@ -883,6 +883,7 @@
   "mobile.update.channel": "Aktualisierungen",
   "mobile.update.done": "TimePulse ist aktualisiert",
   "mobile.update.failed": "Android hat sie nicht installiert: {0}",
+  "mobile.update.handedOver": "Heruntergeladen. Warten auf Android …",
   "mobile.update.install": "Herunterladen und installieren",
   "mobile.update.later": "Später",
   "mobile.update.loading": "Wird heruntergeladen … {0} %",
