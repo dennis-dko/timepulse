@@ -1904,7 +1904,7 @@
            and the preview pressed to choose another part at any time. The part
            is cut on the server from the picture kept for it, so a second choice
            sends the part alone. Seen by nobody but its owner. -->
-      <div class="card" id="picture-card" data-tab="profile">
+      <div class="card" id="picture-card" data-tab="profile" data-before-password>
         <h2 data-i18n="picture.title">Profile picture</h2>
         <p class="muted" data-i18n="picture.hint">Shown on the bar in place of your initials, and to nobody but you. Choose a PNG or a JPEG, then the part of it to show.</p>
         <div class="row">
@@ -1933,7 +1933,7 @@
            signs in on. Under the account's round until 2026-12-04, when the
            maintainer moved them here - the menu is for going somewhere. A choice
            takes hold at once, so the card has nothing to save. -->
-      <div class="card" id="appearance-card" data-tab="profile">
+      <div class="card" id="appearance-card" data-tab="profile" data-before-password>
         <h2 data-i18n="appearance.title">Appearance and language</h2>
         <p class="muted" data-i18n="appearance.hint">Kept with your account, so every device you sign in on looks the same and speaks your language.</p>
         <div class="grid">
@@ -2052,7 +2052,7 @@
       <!-- The way in, from the plainest to the most particular: the password
            everybody has, the second factor anybody can add, then passkeys and the
            organisation's sign-in, which are only offered where they work. -->
-      <form method="post" id="form-password" class="card form" data-tab="signin">
+      <form method="post" id="form-password" class="card form" data-tab="signin" data-before-password>
         <h2 data-i18n="settings.changePassword">Change password</h2>
         <div class="grid">
           <label data-i18n="settings.currentPassword">Current password<input type="password" name="currentPassword" autocomplete="current-password" required></label>
@@ -2061,7 +2061,7 @@
         <button type="submit" data-i18n="settings.changePassword">Change password</button>
       </form>
 
-      <div class="card" id="totp-card" data-tab="signin" data-popup="narrow">
+      <div class="card" id="totp-card" data-tab="signin" data-popup="narrow" data-before-password>
         <h2 id="totp-title" data-i18n="totp.title">Two-factor authentication</h2>
         <p class="muted" id="totp-state"></p>
         <div id="totp-setup" hidden>
@@ -2164,7 +2164,7 @@
         </div>
       </div>
 
-      <form method="post" id="form-my-timezone" class="card form" data-tab="work">
+      <form method="post" id="form-my-timezone" class="card form" data-tab="work" data-before-password>
         <h2 data-i18n="tz.myTitle">My timezone</h2>
         <p class="muted" data-i18n="tz.myHint">Decides which calendar day your bookings fall on. Leave it on "follow the instance" unless you work from another country.</p>
         <div class="grid">
@@ -2294,7 +2294,7 @@
       <!-- Everything this installation holds about the account, for anybody signed
            in whatever their role: the right of access is the person's, not a
            permission. Last on the screen, because it is about the whole of it. -->
-      <div class="card" id="export-card" data-tab="privacy">
+      <div class="card" id="export-card" data-tab="privacy" data-before-password>
         <h2 data-i18n="export.title">Everything about me</h2>
         <p class="muted" data-i18n="export.hint">Everything this installation keeps about your account, as a ZIP with a JSON file for each part: your entries and their history, projects, templates, absences, leave, planned weeks, working times and the account itself. Passwords, second factors, tokens and keys are not in it – only when they were made and last used.</p>
         <button type="button" class="secondary" id="export-me" data-i18n="export.download">Download everything about me</button>
