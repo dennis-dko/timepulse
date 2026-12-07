@@ -48,6 +48,38 @@ func fingerDrawn(y, dy float64) chromedp.Action {
 	})
 }
 
+// tapped is a finger landing on the middle of selector, wavering by two pixels
+// as a finger on glass does, and leaving again: a tap as a telephone sends it.
+func tapped(selector string) chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		var at struct{ X, Y float64 }
+
+		if err := chromedp.Evaluate(`(() => {
+			const r = document.querySelector('`+selector+`').getBoundingClientRect();
+			return { X: r.x + r.width / 2, Y: r.y + r.height / 2 };
+		})()`, &at).Do(ctx); err != nil {
+			return err
+		}
+
+		if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: at.X, Y: at.Y}}).Do(ctx); err != nil {
+			return err
+		}
+
+		if err := input.DispatchTouchEvent(input.TouchMove, []*input.TouchPoint{{X: at.X + 2, Y: at.Y + 2}}).Do(ctx); err != nil {
+			return err
+		}
+
+		return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
+	})
+}
+
+// fadesRead answers what fadesWatched has seen, two frames on, so that a fade
+// a scroll has only just asked for is drawn before it is read.
+const fadesRead = `(async () => {
+	await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+	return { faded: window.dockFaded, pressable: window.dockPressable };
+})()`
+
 // On a telephone the dock fades out while somebody scrolls the page and comes
 // back once it rests, and while it is gone a press goes to the page under it.
 //
@@ -77,15 +109,10 @@ func TestOnAPhoneTheDockFadesWhileThePageScrollsAndComesBackAtRest(t *testing.T)
 		Pressable bool `json:"pressable"`
 	}
 
-	read := `(async () => {
-		await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-		return { faded: window.dockFaded, pressable: window.dockPressable };
-	})()`
-
 	// The page scrolling itself, as a press on the dock makes it.
 	p.run("watch the dock", chromedp.Evaluate(fadesWatched, nil))
 	p.run("the page scrolls itself", chromedp.Evaluate(`window.scrollTo(0, 300)`, nil))
-	p.awaitJSON(read, &watched)
+	p.awaitJSON(fadesRead, &watched)
 
 	if watched.Faded {
 		t.Error("the dock faded when the page scrolled itself, as it does under a press on the dock")
@@ -100,7 +127,7 @@ func TestOnAPhoneTheDockFadesWhileThePageScrollsAndComesBackAtRest(t *testing.T)
 	})()`, nil), chromedp.KeyEvent(" "))
 	p.run("watch the dock after typing", chromedp.Evaluate(fadesWatched, nil))
 	p.run("the page scrolls itself after the space", chromedp.Evaluate(`window.scrollTo(0, 80)`, nil))
-	p.awaitJSON(read, &watched)
+	p.awaitJSON(fadesRead, &watched)
 
 	if watched.Faded {
 		t.Error("the dock faded when the page scrolled itself after a space was typed into a field")
@@ -109,7 +136,7 @@ func TestOnAPhoneTheDockFadesWhileThePageScrollsAndComesBackAtRest(t *testing.T)
 	// A finger drawn up the page.
 	p.run("watch the dock again", chromedp.Evaluate(fadesWatched, nil))
 	p.run("a finger scrolls", fingerDrawn(600, -240))
-	p.awaitJSON(read, &watched)
+	p.awaitJSON(fadesRead, &watched)
 
 	if !watched.Faded || watched.Pressable {
 		t.Errorf("while a finger scrolled the page the dock faded %v and took presses %v; want it faded and out of the way",
@@ -126,9 +153,43 @@ func TestOnAPhoneTheDockFadesWhileThePageScrollsAndComesBackAtRest(t *testing.T)
 	}))
 	p.run("watch the dock once more", chromedp.Evaluate(fadesWatched, nil))
 	p.run("a finger scrolls again", fingerDrawn(300, 240))
-	p.awaitJSON(read, &watched)
+	p.awaitJSON(fadesRead, &watched)
 
 	if watched.Faded {
 		t.Error("the dock faded for somebody who asked for less motion")
+	}
+}
+
+// A tap on a place in the dock leaves the dock where it is, although the page
+// then scrolls itself to the screen the tap opened.
+//
+// The case above has the page scroll itself with no finger at all. With one, the
+// tap's own touch counted as the start of a scroll, so the dock went out under
+// the finger that had pressed it and came back half a second later.
+func TestOnAPhoneATapOnTheDockLeavesItWhereItIs(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.readyWorker()
+
+	p.run("the greeting scrolled down", chromedp.Evaluate(`window.scrollTo(0, 500)`, nil))
+	p.waitEvaluates("the greeting scrolled down", `String(window.scrollY > 0)`, "true")
+
+	var watched struct {
+		Faded bool `json:"faded"`
+	}
+
+	p.run("watch the dock", chromedp.Evaluate(fadesWatched, nil))
+	p.run("tap the week in the dock", tapped(`#dock .dock-item[data-view="week"]`))
+	p.waitShown("#view-week")
+
+	// The page has to have scrolled itself after the tap, or this case is not
+	// looking at what the fault needed.
+	p.waitEvaluates("the week opened at its top", `String(window.scrollY)`, "0")
+	p.awaitJSON(fadesRead, &watched)
+
+	if watched.Faded {
+		t.Error("the dock faded under a tap on one of its places, as the page scrolled to the screen it opened")
 	}
 }
