@@ -22092,7 +22092,10 @@ function setThemePreference(preference) {
  * choice is what following the clock means.
  *
  * The language is sent only where another one was chosen, because a new one is
- * followed by a reload of every screen, which is what applies it.
+ * followed by a reload of every screen, which draws everything in it. It is put
+ * on the screen before that reload, and the answer to the save is worked out
+ * after it, so that the answer is said in the language just chosen: worked out
+ * when the card was sent, it came in the language being left.
  */
 function wireAppearanceCard() {
   const form = $('#appearance-card');
@@ -22112,9 +22115,17 @@ function wireAppearanceCard() {
         me.user.theme = stored;
       }
 
-      if (another) await api('/me/language', { method: 'PUT', body: JSON.stringify({ language }) });
-    }, t('appearance.saved', 'Appearance and language saved'), async () => {
+      if (another) {
+        await api('/me/language', { method: 'PUT', body: JSON.stringify({ language }) });
+        if (me.user) me.user.language = language;
+      }
+    }, null, async () => {
       setThemePreference(theme);
+
+      // Before the reload, which would otherwise hold the answer back for as long
+      // as a dozen loads take: the language needs only its dictionary.
+      if (another) await applyLanguage(language);
+      toast(t('appearance.saved', 'Appearance and language saved'), 'ok');
 
       if (another) await refreshAll();
     });
