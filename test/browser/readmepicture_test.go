@@ -264,12 +264,15 @@ func setPeriod(fromField, toField, from, to string) chromedp.Action {
 
 // chooseTheme sets the appearance the way My account's profile does: chosen,
 // then saved with the card. Left on its default it follows the time of day,
-// which at night is dark.
+// which at night is dark - dark before a choice of dark has been kept, so this
+// waits for the choice to be kept rather than for its colour.
 func (p *page) chooseTheme(theme string) {
 	p.t.Helper()
 
 	p.run("choose "+theme, p.chooseOption("#theme-picker", theme), saveTheAppearance())
-	p.waitEvaluates("the theme", `document.documentElement.dataset.theme`, theme)
+	p.waitEvaluates("the appearance "+theme+" kept and shown", fmt.Sprintf(`String(
+		document.documentElement.dataset.themePreference === %[1]q &&
+		document.documentElement.dataset.theme === window.timePulseTheme.resolve(%[1]q))`, theme), "true")
 }
 
 // saveTheAppearance saves the card the appearance and the language are chosen
