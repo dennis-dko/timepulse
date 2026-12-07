@@ -4,7 +4,9 @@ package browser
 
 import (
 	"testing"
+	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
 )
 
@@ -18,6 +20,16 @@ func TestSigningOutForgetsTheAppearance(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
+
+	// In the evening, whatever the time where the case runs: "automatic" is dark
+	// then, so the colour cannot tell a choice of dark that was kept from one
+	// still on its way to the server, and only what is kept tells them apart.
+	p.run("open the page in the evening",
+		emulation.SetTimezoneOverride(zoneAt(time.Now(), 22)),
+		chromedp.Reload(),
+		chromedp.WaitVisible("#tabs", chromedp.ByID))
+	p.settled()
+	p.waitEvaluates("the automatic appearance", `document.documentElement.dataset.theme`, "dark")
 
 	p.chooseTheme("dark")
 
