@@ -108,6 +108,13 @@ func TestTheAppearanceAndTheLanguageAreChosenOnMyAccountsProfile(t *testing.T) {
 	p.waitEvaluates("the dark appearance", `document.documentElement.dataset.themePreference`, "dark")
 	p.waitEvaluates("the German page", `document.documentElement.lang`, "de")
 
+	// The save is answered in the language just chosen, which the screen speaks
+	// from then on. Worked out when the card was sent, the answer came in the
+	// language being left. Read from the German dictionary rather than through t,
+	// which would say English on both sides if that dictionary never arrived.
+	p.waitEvaluates("the answer to saving, in German", `String([...document.querySelectorAll('#toast > *')]
+		.some((shown) => shown.dataset.message === dictionaries.de['appearance.saved']))`, "true")
+
 	if stored := p.storedAccount(t); stored.Theme != "dark" || stored.Language != "de" {
 		t.Errorf("saved, the account holds theme %q and language %q, want dark and de",
 			stored.Theme, stored.Language)
