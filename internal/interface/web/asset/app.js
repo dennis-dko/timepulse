@@ -22162,11 +22162,14 @@ function wireDock() {
   $('#dock-clock')?.addEventListener('click', pressTheDockClock);
 }
 
-/** DOCK_REST_MS is how long the page has to be still before the dock comes back. */
+/** DOCK_REST_MS is how long the page has to be still, with no finger on it, before the dock comes back. */
 const DOCK_REST_MS = 450;
 
-/** DOCK_GESTURE_MS is how soon after a finger, a wheel or a key a scroll counts as theirs. */
+/** DOCK_GESTURE_MS is how soon after a finger moving, a wheel or a key a scroll counts as theirs. */
 const DOCK_GESTURE_MS = 600;
+
+/** DOCK_PRESS_MS is how long a finger has to rest on the page before the dock gives way to it. */
+const DOCK_PRESS_MS = 500;
 
 /** The keys that scroll a page, which are a scroll somebody started as a finger is. */
 const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
@@ -22185,6 +22188,13 @@ const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'H
  * whose own list is what moves then; and not for somebody whose system asks for
  * less motion, for whom a dock coming and going with every scroll is exactly the
  * motion they asked to be spared - for them it stays.
+ *
+ * And away while a finger rests on the glass - asked for by the maintainer on
+ * 2026-12-07: a finger pressed on the page for DOCK_PRESS_MS makes the dock give
+ * way as a scroll does, and somebody who stops scrolling with the finger down is
+ * reading what they scrolled to, over which the dock came back. It waits for the
+ * finger to be lifted. Not for a finger pressing one of the dock's own places,
+ * which is somebody about to go there.
  */
 function wireDockFading() {
   const dock = $('#dock');
@@ -22192,11 +22202,42 @@ function wireDockFading() {
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let gesture = -Infinity;
+  let held = false;
+  let press = null;
   let rest = null;
 
+  const mayFade = () => !calm.matches && !navigationMenuIsOpen() && dock.checkVisibility();
   const started = () => { gesture = performance.now(); };
 
-  for (const event of ['touchstart', 'touchmove', 'wheel']) {
+  const backAtRest = () => {
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (!held) dock.classList.remove('faded'); }, DOCK_REST_MS);
+  };
+
+  // Captured, so that nothing on the page can keep a lifted finger from being
+  // heard and leave the dock away until the next touch.
+  window.addEventListener('touchstart', (e) => {
+    held = true;
+    clearTimeout(press);
+
+    if (dock.contains(e.target)) return;
+
+    press = setTimeout(() => { if (mayFade()) dock.classList.add('faded'); }, DOCK_PRESS_MS);
+  }, { passive: true, capture: true });
+
+  for (const event of ['touchend', 'touchcancel']) {
+    window.addEventListener(event, (e) => {
+      held = e.touches.length > 0;
+      if (held) return;
+
+      clearTimeout(press);
+      if (dock.classList.contains('faded')) backAtRest();
+    }, { passive: true, capture: true });
+  }
+
+  // A finger that moves, not one that lands: a tap lands and leaves, and counted
+  // as it landed, a tap on the dock faded it under the press after all.
+  for (const event of ['touchmove', 'wheel']) {
     window.addEventListener(event, started, { passive: true });
   }
 
@@ -22206,15 +22247,13 @@ function wireDockFading() {
   });
 
   window.addEventListener('scroll', () => {
-    if (calm.matches || navigationMenuIsOpen() || !dock.checkVisibility()) return;
+    if (!mayFade()) return;
 
     // Faded already means this is the same scroll gliding on.
     if (!dock.classList.contains('faded') && performance.now() - gesture > DOCK_GESTURE_MS) return;
 
     dock.classList.add('faded');
-
-    clearTimeout(rest);
-    rest = setTimeout(() => dock.classList.remove('faded'), DOCK_REST_MS);
+    backAtRest();
   }, { passive: true });
 }
 
