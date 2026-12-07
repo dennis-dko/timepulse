@@ -37,7 +37,7 @@ func fingerDrawn(y, dy float64) chromedp.Action {
 // fingerHeld is fingerDrawn with the finger left on the glass at the end.
 func fingerHeld(y, dy float64) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
-		if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: 8, Y: y}}).Do(ctx); err != nil {
+		if err := fingerAt(8, y).Do(ctx); err != nil {
 			return err
 		}
 
@@ -60,28 +60,55 @@ func fingerLifted() chromedp.Action {
 	})
 }
 
+// fingerAt puts a finger on the glass at x, y and leaves it there.
+func fingerAt(x, y float64) chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		return input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: x, Y: y}}).Do(ctx)
+	})
+}
+
+// fingerOn puts a finger on the middle of selector and leaves it there.
+func fingerOn(selector string) chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		x, y, err := middleOf(ctx, selector)
+		if err != nil {
+			return err
+		}
+
+		return fingerAt(x, y).Do(ctx)
+	})
+}
+
+// middleOf answers where on screen the middle of selector is.
+func middleOf(ctx context.Context, selector string) (x, y float64, err error) {
+	var at struct{ X, Y float64 }
+
+	err = chromedp.Evaluate(`(() => {
+		const r = document.querySelector('`+selector+`').getBoundingClientRect();
+		return { X: r.x + r.width / 2, Y: r.y + r.height / 2 };
+	})()`, &at).Do(ctx)
+
+	return at.X, at.Y, err
+}
+
 // tapped is a finger landing on the middle of selector, wavering by two pixels
 // as a finger on glass does, and leaving again: a tap as a telephone sends it.
 func tapped(selector string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
-		var at struct{ X, Y float64 }
-
-		if err := chromedp.Evaluate(`(() => {
-			const r = document.querySelector('`+selector+`').getBoundingClientRect();
-			return { X: r.x + r.width / 2, Y: r.y + r.height / 2 };
-		})()`, &at).Do(ctx); err != nil {
+		x, y, err := middleOf(ctx, selector)
+		if err != nil {
 			return err
 		}
 
-		if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: at.X, Y: at.Y}}).Do(ctx); err != nil {
+		if err := fingerAt(x, y).Do(ctx); err != nil {
 			return err
 		}
 
-		if err := input.DispatchTouchEvent(input.TouchMove, []*input.TouchPoint{{X: at.X + 2, Y: at.Y + 2}}).Do(ctx); err != nil {
+		if err := input.DispatchTouchEvent(input.TouchMove, []*input.TouchPoint{{X: x + 2, Y: y + 2}}).Do(ctx); err != nil {
 			return err
 		}
 
-		return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
+		return fingerLifted().Do(ctx)
 	})
 }
 
@@ -259,4 +286,72 @@ func TestOnAPhoneTheDockStaysAwayWhileAFingerRestsOnThePage(t *testing.T) {
 	p.run("the finger lifted", fingerLifted())
 	p.waitEvaluates("the dock back once the finger is lifted",
 		`String(!document.querySelector('#dock').classList.contains('faded'))`, "true")
+}
+
+// A finger pressed on the page for a while makes the dock give way as a scroll
+// does, and the dock comes back once the finger is lifted. A short tap does
+// nothing to it, and neither does a finger pressing one of the dock's own places,
+// which is somebody about to go there.
+//
+// Asked for by the maintainer on 2026-12-07: away while scrolling and while
+// pressing for longer.
+func TestOnAPhoneALongPressOnThePageMakesTheDockGiveWay(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.readyWorker()
+
+	var watched struct {
+		Faded     bool `json:"faded"`
+		Pressable bool `json:"pressable"`
+	}
+
+	// Read once twice as long as a press has to last has passed.
+	afterAPress := `(async () => {
+		await new Promise((done) => setTimeout(done, 2 * DOCK_PRESS_MS));
+		return { faded: window.dockFaded, pressable: window.dockPressable };
+	})()`
+
+	p.run("watch the dock", chromedp.Evaluate(fadesWatched, nil))
+	p.run("a short tap on the page", fingerAt(8, 400), fingerLifted())
+	p.awaitJSON(afterAPress, &watched)
+
+	if watched.Faded {
+		t.Error("the dock faded for a short tap on the page")
+	}
+
+	p.run("watch the dock again", chromedp.Evaluate(fadesWatched, nil))
+	p.run("a finger presses the page", fingerAt(8, 400))
+	p.awaitJSON(afterAPress, &watched)
+
+	if !watched.Faded || watched.Pressable {
+		t.Errorf("with a finger pressed on the page the dock faded %v and took presses %v; want it faded and out of the way",
+			watched.Faded, watched.Pressable)
+	}
+
+	p.run("the finger lifted", fingerLifted())
+	p.waitEvaluates("the dock back once the finger is lifted",
+		`String(!document.querySelector('#dock').classList.contains('faded'))`, "true")
+
+	p.run("watch the dock under a press of its own", chromedp.Evaluate(fadesWatched, nil))
+	p.run("a finger presses the week in the dock", fingerOn(`#dock .dock-item[data-view="week"]`))
+	p.awaitJSON(afterAPress, &watched)
+	p.run("that finger lifted", fingerLifted())
+
+	if watched.Faded {
+		t.Error("the dock faded under a finger pressing one of its own places")
+	}
+
+	p.run("ask for less motion", emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{
+		{Name: "prefers-reduced-motion", Value: "reduce"},
+	}))
+	p.run("watch the dock once more", chromedp.Evaluate(fadesWatched, nil))
+	p.run("a finger presses the page again", fingerAt(8, 400))
+	p.awaitJSON(afterAPress, &watched)
+	p.run("lifted again", fingerLifted())
+
+	if watched.Faded {
+		t.Error("the dock faded under a pressing finger for somebody who asked for less motion")
+	}
 }
