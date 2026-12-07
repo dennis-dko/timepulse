@@ -45,7 +45,9 @@ func aPictureFile(t *testing.T) string {
 // TestAPictureChosenOnMyAccountStandsOnTheBar walks the picture the maintainer
 // asked for on 2026-12-02: chosen on My account as a logo is - a file, then the
 // part of it to show - it stands on the bar in place of the initials, is there
-// again after a reload, and once removed the initials are back.
+// again after a reload, and once removed the initials are back. Each of the two
+// waits for the card's Save button, as the logo waits for the branding's: the
+// maintainer's decision on 2026-12-07.
 func TestAPictureChosenOnMyAccountStandsOnTheBar(t *testing.T) {
 	t.Parallel()
 
@@ -58,13 +60,6 @@ func TestAPictureChosenOnMyAccountStandsOnTheBar(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify(t('crop.pictureTitle', ''))`, &title)
 
-	p.run("open my account", chromedp.Evaluate(`switchView('settings')`, nil))
-	p.showTabOf("#picture-card")
-	p.run("choose a picture", chromedp.SetUploadFiles("#picture-file", []string{aPictureFile(t)}, chromedp.ByQuery))
-	p.waitShown("#crop-overlay")
-	p.waitForText("#crop-title", title)
-	p.run("use the part chosen", p.click("#crop-apply"))
-
 	onTheBar := func() bool {
 		var drawn bool
 
@@ -76,9 +71,32 @@ func TestAPictureChosenOnMyAccountStandsOnTheBar(t *testing.T) {
 		return drawn
 	}
 
-	p.waitFor("the picture on the bar", onTheBar)
+	// Asked of the server, because the bar only draws what the page believes.
+	kept := func() bool {
+		var version int64
+
+		p.awaitJSON(`api('/me').then((me) => me.pictureVersion ?? 0)`, &version)
+
+		return version != 0
+	}
+
+	p.run("open my account", chromedp.Evaluate(`switchView('settings')`, nil))
+	p.showTabOf("#picture-card")
+	p.run("choose a picture", chromedp.SetUploadFiles("#picture-file", []string{aPictureFile(t)}, chromedp.ByQuery))
+	p.waitShown("#crop-overlay")
+	p.waitForText("#crop-title", title)
+	p.run("use the part chosen", p.click("#crop-apply"))
 	p.waitShown("#picture-preview img")
 	p.waitShown("#picture-remove")
+	p.atRest()
+
+	if onTheBar() || kept() {
+		t.Error("a picture chosen and not saved is on the bar or kept by the server already, " +
+			"want it shown on the card alone until the card is saved")
+	}
+
+	p.run("save the picture", p.click("#picture-card button[type=submit]"))
+	p.waitFor("the picture on the bar", onTheBar)
 
 	p.reload()
 	p.waitFor("the picture on the bar after a reload", onTheBar)
@@ -86,6 +104,15 @@ func TestAPictureChosenOnMyAccountStandsOnTheBar(t *testing.T) {
 	p.run("open my account", chromedp.Evaluate(`switchView('settings')`, nil))
 	p.showTabOf("#picture-card")
 	p.run("remove the picture", p.click("#picture-remove"))
+	p.waitGone("#picture-preview img")
+	p.atRest()
+
+	if !onTheBar() || !kept() {
+		t.Error("a picture removed and not saved is gone from the bar or from the server already, " +
+			"want it kept until the card is saved")
+	}
+
+	p.run("save the removal", p.click("#picture-card button[type=submit]"))
 	p.waitFor("the initials back on the bar", func() bool { return !onTheBar() })
 
 	var initials string
@@ -95,6 +122,18 @@ func TestAPictureChosenOnMyAccountStandsOnTheBar(t *testing.T) {
 	if initials == "none" || initials == "normal" || initials == "" {
 		t.Errorf("with the picture removed the bar draws %s, want the initials", initials)
 	}
+
+	// A picture chosen and removed again before it was saved leaves nothing to
+	// save, and saving says so rather than claiming a picture it does not have.
+	p.run("choose a picture again", chromedp.SetUploadFiles("#picture-file", []string{aPictureFile(t)}, chromedp.ByQuery))
+	p.waitShown("#crop-overlay")
+	p.run("use the part chosen again", p.click("#crop-apply"))
+	p.waitShown("#picture-preview img")
+	p.run("remove it before saving", p.click("#picture-remove"))
+	p.waitGone("#picture-preview img")
+	p.run("save with nothing chosen", p.click("#picture-card button[type=submit]"))
+	p.waitEvaluates("the answer to saving nothing", `String([...document.querySelectorAll('#toast > *')]
+		.some((shown) => shown.dataset.message === t('picture.unchanged', '')))`, "true")
 }
 
 // pictureCrop is a part of a picture as the page and the API both write it.
@@ -116,8 +155,9 @@ func (c pictureCrop) near(other pictureCrop) bool {
 // TestAnotherPartOfThePictureIsChosenByPressingIt walks the options the
 // maintainer asked for on 2026-12-06, the logo's: the preview of the picture is
 // pressed to choose another part of it, the chooser opens on the part chosen
-// before - after a reload as well - and the second choice sends the part alone,
-// because the picture it is cut from is kept on the server.
+// before - before the card is saved, after it and after a reload - and the
+// second choice sends the part alone, because the picture it is cut from is kept
+// on the server.
 func TestAnotherPartOfThePictureIsChosenByPressingIt(t *testing.T) {
 	t.Parallel()
 
@@ -182,6 +222,27 @@ func TestAnotherPartOfThePictureIsChosenByPressingIt(t *testing.T) {
 		return opened
 	}
 
+	// Not saved yet, so the server has nothing to cut another part from: the
+	// chooser opens on the picture the card shows.
+	if opened := openedOn("press the preview before saving"); !opened.near(first) {
+		t.Errorf("pressing the preview of a picture not saved yet opened the chooser on %+v, "+
+			"want the part chosen, %+v", opened, first)
+	}
+
+	p.run("put the chooser away", p.click("#crop-cancel"))
+	p.waitGone("#crop-overlay")
+	p.run("save the picture", p.click("#picture-card button[type=submit]"))
+
+	var kept struct {
+		Crop *pictureCrop `json:"crop"`
+	}
+
+	p.waitFor("the server to keep the first part", func() bool {
+		p.awaitJSON(`api('/me/picture/source').catch(() => ({}))`, &kept)
+
+		return kept.Crop != nil && kept.Crop.near(first)
+	})
+
 	if opened := openedOn("press the preview"); !opened.near(first) {
 		t.Errorf("pressing the preview opened the chooser on %+v, want the part chosen, %+v", opened, first)
 	}
@@ -211,6 +272,7 @@ func TestAnotherPartOfThePictureIsChosenByPressingIt(t *testing.T) {
 		document.querySelector('#crop-apply').click();
 		return 1;
 	})()`, nil))
+	p.run("save the second part", p.click("#picture-card button[type=submit]"))
 
 	var sent []string
 
@@ -238,10 +300,6 @@ func TestAnotherPartOfThePictureIsChosenByPressingIt(t *testing.T) {
 		t.Errorf("the second choice sent the part %+v, want %+v", body.Crop, second)
 	}
 
-	var kept struct {
-		Crop *pictureCrop `json:"crop"`
-	}
-
 	p.waitFor("the server to keep the second part", func() bool {
 		p.awaitJSON(`api('/me/picture/source')`, &kept)
 
@@ -256,4 +314,115 @@ func TestAnotherPartOfThePictureIsChosenByPressingIt(t *testing.T) {
 	if opened := openedOn("press the preview after a reload"); !opened.near(second) {
 		t.Errorf("after a reload the chooser opened on %+v, want the part kept, %+v", opened, second)
 	}
+}
+
+// TestAPartChosenWhileThePictureIsSavingWaitsForTheNextSave holds the save of
+// the picture card to forgetting what it sent and nothing newer: a part chosen
+// while the save is still on its way is what the next save keeps. Otherwise it
+// vanished from the card as the slower answer arrived, and a photograph sent
+// from a telephone on a weak network takes long enough for that.
+func TestAPartChosenWhileThePictureIsSavingWaitsForTheNextSave(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
+	p.readyWorker()
+
+	p.run("open my account", chromedp.Evaluate(`switchView('settings')`, nil))
+	p.showTabOf("#picture-card")
+
+	// Held back long enough to choose another part meanwhile, and said while it
+	// is, so a case that chose it too late can tell.
+	p.run("slow the save down", chromedp.Evaluate(`(() => {
+		const real = window.fetch;
+
+		window.__saving = false;
+		window.fetch = async (url, options) => {
+			if (!String(url).endsWith('/me/picture') || options?.method !== 'PUT') return real(url, options);
+
+			window.__saving = true;
+			await new Promise((done) => setTimeout(done, 4000));
+
+			try {
+				return await real(url, options);
+			} finally {
+				window.__saving = false;
+			}
+		};
+
+		return 1;
+	})()`, nil))
+
+	first := pictureCrop{X: 0, Y: 0, W: 0.5, H: 0.75}
+	second := pictureCrop{X: 0.5, Y: 0.25, W: 0.5, H: 0.75}
+
+	p.run("choose a picture", chromedp.SetUploadFiles("#picture-file", []string{aPictureFile(t)}, chromedp.ByQuery))
+	p.waitShown("#crop-overlay")
+	p.run("take the top left", chromedp.Evaluate(`(() => {
+		cropBox = { x: 0, y: 0, w: 0.5, h: 0.75 };
+		drawCropBox();
+		document.querySelector('#crop-apply').click();
+		return 1;
+	})()`, nil))
+	p.waitGone("#crop-overlay")
+	p.run("save the picture", p.click("#picture-card button[type=submit]"))
+
+	// The chooser places its selection once its picture has loaded, so the box is
+	// set beforehand to one it cannot have chosen.
+	p.run("forget the last selection", chromedp.Evaluate(`(() => {
+		cropBox = { x: 0.9, y: 0.9, w: 0.01, h: 0.01 };
+		return 1;
+	})()`, nil))
+	p.run("press the preview", p.click("#picture-recrop"))
+	p.waitShown("#crop-overlay")
+	p.waitEvaluates("the chooser's selection", `String(cropBox.w !== 0.01)`, "true")
+
+	var meanwhile bool
+
+	p.run("take the bottom right", chromedp.Evaluate(`(() => {
+		const saving = window.__saving;
+
+		cropBox = { x: 0.5, y: 0.25, w: 0.5, h: 0.75 };
+		drawCropBox();
+		document.querySelector('#crop-apply').click();
+
+		return saving;
+	})()`, &meanwhile))
+
+	if !meanwhile {
+		t.Fatal("the first save had landed before the second part was chosen, so this proves nothing")
+	}
+
+	var kept struct {
+		Crop *pictureCrop `json:"crop"`
+	}
+
+	p.waitFor("the first save to land", func() bool {
+		p.awaitJSON(`api('/me/picture/source').catch(() => ({}))`, &kept)
+
+		return kept.Crop != nil
+	})
+	p.atRest()
+
+	if !kept.Crop.near(first) {
+		t.Errorf("the first save kept the part %+v, want %+v", *kept.Crop, first)
+	}
+
+	var waiting struct {
+		Crop *pictureCrop `json:"crop"`
+	}
+
+	p.evalJSON(`JSON.stringify({ crop: chosenPicture?.crop ?? null })`, &waiting)
+
+	if waiting.Crop == nil || !waiting.Crop.near(second) {
+		t.Fatalf("once the first save landed, the part chosen meanwhile is %+v, want %+v waiting to be saved",
+			waiting.Crop, second)
+	}
+
+	p.run("save the second part", p.click("#picture-card button[type=submit]"))
+	p.waitFor("the server to keep the second part", func() bool {
+		p.awaitJSON(`api('/me/picture/source')`, &kept)
+
+		return kept.Crop != nil && kept.Crop.near(second)
+	})
 }

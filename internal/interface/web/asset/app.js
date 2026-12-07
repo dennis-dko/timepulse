@@ -5421,22 +5421,35 @@ function forgetTheAccountPicture() {
   accountPicture = '';
   accountPictureVersion = 0;
   pendingPicture = null;
+  chosenPicture = null;
 }
 
 /**
- * Draws the picture on My account, or the initials where there is none - which
- * leave no part to choose, so the preview is pressable only beside a picture.
+ * Draws the picture on My account - the one chosen there while it waits for the
+ * card to be saved, and otherwise the one saved - or the initials where there is
+ * none, which leave no part to choose, so the preview is pressable only beside a
+ * picture.
  */
 function drawPictureCard() {
   const preview = $('#picture-preview');
   if (!preview) return;
 
-  if (accountPicture) preview.replaceChildren(el('img', { src: accountPicture, alt: '' }));
-  else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  const shown = chosenPicture ? chosenPicture.image ?? '' : accountPicture;
 
-  $('#picture-remove').hidden = !accountPicture;
-  $('#picture-crop-hint').hidden = !accountPicture;
-  $('#picture-recrop').disabled = !accountPicture;
+  if (shown) {
+    const picture = el('img', { alt: '' });
+
+    // A chosen part is cut here, as the logo's is, because the server has not
+    // seen it yet.
+    picture.src = chosenPicture ? cropPreview(shown, chosenPicture.crop, picture) : shown;
+    preview.replaceChildren(picture);
+  } else {
+    preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  }
+
+  $('#picture-remove').hidden = !shown;
+  $('#picture-crop-hint').hidden = !shown;
+  $('#picture-recrop').disabled = !shown;
 }
 
 /**
@@ -5453,6 +5466,14 @@ const PICTURE_SEND_BYTES = 900 * 1024;
  * is the picture the server already keeps. Null while nothing is being chosen.
  */
 let pendingPicture = null;
+
+/**
+ * What saving the picture card will do, once something was chosen on it: keep a
+ * picture with the part chosen of it - the part alone where the picture is the
+ * one the server keeps - or, where it says removed, take the picture away. Null
+ * while the card shows what is saved.
+ */
+let chosenPicture = null;
 
 /** Reads a file of a picture as a copy small enough to send. */
 async function pictureToSend(file) {
@@ -5498,34 +5519,73 @@ async function pictureToSend(file) {
   return flat.toDataURL('image/jpeg', 0.9);
 }
 
-/**
- * Keeps the part chosen of the picture being chosen from, and draws it on the
- * bar. Another part of the picture already kept is sent alone: the server cuts
- * it from the picture it keeps, and sending that again would only have it
- * written out a second time.
- */
+/** Takes the part chosen of the picture being chosen from as what saving the card keeps, and shows it there. */
 function keepPicture(crop) {
   const chosen = pendingPicture;
   if (!chosen) return;
 
   pendingPicture = null;
+  chosenPicture = { image: chosen.image, crop, kept: chosen.kept };
+  drawPictureCard();
+}
 
-  const body = chosen.kept ? { crop } : { image: chosen.image, crop };
+/**
+ * Saves what was chosen on the picture card. Another part of the picture already
+ * kept is sent alone: the server cuts it from the picture it keeps, and sending
+ * that again would only have it written out a second time. The choice stays on
+ * the card until the save has landed, so a refused one can be saved again.
+ */
+function savePictureCard(form) {
+  const chosen = chosenPicture;
 
-  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
-    t('picture.saved', 'Picture saved'),
-    (kept) => {
-      accountPicture = kept?.image ?? '';
-      accountPictureVersion = Number(kept?.version) || 0;
-      me.pictureVersion = accountPictureVersion;
-      drawAccount();
-    });
+  if (!chosen) {
+    delete form.dataset.editing;
+    toast(t('picture.unchanged', 'Nothing to save: the picture is as it was.'), 'info');
+
+    return;
+  }
+
+  // Forgotten only while it is still what was sent: a picture chosen while the
+  // save was on its way is the next thing to save.
+  const saved = (kept) => {
+    if (chosenPicture === chosen) chosenPicture = null;
+
+    accountPicture = kept?.image ?? '';
+    accountPictureVersion = Number(kept?.version) || 0;
+    me.pictureVersion = accountPictureVersion;
+    drawAccount();
+  };
+
+  if (chosen.removed) {
+    saveForm(form, () => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'),
+      () => saved(null));
+
+    return;
+  }
+
+  const body = chosen.kept ? { crop: chosen.crop } : { image: chosen.image, crop: chosen.crop };
+
+  saveForm(form, () => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
+    t('picture.saved', 'Picture saved'), saved);
 }
 
 function wirePictureCard() {
   // Opened by the button naming it in data-file, as every file chooser is.
   const picker = $('#picture-file');
-  if (!picker) return;
+  const form = $('#picture-card');
+  if (!picker || !form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    savePictureCard(form);
+  });
+
+  // A sign-out resets every form, and what was chosen here was the account's.
+  form.addEventListener('reset', () => {
+    pendingPicture = null;
+    chosenPicture = null;
+    drawPictureCard();
+  });
 
   picker.addEventListener('change', async () => {
     const chosen = picker.files?.[0];
@@ -5555,7 +5615,16 @@ function wirePictureCard() {
   // the server keeps for it - asked for only now, because it is many times the
   // size of what the bar draws and only the chooser wants it.
   $('#picture-recrop').addEventListener('click', async () => {
-    if (!accountPicture) return;
+    // A picture not saved yet is chosen from as it is on the card: the server has
+    // not seen it, so it has nothing to cut another part from.
+    if (chosenPicture?.image) {
+      pendingPicture = { image: chosenPicture.image, kept: chosenPicture.kept };
+      openPictureChooser(chosenPicture.crop ?? null);
+
+      return;
+    }
+
+    if (chosenPicture || !accountPicture) return;
 
     let kept;
 
@@ -5573,13 +5642,11 @@ function wirePictureCard() {
     openPictureChooser(kept.crop ?? null);
   });
 
+  // Taken off the card, and off the account once the card is saved. Where
+  // nothing is saved yet, removing what was chosen is only putting it back.
   $('#picture-remove').addEventListener('click', () => {
-    mutate(() => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'), () => {
-      accountPicture = '';
-      accountPictureVersion = 0;
-      me.pictureVersion = 0;
-      drawAccount();
-    });
+    chosenPicture = accountPicture ? { removed: true } : null;
+    drawPictureCard();
   });
 }
 
