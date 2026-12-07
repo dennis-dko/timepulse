@@ -744,8 +744,22 @@ const LANGUAGES = (() => {
 function can(...permissions) {
   if (!me.authEnabled) return true;
 
+  // None while the initial password stands: the server refuses every right until
+  // it is replaced (Authorizer.permittedPrincipal), and a place or a button that
+  // answers only with that refusal is worse than none - see holdForTheInitialPassword.
+  if (initialPasswordPending()) return false;
+
   return permissions.some((p) => me.permissions.includes(p)
     && (!viewingFor || !(p in TEAM_COUNTERPARTS) || viewingFor.rights.includes(TEAM_COUNTERPARTS[p])));
+}
+
+/**
+ * Whether the account signed in still has the password it was given rather than
+ * one of its own: an account created without one, or one whose password an
+ * administrator reset.
+ */
+function initialPasswordPending() {
+  return Boolean(me.authEnabled && me.user?.mustChangePassword);
 }
 
 /**
@@ -4771,6 +4785,47 @@ function applyPermissionVisibility(root = document) {
   }
 }
 
+/**
+ * Holds back what cannot be used before the initial password is replaced, and
+ * gives it back once it is - asked for by the maintainer on 2026-12-07.
+ *
+ * An account signing in on the password somebody gave it was offered every place
+ * and card its role opens, and each answered with the refusal that the password
+ * has to be changed first. What a right gates goes with can(), which holds none
+ * meanwhile. This is for what no right gates: the greeting's place in the dock,
+ * and the cards on My account that are refused (a token) or never filled before
+ * the password is replaced (the holidays, the managers, the app) - and any card
+ * still showing what the account signed in before had. A card that works before
+ * the password is replaced says so with data-before-password; one that does not
+ * waits, so a card added later is held back until somebody decides otherwise.
+ *
+ * Only what is shown is held, and marked as held, so giving it back shows nothing
+ * that something else had hidden: a passkey card in a browser without passkeys,
+ * the app's card inside the app.
+ */
+function holdForTheInitialPassword() {
+  if (!initialPasswordPending()) {
+    for (const node of $$('[data-held-for-password]')) {
+      node.hidden = false;
+      delete node.dataset.heldForPassword;
+    }
+
+    return;
+  }
+
+  const held = [
+    ...$$('#dock [data-view]').filter((place) => place.dataset.view !== 'settings'),
+    ...$$('#view-settings [data-tab]').filter((card) => !('beforePassword' in card.dataset)),
+  ];
+
+  for (const node of held) {
+    if (node.hidden) continue;
+
+    node.hidden = true;
+    node.dataset.heldForPassword = '';
+  }
+}
+
 // ---------------------------------------------------------------------- i18n
 
 /**
@@ -5549,6 +5604,7 @@ async function loadMe() {
   await applyLanguage(activeLanguage());
   applyAccountTheme();
   applyPermissionVisibility();
+  holdForTheInitialPassword();
 
   // Not over an enrolment under way. The account is not enrolled until its first
   // code is confirmed, so drawn from it the card went back to "not enabled" -
@@ -15438,6 +15494,14 @@ const SETUP_STEPS = {
       // The session survives now: the server ends the other devices and keeps
       // this one, so the wizard carries straight on to its next step instead of
       // dropping the person at a sign-in screen half way through setting up.
+      //
+      // The account read again, though, as My account's form does: this page
+      // holds back every place while it believes the password stands, and the
+      // directory step's way to the Settings screen goes through one of them.
+      // Not refreshAll, which would draw the wizard again from the first step
+      // still to do just before nextSetupStep moves on from it - skipping one.
+      await loadMe();
+
       return {};
     },
   },
@@ -22556,6 +22620,10 @@ function onAHiddenTab(node) {
 // The permission comes off the tab, so there is one declaration of who may have
 // a screen rather than two that can disagree.
 function viewTheReaderMayHave(name) {
+  // While the initial password stands My account is the one screen there is:
+  // every other is filled from what the server refuses until it is replaced.
+  if (initialPasswordPending()) return 'settings';
+
   const tab = $(`.tab[data-view="${name}"]`);
   const needs = tab?.dataset.perm;
 
