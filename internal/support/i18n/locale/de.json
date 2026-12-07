@@ -121,6 +121,7 @@
   "app.language": "Sprache",
   "app.theme": "Darstellung",
   "appearance.hint": "Wird mit deinem Konto gespeichert, so sieht jedes Gerät, auf dem du dich anmeldest, gleich aus und spricht deine Sprache.",
+  "appearance.saved": "Darstellung und Sprache gespeichert",
   "appearance.title": "Darstellung und Sprache",
   "auth.disabled": "Authentifizierung deaktiviert",
   "backup.deleted": "Sicherung gelöscht",

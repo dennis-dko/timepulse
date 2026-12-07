@@ -62,9 +62,56 @@ func TestTheAppearanceAndTheLanguageAreChosenOnMyAccountsProfile(t *testing.T) {
 			card.Holds, card.Shown)
 	}
 
-	// Chosen there, it takes hold.
+	// Chosen there, both wait for the card's Save button as every other setting
+	// does - the maintainer's decision on 2026-12-07 - and then take hold, on the
+	// page and on the account.
 	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
+	p.run("choose German", p.chooseOption("#language-picker", "de"))
+	p.atRest()
+
+	// A reload of every screen before the card is saved - which any save
+	// elsewhere and any notice of a change starts - leaves the choice in it.
+	p.run("reload every screen", chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+
+	var chosen struct {
+		Theme    string `json:"theme"`
+		Language string `json:"language"`
+	}
+
+	p.evalJSON(`JSON.stringify({
+		theme: document.querySelector('#theme-picker').value,
+		language: document.querySelector('#language-picker').value,
+	})`, &chosen)
+
+	if chosen.Theme != "dark" || chosen.Language != "de" {
+		t.Errorf("a reload put the card back to %+v while dark and German waited to be saved", chosen)
+	}
+
+	var waiting struct {
+		Theme    string `json:"theme"`
+		Language string `json:"language"`
+	}
+
+	p.evalJSON(`JSON.stringify({
+		theme: document.documentElement.dataset.themePreference,
+		language: document.documentElement.lang,
+	})`, &waiting)
+
+	if stored := p.storedAccount(t); waiting.Theme == "dark" || waiting.Language == "de" ||
+		stored.Theme == "dark" || stored.Language == "de" {
+		t.Errorf("chosen and not saved, the page is at %+v and the account holds theme %q and "+
+			"language %q - want both as they were until the card is saved",
+			waiting, stored.Theme, stored.Language)
+	}
+
+	p.run("save the card", p.click("#appearance-card button[type=submit]"))
 	p.waitEvaluates("the dark appearance", `document.documentElement.dataset.themePreference`, "dark")
+	p.waitEvaluates("the German page", `document.documentElement.lang`, "de")
+
+	if stored := p.storedAccount(t); stored.Theme != "dark" || stored.Language != "de" {
+		t.Errorf("saved, the account holds theme %q and language %q, want dark and de",
+			stored.Theme, stored.Language)
+	}
 
 	// And More's sheet on a telephone holds them no longer either.
 	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))

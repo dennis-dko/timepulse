@@ -1936,23 +1936,26 @@
            account like its picture, kept with it and put back on every device it
            signs in on. Under the account's round until 2026-12-04, when the
            maintainer moved them here - the menu is for going somewhere. A choice
-           takes hold at once, so the card has nothing to save. -->
-      <div class="card" id="appearance-card" data-tab="profile" data-before-password>
+           takes hold when the card is saved, as every setting does: it took hold
+           at once until 2026-12-07, when the maintainer asked for a Save button
+           here like everywhere else. -->
+      <form method="post" class="card form" id="appearance-card" data-tab="profile" data-before-password>
         <h2 data-i18n="appearance.title">Appearance and language</h2>
         <p class="muted" data-i18n="appearance.hint">Kept with your account, so every device you sign in on looks the same and speaks your language.</p>
         <div class="grid">
           <label data-i18n="app.theme">Appearance
-            <select id="theme-picker" data-i18n-aria="app.theme" aria-label="Appearance">
+            <select id="theme-picker" name="theme" data-i18n-aria="app.theme" aria-label="Appearance">
               <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
               <option value="light" data-i18n="theme.light">Light</option>
               <option value="dark" data-i18n="theme.dark">Dark</option>
             </select>
           </label>
           <label data-i18n="app.language">Language
-            <select id="language-picker" data-i18n-aria="app.language" aria-label="Language"></select>
+            <select id="language-picker" name="language" data-i18n-aria="app.language" aria-label="Language"></select>
           </label>
         </div>
-      </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
 
       <!-- Not for the account that records no time. The built-in administrator
            has no working day, so a daily target and a daily ceiling are two

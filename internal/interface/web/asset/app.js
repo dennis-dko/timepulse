@@ -13497,6 +13497,10 @@ async function loadLanguages() {
   const languages = (await api('/languages'))?.languages ?? [FALLBACK_LANGUAGE];
   const picker = $('#language-picker');
 
+  // A choice waiting for its card to be saved stays, as every loader leaves a
+  // form somebody is filling in.
+  const waiting = beingEdited(picker.form) && languages.includes(picker.value) ? picker.value : '';
+
   picker.replaceChildren();
   for (const language of languages) {
     picker.append(el('option', { value: language, text: language.toUpperCase() }));
@@ -13511,7 +13515,7 @@ async function loadLanguages() {
   // select given one of those shows nothing - a blank control on the topbar of
   // every account that had never chosen, which reads as a language that could
   // not be worked out rather than one that simply was not stored.
-  picker.value = me.user?.language || activeLanguage();
+  picker.value = waiting || me.user?.language || activeLanguage();
 }
 
 // ------------------------------------------------------------- guided tour
@@ -22044,7 +22048,7 @@ const THEME_RECHECK_MS = 60_000;
  * Applies an appearance and remembers it for the next first paint.
  *
  * The remembering is a cache, not the setting. The setting lives on the account
- * - see setThemeForAccount - and the copy in this browser exists for one reason:
+ * - see wireAppearanceCard - and the copy in this browser exists for one reason:
  * theme.js runs before anything has been asked of the server, and without it the
  * page paints in the wrong colours and corrects itself a moment later. It is
  * cleared on the way out, so the next person starts from the clock.
@@ -22064,50 +22068,59 @@ function setThemePreference(preference) {
 }
 
 /**
- * Chooses an appearance: on the account where there is one, on the page where
- * there is not.
+ * Saves the card the appearance and the language are chosen on, and puts both on
+ * the screen once they are kept.
  *
- * Signed out, the sign-in screen still has to be readable by whoever is looking
- * at it, so the choice holds for the page and is not written anywhere. Signed
- * in, it goes to the account - which is the whole point of moving it off the
- * device, where a shared machine handed the next person the last one's dark
- * mode.
- *
+ * The appearance goes to the account - which is the whole point of moving it off
+ * the device, where a shared machine handed the next person the last one's dark
+ * mode - and holds for the page alone where nobody is signed in to keep it.
  * "auto" is sent as an empty value, because on the account the absence of a
  * choice is what following the clock means.
+ *
+ * The language is sent only where another one was chosen, because a new one is
+ * followed by a reload of every screen, which is what applies it.
  */
-function setThemeForAccount(preference) {
-  setThemePreference(preference);
+function wireAppearanceCard() {
+  const form = $('#appearance-card');
+  if (!form) return;
 
-  if (!me.user) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
 
-  // Quietly: this is a preference, and a notice saying it was saved is a notice
-  // about something the person can already see happened.
-  api('/me/theme', {
-    method: 'PUT',
-    body: JSON.stringify({ theme: preference === 'auto' ? '' : preference }),
-  }).then(() => {
-    me.user.theme = preference === 'auto' ? '' : preference;
-  }).catch(() => {
-    // It holds for this page either way, which is what somebody just asked for.
+    const theme = form.elements.theme.value;
+    const stored = theme === 'auto' ? '' : theme;
+    const language = form.elements.language.value;
+    const another = Boolean(language) && language !== activeLanguage();
+
+    saveForm(form, async () => {
+      if (me.user) {
+        await api('/me/theme', { method: 'PUT', body: JSON.stringify({ theme: stored }) });
+        me.user.theme = stored;
+      }
+
+      if (another) await api('/me/language', { method: 'PUT', body: JSON.stringify({ language }) });
+    }, t('appearance.saved', 'Appearance and language saved'), async () => {
+      setThemePreference(theme);
+
+      if (another) await refreshAll();
+    });
   });
 }
 
-/** Puts the signed-in account's appearance on the screen. */
+/** Puts the signed-in account's appearance on the screen, and in its picker unless a choice there waits to be saved. */
 function applyAccountTheme() {
   setThemePreference(me.user?.theme || 'auto');
 
   const picker = $('#theme-picker');
-  if (picker) picker.value = me.user?.theme || 'auto';
+  if (picker && !beingEdited(picker.form)) picker.value = me.user?.theme || 'auto';
 }
 
-/** Wires the appearance picker and keeps "automatic" honest as the day passes. */
+/** Puts the appearance this device keeps in its picker, and keeps "automatic" honest as the day passes. */
 function wireTheme() {
   const picker = $('#theme-picker');
   const theme = window.timePulseTheme;
 
   picker.value = theme.stored();
-  picker.addEventListener('change', (e) => setThemeForAccount(e.target.value));
 
   setInterval(() => {
     if (document.documentElement.dataset.themePreference !== 'auto') return;
@@ -23621,9 +23634,10 @@ async function init() {
     });
   }
 
-  // Appearance is a device setting and needs no session, so the picker works on
-  // the sign-in screen too.
+  // The appearance this device keeps, which holds until an account's is put on
+  // the screen.
   wireTheme();
+  wireAppearanceCard();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,
@@ -23722,10 +23736,6 @@ async function init() {
     wireAccessForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
-    $('#language-picker').addEventListener('change', (e) => mutate(
-      () => api('/me/language', { method: 'PUT', body: JSON.stringify({ language: e.target.value }) }),
-      null,
-      refreshAll));
 
     resetBookingDate();
   } catch (err) {

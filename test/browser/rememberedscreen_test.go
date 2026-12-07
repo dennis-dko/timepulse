@@ -172,7 +172,7 @@ func TestTheScreenSomebodyChoseIsTheirs(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, workerEmail, workerPassword)
 
-	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
+	p.chooseTheme("dark")
 	p.chooseLanguage("de")
 	p.waitForText(`.tab[data-view="settings"]`, "Mein Konto")
 
