@@ -2154,6 +2154,22 @@
         <button type="button" class="secondary" id="tour-restart" data-i18n="tour.card.start">Show the tour</button>
       </div>
 
+      <!-- The keyboard's shortcuts, drawn from SHORTCUTS - the table the keys are
+           read by, so that the legend and the keys cannot disagree - with the
+           places this account has under their digits. Those of a single key can
+           be switched off, for speech input and a screen reader's own keys, which
+           press letters nobody meant as a shortcut; kept for the account in this
+           browser, as the way of booking is. -->
+      <form method="post" class="card form" id="shortcuts-card" data-tab="privacy" data-no-draft>
+        <h2 data-i18n="keys.title">Keyboard shortcuts</h2>
+        <p class="muted" data-i18n="keys.hint">They act anywhere in the application, except while you type in a field or a window is open.</p>
+        <dl class="shortcut-legend" id="shortcut-legend"></dl>
+        <div class="perm-grid switch-row">
+          <label class="switch"><input type="checkbox" name="singleKeys" checked><span class="switch-track"></span><span class="switch-label" data-i18n="keys.singleKeys">Shortcuts of a single key</span></label>
+        </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
+
       <!-- The Android app, which every release carries: a code for a phone's
            camera that downloads the newest app that fits this installation, and
            that release's page. The server chooses the release, draws the code and
