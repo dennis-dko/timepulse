@@ -775,6 +775,13 @@ func (a *App) waitUntilReady() error {
 	for time.Now().Before(deadline) {
 		select {
 		case <-a.exited:
+			// The application and GoFr both exit when they find a port answered,
+			// so a lost port usually arrives as an exit - and is still worth
+			// another port.
+			if err := a.startupFailure(); err != nil {
+				return err
+			}
+
 			return fmt.Errorf("the application exited during start-up (%v):\n%s",
 				a.exitErr, a.logs.String())
 		default:
@@ -822,12 +829,22 @@ func (a *App) waitUntilReady() error {
 					// reading that as "ours" accepts whatever is on the port, which
 					// is the mix-up this check exists to stop.
 					//
-					// Bounded, though. An instance in installer mode answers "/"
-					// perfectly well and cannot answer this at all - there is no
-					// database behind it - so insisting for ever would leave it a
-					// port it could never be ready on. After a few seconds of
-					// getting nowhere this stops insisting and falls back to the
-					// log, which is what everything did before.
+					// Bounded only where the question can never be answered. An
+					// instance with a database names itself once its server is up,
+					// or exits once it finds the port answered by somebody else, and
+					// either ends this loop - so it is asked until one of them
+					// happens. An instance in installer mode answers "/" perfectly
+					// well and cannot answer this at all - there is no database
+					// behind it - so insisting for ever would leave it a port it
+					// could never be ready on. After a few seconds of getting
+					// nowhere this stops insisting and falls back to the log, which
+					// is what everything did before.
+					if a.dbDriver != "" {
+						time.Sleep(150 * time.Millisecond)
+
+						continue
+					}
+
 					if unclearSince.IsZero() {
 						unclearSince = time.Now()
 					}
@@ -890,10 +907,15 @@ const (
 // mix-up this check exists to prevent - and it surfaces three steps later as an
 // account that already exists.
 //
-// A reply that is not a 200 carrying JSON is different again: an instance that is
-// not ready answers 503, and the installer, which runs before there is a
-// database, answers with its page. There the question cannot be put at all and
-// the log is what is left to go on.
+// A reply that is not a 200 carrying JSON names nobody, and what that means
+// depends on the instance. One with a database never gives such a reply: GoFr
+// answers the health address with the name whenever its server answers at all,
+// as long as no readiness check is registered, and this application registers
+// none. So on its address the reply is somebody else's - or, if a readiness
+// check is ever added, its own 503 before it is ready - and the question is put
+// again. The installer, which runs before there is a database, answers with its
+// page; there the question cannot be put at all and the log is what is left to
+// go on.
 func (a *App) whoAnswered(client *http.Client) answeredBy {
 	if a.marker == "" {
 		return answerIsOurs
@@ -908,6 +930,10 @@ func (a *App) whoAnswered(client *http.Client) answeredBy {
 
 	if resp.StatusCode != http.StatusOK ||
 		!strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json") {
+		if a.dbDriver != "" {
+			return answerIsUnclear
+		}
+
 		return answerIsOurs
 	}
 
@@ -961,13 +987,18 @@ var errPortTaken = errors.New("the port was taken between choosing it and bindin
 // is being recognised is a sentence the application writes, and the sentence is
 // the part that can change underneath this.
 func (a *App) startupFailure() error {
-	// Two wordings for one thing: the first is what a Unix returns and the second
-	// is Windows', which this suite also runs on. Recognising only the first made
-	// the guard silently do nothing on the platform where a developer is most
-	// likely to be running it by hand.
+	// One thing, worded by each of the three places that can find it. The
+	// application asks whether anything answers on its ports before GoFr starts,
+	// and GoFr asks again before it binds them; either says so and exits, which
+	// makes theirs the usual sentences. The bind's own, on a Unix and on Windows,
+	// is for a port taken between GoFr's question and the bind - and recognising
+	// only the Unix one made the guard silently do nothing on the platform where
+	// a developer is most likely to be running it by hand.
 	for _, said := range []string{
-		"address already in use",
-		"normally permitted",
+		"is already in use",         // the application's
+		"is blocked or unreachable", // GoFr's
+		"address already in use",    // the bind's, on a Unix
+		"normally permitted",        // and on Windows
 	} {
 		if strings.Contains(a.logs.String(), said) {
 			return errPortTaken
