@@ -92,19 +92,9 @@ func (s *BackupService) State(ctx context.Context) (BackupState, error) {
 // Plan is the stored plan, or the default one - no schedule, the default number
 // kept - where none has been saved.
 func (s *BackupService) Plan(ctx context.Context) (model.BackupPlan, error) {
-	raw, err := s.settings.Get(ctx, model.SettingBackupPlan)
+	plan, err := storedSetting(ctx, s.settings, model.SettingBackupPlan, model.BackupPlan{})
 	if err != nil {
-		return model.BackupPlan{}, err
-	}
-
-	var plan model.BackupPlan
-
-	if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &plan); err != nil {
-			// The reading the other settings take of a stored value gone bad: the
-			// default, rather than a card that will not open.
-			plan = model.BackupPlan{}
-		}
+		return plan, err
 	}
 
 	return plan.Normalized(), nil
