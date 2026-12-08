@@ -3187,6 +3187,7 @@ function ensurePagerControls(table, pager) {
       choice ? el('label', {}, el('span', { class: 'pager-choice-label' }), choice) : null);
 
     anchor.before(pager.tools);
+    markShortcutKeys(pager.tools);
   }
 
   if (!pager.nav) {
@@ -7072,7 +7073,7 @@ function openFormPopup(form, giveUp) {
   // inside the stopwatch's card and are no card of their own.
   const madeACard = !form.classList.contains('card');
   if (madeACard) form.classList.add('card');
-  const overlay = el('div', { class: 'overlay form-overlay' }, holder);
+  const overlay = el('div', { class: 'overlay form-overlay', 'data-escape': '' }, holder);
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
 
@@ -8418,7 +8419,7 @@ async function showEntryHistory(entry) {
     el('h2', { text: fillIn(t('history.title', 'Earlier versions of the entry from {0}'), [fmtDate(entry.date)]) }),
     body);
 
-  const overlay = el('div', { class: 'overlay history-overlay' }, card);
+  const overlay = el('div', { class: 'overlay history-overlay', 'data-escape': '' }, card);
 
   const onKey = (event) => {
     if (event.key === 'Escape') close();
@@ -10256,6 +10257,7 @@ function wireTokens() {
 
   $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
   pressBeside($('#token-secret'), forgetTheTokenValue);
+  $('#token-secret').dataset.escape = '';
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
@@ -12515,7 +12517,7 @@ function confirmDialog({
       if (field.hint) card.append(el('p', { class: 'muted', text: field.hint }));
     }
 
-    const overlay = el('div', { class: 'overlay confirm-overlay' }, card);
+    const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
     const close = (answer) => {
       document.removeEventListener('keydown', onKey);
@@ -18787,6 +18789,8 @@ const importDialogOpeners = new WeakMap();
 function wireImportDialog(dialog, giveUp) {
   if (!dialog) return;
 
+  dialog.dataset.escape = '';
+
   dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
   pressBeside(dialog, giveUp);
 
@@ -23036,7 +23040,9 @@ const PERIOD_STEPS = [
  *
  * `press` is what KeyboardEvent.key says, a letter in lower case; `keys` is what
  * the legend draws; `marks` names the controls that carry a key as
- * aria-keyshortcuts, so that a screen reader says it beside them.
+ * aria-keyshortcuts, so that a screen reader says it beside them; `caps` names
+ * what the key would act on now, each with the key its cap shows - see the key
+ * caps below.
  */
 const SHORTCUTS = [
   {
@@ -23046,6 +23052,7 @@ const SHORTCUTS = [
   },
   {
     press: ['0'], keys: ['0'], marks: [['#app-title', '0']],
+    caps: () => [[$('#app-title'), '0']],
     what: () => t('welcome.goTo', 'Welcome page'),
     act: () => {
       switchView('welcome');
@@ -23054,20 +23061,24 @@ const SHORTCUTS = [
   },
   {
     press: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], places: true,
+    caps: () => offeredPlaces().slice(0, 9).map((tab, i) => [tab, String(i + 1)]),
     act: (key) => goToPlace(Number(key)),
   },
   {
     press: ['n'], keys: ['N'],
+    caps: () => [[$('#booking-title'), 'N']],
     what: () => t('ts.book', 'Book time'),
     act: beginABooking,
   },
   {
     press: ['s'], keys: ['S'], marks: [['#timer-start, #timer-stop, #dock-clock', 'S']],
+    caps: () => $$('#timer-start, #timer-stop, #dock-clock').map((node) => [node, 'S']),
     what: () => t('keys.clock', 'Open the stopwatch, then start it, or stop it and book'),
     act: pressTheClockKey,
   },
   {
     press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
+    caps: () => [[searchForTheSlash(), '/']],
     what: () => t('keys.search', 'Search on this screen'),
     act: searchThisScreen,
   },
@@ -23077,23 +23088,39 @@ const SHORTCUTS = [
       [PERIOD_STEPS.map((row) => row[0]).join(', '), 'ArrowLeft'],
       [PERIOD_STEPS.map((row) => row[1]).join(', '), 'ArrowRight'],
     ],
+    caps: () => (document.activeElement?.closest('.table-wrap') ? []
+      : [[periodStep(0), '←'], [periodStep(1), '→']]),
     what: () => t('keys.period', 'The week, month or year before or after'),
     act: turnThePeriod,
   },
   {
     press: ['t'], keys: ['T'], marks: [['#week-today, #calendar-today', 'T']],
+    caps: () => [[periodStep(2), 'T']],
     what: () => t('keys.today', 'Back to this week or month'),
     act: () => pressAPeriodStep(2),
   },
   {
-    chord: true, keys: () => [APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl'), 'S'],
+    chord: true, keys: () => [controlKey(), 'S'],
+    // Blue, as the one key that works with Ctrl held.
+    caps: () => [[defaultSubmit(formInHand(document.activeElement)),
+      APPLE_KEYBOARD ? '⌘S' : `${controlKey()}+S`, true]],
     what: () => t('keys.save', 'Save the form you are in'),
   },
   {
     chord: true, keys: ['Esc'],
+    caps: () => [[closedByEscape(), 'Esc']],
     what: () => t('keys.close', 'Close a window, a menu or the tour'),
   },
+  {
+    chord: true, keys: () => [controlKey()],
+    what: () => t('keys.held', 'Held a moment: shows the keys on the controls'),
+  },
 ];
+
+/** What the legend and the caps call the key that saves: Ctrl, or ⌘ on an Apple keyboard. */
+function controlKey() {
+  return APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
+}
 
 /** Whether the keyboard is an Apple one, whose Command key saves where Ctrl does on any other. */
 const APPLE_KEYBOARD = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
@@ -23162,8 +23189,7 @@ function saveTheFormInHand(target) {
   if (form) {
     form.requestSubmit();
   } else {
-    const control = APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
-    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [control]), 'info');
+    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [controlKey()]), 'info');
   }
 }
 
@@ -23177,17 +23203,21 @@ function saveTheFormInHand(target) {
  * that could each be meant are neither.
  */
 function formInHand(target) {
-  const savable = (form) => [...form.elements].some((control) => control.type === 'submit');
   const over = topmostOverlay();
   const focused = target?.closest?.('form');
 
-  if (focused && (!over || over.contains(focused))) return savable(focused) ? focused : null;
+  if (focused && (!over || over.contains(focused))) return defaultSubmit(focused) ? focused : null;
 
   const onNothing = !target || target === document.body || target === document.documentElement;
   const candidates = over ? $$('form', over) : (onNothing ? $$('form').filter(beingEdited) : []);
-  const shown = candidates.filter((form) => savable(form) && form.checkVisibility());
+  const shown = candidates.filter((form) => defaultSubmit(form) && form.checkVisibility());
 
   return shown.length === 1 ? shown[0] : null;
+}
+
+/** A form's default button, its first submit button - the one Enter in a field presses - or null. */
+function defaultSubmit(form) {
+  return form ? [...form.elements].find((control) => control.type === 'submit') ?? null : null;
 }
 
 /** The places the navigation offers this reader, in its order, which a digit counts in. */
@@ -23255,13 +23285,7 @@ function pressTheClockKey() {
  * and a search held back by a right is never one.
  */
 function searchThisScreen() {
-  const view = $('.view:not([hidden])');
-  if (!view) return false;
-
-  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
-  const field = fields.find((node) => node.checkVisibility())
-    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])')
-      && !(viewingFor && node.closest('[data-own-only]')));
+  const field = searchForTheSlash();
   if (!field) return false;
 
   openTheTabOf(field);
@@ -23270,6 +23294,19 @@ function searchThisScreen() {
   field.scrollIntoView({ block: 'center' });
 
   return true;
+}
+
+/** The search searchThisScreen puts the focus in, or null. */
+function searchForTheSlash() {
+  const view = $('.view:not([hidden])');
+  if (!view) return null;
+
+  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
+
+  return fields.find((node) => node.checkVisibility())
+    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])')
+      && !(viewingFor && node.closest('[data-own-only]')))
+    ?? null;
 }
 
 /**
@@ -23284,12 +23321,17 @@ function turnThePeriod(key, target) {
 
 /** Presses the period button of the given column of PERIOD_STEPS that is on show. */
 function pressAPeriodStep(column) {
-  const button = PERIOD_STEPS.map((row) => row[column] && $(row[column]))
-    .find((node) => node?.checkVisibility() && !node.disabled);
+  const button = periodStep(column);
 
   button?.click();
 
   return Boolean(button);
+}
+
+/** The period button of the given column of PERIOD_STEPS that is on show, or null. */
+function periodStep(column) {
+  return PERIOD_STEPS.map((row) => row[column] && $(row[column]))
+    .find((node) => node?.checkVisibility() && !node.disabled) ?? null;
 }
 
 /** Per account, as the way of booking is, so two people sharing a browser keep their own. */
@@ -23318,10 +23360,7 @@ function drawShortcuts() {
   for (const node of $$('[aria-keyshortcuts]')) node.removeAttribute('aria-keyshortcuts');
 
   if (on) {
-    for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
-      for (const node of $$(selector)) node.setAttribute('aria-keyshortcuts', key);
-    }
-
+    markShortcutKeys(document);
     places.forEach((tab, i) => tab.setAttribute('aria-keyshortcuts', String(i + 1)));
   }
 
@@ -23338,10 +23377,29 @@ function drawShortcuts() {
     el('dd', { text: what }))));
 
   const form = $('#shortcuts-card');
-  if (form && !beingEdited(form)) form.elements.singleKeys.checked = on;
+
+  if (form && !beingEdited(form)) {
+    form.elements.singleKeys.checked = on;
+    form.elements.keyCapsAlways.checked = keyCapsAlways();
+  }
+
+  applyKeyCaps();
 }
 
-/** Keeps the legend card's switch when the card is saved, as every setting is kept. */
+/**
+ * Marks every control under root that a key of its own acts on, while those keys
+ * act. The legend marks the whole document; a control made after it - a table's
+ * search, grown at its eleventh row - is marked where it is made.
+ */
+function markShortcutKeys(root) {
+  if (!singleKeysOn()) return;
+
+  for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
+    for (const node of $$(selector, root)) node.setAttribute('aria-keyshortcuts', key);
+  }
+}
+
+/** Keeps the legend card's switches when the card is saved, as every setting is kept. */
 function wireShortcutsCard() {
   const form = $('#shortcuts-card');
   if (!form) return;
@@ -23350,12 +23408,234 @@ function wireShortcutsCard() {
     event.preventDefault();
 
     const on = form.elements.singleKeys.checked;
+    const always = form.elements.keyCapsAlways.checked;
 
     saveForm(form, async () => {
       if (on) localStorage.removeItem(shortcutsKey());
       else localStorage.setItem(shortcutsKey(), 'off');
+
+      if (always) localStorage.setItem(keyCapsKey(), 'always');
+      else localStorage.removeItem(keyCapsKey());
     }, t('keys.saved', 'Keyboard shortcuts saved'), drawShortcuts);
   });
+}
+
+// ---------------------------------------------------------------- key caps
+
+/**
+ * The keys on the controls - asked for by the maintainer on 2026-12-07 with the
+ * legend, and chosen from pictures of them over the real screens: each key in a
+ * cap at the corner of what it acts on, over everything, while Ctrl is held, and
+ * always for whoever switches that on at the legend.
+ *
+ * Held is Ctrl alone for 0.3 seconds, because a cap that came up on the way to
+ * Ctrl+C would flash at every copy - ⌘ on an Apple keyboard, which saves there.
+ * Let go, the caps stay until the next key or press, because the keys they show
+ * are pressed without it: Ctrl and a digit is the browser's tab, which no
+ * browser leaves to a page.
+ *
+ * A cap stands on what its key would act on now, as the row of SHORTCUTS that
+ * knows says - the search a slash goes to, the form Ctrl+S saves, the window
+ * Escape closes - and only where that can be seen and pressed: nothing under a
+ * window, scrolled away or behind a tab. Where the keys of a single character
+ * are switched off, or would not act, Ctrl+S and Escape are all there is.
+ * "Always" shows none on a screen worked with a finger, which has no keys.
+ *
+ * Drawn for the eye alone: assistive technology hears each key beside its
+ * control from aria-keyshortcuts.
+ */
+const keyCaps = { always: false, shown: false, timer: 0, frame: 0, watching: null };
+
+/**
+ * FINGER_ONLY is a screen worked with a finger, where "always" shows no keys.
+ * Only applyKeyCaps reads it, because it acts on what it reads: in Chromium a
+ * read of an object's matches between a change and its event takes the event
+ * away (measured), so anything else that wants to know asks matchMedia for an
+ * object of its own.
+ */
+const FINGER_ONLY = matchMedia('(hover: none) and (pointer: coarse)');
+
+/** Per account, as the keys of a single character are. */
+function keyCapsKey() {
+  return `timepulse_key_caps_${me.user?.id ?? 0}`;
+}
+
+/** Whether the account asked at the legend for the keys to stand on the controls always. */
+function keyCapsAlways() {
+  try {
+    return localStorage.getItem(keyCapsKey()) === 'always';
+  } catch {
+    return false;
+  }
+}
+
+/** Puts the keys on the controls for good, or takes them away until Ctrl is held. */
+function applyKeyCaps() {
+  keyCaps.always = keyCapsAlways() && !FINGER_ONLY.matches;
+
+  if (keyCaps.always) showKeyCaps();
+  else hideKeyCaps();
+}
+
+function showKeyCaps() {
+  keyCaps.shown = true;
+
+  // Whatever changes on the screen may move what a cap stands on, or put a new
+  // one up; the caps' own drawing is no such change.
+  keyCaps.watching ??= new MutationObserver((records) => {
+    if (!records.every((record) => $('#key-caps')?.contains(record.target))) placeKeyCapsSoon();
+  });
+  keyCaps.watching.observe(document.body, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled'],
+  });
+
+  drawKeyCaps();
+}
+
+function hideKeyCaps() {
+  keyCaps.shown = false;
+  keyCaps.watching?.disconnect();
+  cancelAnimationFrame(keyCaps.frame);
+  keyCaps.frame = 0;
+  $('#key-caps')?.replaceChildren();
+}
+
+/** Takes away the caps a held Ctrl brought up, and one on its way; the ones shown always stay. */
+function letGoOfKeyCaps() {
+  clearTimeout(keyCaps.timer);
+  keyCaps.timer = 0;
+
+  if (!keyCaps.always) hideKeyCaps();
+}
+
+/** Draws the caps again at the next frame, once, however much moved before it. */
+function placeKeyCapsSoon() {
+  if (keyCaps.shown && !keyCaps.frame) keyCaps.frame = requestAnimationFrame(drawKeyCaps);
+}
+
+function drawKeyCaps() {
+  keyCaps.frame = 0;
+
+  const layer = $('#key-caps');
+  if (!layer) return;
+
+  const caps = keyCaps.shown ? keyCapsInSight() : [];
+  const drawn = caps.map(([, key, withControl]) => el('span', {
+    class: withControl ? 'key-cap with-control' : 'key-cap', text: key,
+  }));
+
+  layer.replaceChildren(...drawn);
+  caps.forEach(([node], i) => placeKeyCap(drawn[i], node));
+}
+
+/** What each row of SHORTCUTS would act on now, with its key, where it can be seen. */
+function keyCapsInSight() {
+  if (!me.user || !$('#login-screen').hidden) return [];
+
+  const singles = singleKeysOn() && shortcutsMayAct(document.activeElement);
+
+  return SHORTCUTS.filter((shortcut) => shortcut.caps && (shortcut.chord || singles))
+    .flatMap((shortcut) => shortcut.caps())
+    .filter(([node]) => node && inSight(node));
+}
+
+/** Whether a control can be seen and pressed where it stands, rather than merely exists. */
+function inSight(node) {
+  if (!node.checkVisibility() || node.disabled) return false;
+
+  const r = node.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+
+  return Boolean(hit) && (hit === node || node.contains(hit));
+}
+
+/**
+ * What Escape closes first, for its cap: the window on top, where Escape closes
+ * it, or the tour. Each window whose Escape closes it says so with data-escape,
+ * set where that Escape is listened for; a restart being waited out, or the
+ * first run's setup, closes with nothing.
+ */
+function closedByEscape() {
+  const over = topmostOverlay();
+  if (over) return 'escape' in over.dataset ? over.firstElementChild : null;
+
+  return tour.active ? $('#tour-bubble') : null;
+}
+
+/**
+ * Puts a cap on its control's top right corner - a field's inside its far end,
+ * where the corner would stand on the label above it, and a heading's just
+ * after its words, where the corner would stand on their last letters - and
+ * never past the window's edge.
+ */
+function placeKeyCap(cap, node) {
+  const { offsetWidth: width, offsetHeight: height } = cap;
+  let left;
+  let top;
+
+  if (node.matches('h1, h2, h3, h4, h5, h6')) {
+    // The words rather than the box, which may run on past them.
+    const words = document.createRange();
+    words.selectNodeContents(node);
+    const r = words.getBoundingClientRect();
+    left = r.right + 6;
+    top = r.top + (r.height - height) / 2;
+  } else if (node.matches('input, select, textarea')) {
+    const r = node.getBoundingClientRect();
+    left = r.right - width - 8;
+    top = r.top + (r.height - height) / 2;
+  } else {
+    const r = node.getBoundingClientRect();
+    left = r.right - width / 2 - 6;
+    top = r.top - height / 2 + 2;
+  }
+
+  cap.style.left = `${Math.round(Math.min(Math.max(left, 2), innerWidth - width - 2))}px`;
+  cap.style.top = `${Math.round(Math.min(Math.max(top, 2), innerHeight - height - 2))}px`;
+}
+
+/**
+ * Listens for Ctrl held alone, and for whatever moves what the caps stand on.
+ * In the capture phase, so that a key or a press some control keeps to itself
+ * takes the caps away as well.
+ */
+function wireKeyCaps() {
+  const hold = APPLE_KEYBOARD ? 'Meta' : 'Control';
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== hold || e.shiftKey || e.altKey) {
+      letGoOfKeyCaps();
+    } else if (!e.repeat && !keyCaps.shown && !keyCaps.timer) {
+      keyCaps.timer = setTimeout(() => {
+        keyCaps.timer = 0;
+        showKeyCaps();
+      }, 300);
+    }
+  }, true);
+
+  // Let go before the caps came up, it was no hold.
+  document.addEventListener('keyup', (e) => {
+    if (e.key !== hold) return;
+
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, true);
+
+  document.addEventListener('pointerdown', letGoOfKeyCaps, true);
+  window.addEventListener('blur', letGoOfKeyCaps);
+
+  // Ctrl and the wheel is the browser's zoom, and no hold.
+  document.addEventListener('wheel', () => {
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, { capture: true, passive: true });
+
+  for (const type of ['scroll', 'resize']) window.addEventListener(type, placeKeyCapsSoon, { capture: true, passive: true });
+  for (const type of ['focusin', 'focusout', 'transitionend', 'animationend']) document.addEventListener(type, placeKeyCapsSoon, true);
+
+  FINGER_ONLY.addEventListener('change', applyKeyCaps);
 }
 
 // --------------------------------------------------------------- bootstrap
@@ -24288,6 +24568,7 @@ async function init() {
   wireShortcuts();
   wireShortcutsCard();
   wireRowMenus();
+  wireKeyCaps();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,

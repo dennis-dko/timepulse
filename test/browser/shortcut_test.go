@@ -478,6 +478,73 @@ func TestShortcutsOfASingleKeyCanBeSwitchedOff(t *testing.T) {
 	}
 }
 
+// A table's own search carries its key for assistive technology, as every
+// control a key of its own acts on does - though a table grows its search only
+// at its eleventh row, long after the legend marked the controls there were.
+// One grown while the keys of a single character are switched off says nothing,
+// because a key switched off is no shortcut.
+func TestATablesOwnSearchCarriesItsKey(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	const (
+		projects  = `.card:has(#table-projects) input.pager-query`
+		templates = `.card:has(#table-templates) input.pager-query`
+	)
+
+	keyOf := func(search string) string {
+		t.Helper()
+
+		var key string
+
+		p.run("read the search's key", chromedp.Evaluate(
+			`String(document.querySelector('`+search+`')?.getAttribute('aria-keyshortcuts'))`, &key))
+
+		return key
+	}
+
+	var made int
+
+	p.awaitJSON(`(async () => {
+		for (let i = 1; i <= 11; i++) {
+			await api('/projects', { method: 'POST', body: JSON.stringify({
+				name: 'Project ' + String(i).padStart(2, '0'), startDate: '2026-01-01' }) });
+		}
+		await loadProjects();
+		return document.querySelectorAll('#table-projects tbody tr').length;
+	})()`, &made)
+
+	p.waitForNode(projects)
+
+	if key := keyOf(projects); key != "/" {
+		t.Errorf("the projects' search, grown at their eleventh row, carries the key %q, want /", key)
+	}
+
+	p.pressOnThePage("?")
+	p.waitShown("#shortcuts-card")
+	p.run("switch them off", p.click("#shortcuts-card label.switch"))
+	p.run("save", p.click("#shortcuts-card button[type=submit]"))
+	p.waitEvaluates("the projects' search's key",
+		`String(document.querySelector('`+projects+`')?.getAttribute('aria-keyshortcuts'))`, "null")
+
+	p.awaitJSON(`(async () => {
+		for (let i = 1; i <= 11; i++) {
+			await api('/me/templates', { method: 'POST', body: JSON.stringify({
+				description: 'Routine ' + String(i).padStart(2, '0') }) });
+		}
+		await loadTemplates();
+		return document.querySelectorAll('#table-templates tbody tr').length;
+	})()`, &made)
+
+	p.waitForNode(templates)
+
+	if key := keyOf(templates); key != "null" {
+		t.Errorf("a search grown with the keys of a single character switched off carries the key %q", key)
+	}
+}
+
 // shownView names the screen on show by its id without "view-".
 func (p *page) shownView() string {
 	p.t.Helper()

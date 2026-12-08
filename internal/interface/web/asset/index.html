@@ -633,6 +633,11 @@
     </div>
   </div>
 
+  <!-- The keys on the controls, while Ctrl is held or always: drawn over
+       everything by the script, never in the way of a press, and kept from
+       assistive technology, which hears each key from aria-keyshortcuts. -->
+  <div id="key-caps" class="key-caps" aria-hidden="true"></div>
+
   <!-- Covers the application until a session is confirmed, so it never flashes
        into view before we know whether anyone is signed in.
        It starts in "checking": the cover is up but the form is not shown, so a
@@ -2208,6 +2213,7 @@
         <dl class="shortcut-legend" id="shortcut-legend"></dl>
         <div class="grid">
           <label class="switch"><input type="checkbox" name="singleKeys" checked><span class="switch-track"></span><span class="switch-label" data-i18n="keys.singleKeys">Shortcuts of a single key</span></label>
+          <label class="switch"><input type="checkbox" name="keyCapsAlways"><span class="switch-track"></span><span class="switch-label" data-i18n="keys.capsAlways">Always show the keys on the controls</span></label>
         </div>
         <button type="submit" data-i18n="action.save">Save</button>
       </form>
