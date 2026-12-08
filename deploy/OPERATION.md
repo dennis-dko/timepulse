@@ -25,6 +25,16 @@ The second one is outside the middleware chain. It asks for no sign-in and is no
 covered by TLS, so anywhere it is reachable, so is a heap dump. Bind it to a
 private interface, firewall it, or switch it off under *Settings*.
 
+**One process per database.** A second one on the same database answers
+requests correctly - the migrations take a lock, and every setting is read from
+the database - but it is a second application rather than a second worker. It
+runs the schedule as well: up to two backups each time one falls due, so the
+number kept covers fewer days, and two directory runs at once, the second
+stopping part-way with a failure about an account the first had removed. And it
+keeps its own rate limit, its own announcements and its own half-finished
+passkey and provider sign-ins, so one begun on one process and ended on the
+other has to be begun again.
+
 ## Choose a deployment
 
 | | Command | Database | Listens on |
