@@ -157,3 +157,60 @@ func TestAScheduledBackupRunsInTheInstallationsZone(t *testing.T) {
 		t.Errorf("at three in Berlin: made %v (%v), want a backup", made, err)
 	}
 }
+
+// stuckFolder keeps and lists backups as the directory on disk does, and
+// refuses to remove any: a file a scanner holds open, or a folder whose
+// permissions changed under the server.
+type stuckFolder struct{ backup.Directory }
+
+func (stuckFolder) Remove(string) error { return errors.New("the process cannot access the file") }
+
+// A backup that was kept and then could not make room for itself is a backup
+// made, and the answer says both: it carries the backup beside the error about
+// the oldest, and the schedule reports that it ran. Answered as nothing made,
+// the card reported a failure over a backup that was in the folder, and the log
+// said the scheduled one had not been made when it had.
+func TestABackupKeptWhileTheOldestCannotGoIsStillMade(t *testing.T) {
+	ctx := context.Background()
+	clock := time.Date(2026, 11, 19, 2, 0, 0, 0, time.UTC)
+
+	dump := func(_ context.Context, w io.Writer) (int64, error) {
+		_, err := io.WriteString(w, `{"format":"timepulse-backup"}`+"\n")
+
+		return 1, err
+	}
+
+	s := service.NewBackupService(newStubSettings(), dump,
+		stuckFolder{backup.NewDirectory(filepath.Join(t.TempDir(), "backups"))}, backupPassphrase,
+		func(context.Context) *time.Location { return time.UTC }).
+		WithClock(func() time.Time { return clock })
+
+	if _, err := s.SavePlan(ctx, model.BackupPlan{Schedule: "0 2 * * *", Keep: 1}); err != nil {
+		t.Fatalf("save the plan: %v", err)
+	}
+
+	if _, err := s.Make(ctx); err != nil {
+		t.Fatalf("the first backup, with nothing to remove yet: %v", err)
+	}
+
+	clock = clock.Add(24 * time.Hour)
+
+	stored, err := s.Make(ctx)
+	if err == nil {
+		t.Error("a backup whose oldest could not be removed was answered without an error")
+	}
+
+	if stored.Name == "" {
+		t.Errorf("a backup that was kept was answered as none: %+v (%v)", stored, err)
+	} else if _, err := s.Read(stored.Name); err != nil {
+		t.Errorf("the backup the answer names is not in the folder: %v", err)
+	}
+
+	clock = clock.Add(24 * time.Hour)
+
+	made, err := s.RunDue(ctx, clock)
+	if err == nil || !made {
+		t.Errorf("the scheduled backup, kept with the oldest still there, ran as made %v (%v); "+
+			"want it made, and the error beside it", made, err)
+	}
+}

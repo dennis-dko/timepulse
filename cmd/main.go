@@ -1224,19 +1224,7 @@ func main() {
 		}
 	})
 
-	// Backups on the plan saved on their card, asked every minute rather than
-	// handed to the scheduler: the scheduler takes its jobs once, at the start,
-	// and a schedule saved on the card has to apply without a restart.
-	app.AddCronJob("* * * * *", "backup", func(ctx *gofr.Context) {
-		made, err := backups.RunDue(ctx, time.Now())
-
-		switch {
-		case err != nil:
-			ctx.Logger.Errorf("the scheduled backup was not made: %v", err)
-		case made:
-			ctx.Logger.Infof("made the scheduled backup")
-		}
-	})
+	app.AddCronJob("* * * * *", "backup", scheduledBackup(backups, time.Now))
 
 	// Directory reconciliation. Off unless a schedule is configured, because a
 	// run deletes accounts the directory no longer holds together with their
