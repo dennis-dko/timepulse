@@ -13,8 +13,9 @@ import (
 //
 // Nine places in that file name a `file.go:N` and say what is at it - the one
 // permitted panic and the two Must... calls that are panics under another name,
-// the one SQL statement built with Sprintf, the one time.Sleep, and the three
-// deliberate calls to VisibleTo instead of RequireVisible. They are the
+// the one SQL statement built with Sprintf, the one time.Sleep, and three of
+// the four deliberate calls to VisibleTo instead of RequireVisible, which
+// visibleto_test.go names. They are the
 // difference between "audit this rule and read the exception" and "audit this
 // rule and rediscover the exception", which is most of what makes an audit of
 // this repository cheap rather than expensive.
