@@ -228,9 +228,13 @@ func (s *StatisticsService) projectTotals(
 		name := ""
 
 		// A project that has since been deleted leaves entries behind that still
-		// count; they are shown without a name rather than dropped.
-		if project, err := s.projects.GetByID(ctx, id); err == nil && project != nil {
+		// count; they are shown without a name rather than dropped. Only that: a
+		// project the database did not answer for is not one nobody can name.
+		switch project, err := s.projects.GetByID(ctx, id); {
+		case err == nil:
 			name = project.Name
+		case apperror.KindOf(err) != apperror.KindNotFound:
+			return nil, err
 		}
 
 		projectID := id

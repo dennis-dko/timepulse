@@ -92,7 +92,14 @@ func (s *StatementService) Statement(ctx context.Context, userID uint, from, to 
 	statement := &Statement{From: from, To: to, Lines: []StatementLine{}, Totals: []StatementTotal{}}
 
 	for id, hours := range perProject {
+		// A project gone from under its entries, which nothing refuses on SQLite
+		// or MySQL, has no rate and no billable flag left to charge by - and the
+		// rest of the period is still the statement.
 		project, err := s.projects.GetByID(ctx, id)
+		if apperror.KindOf(err) == apperror.KindNotFound {
+			continue
+		}
+
 		if err != nil {
 			return nil, err
 		}
