@@ -74,9 +74,11 @@ Implemented, and verified against a running instance:
 - **Rate limiting** on sign-in attempts - a password or a ticket, and the start
   of a passkey or provider sign-in, which asks for nothing and keeps a round in
   memory - and on token-authenticated requests (default 30 per minute per
-  client), which is what makes password and token guessing impractical.
-  Ordinary browsing is not limited. A reverse proxy is still the right place
-  for a hard global limit — this one is per process.
+  client), which is what makes password and token guessing impractical. A client
+  is an IPv4 address, or an IPv6 network of a /64: one connection is handed a
+  whole /64 and can send from any address in it. Ordinary browsing is not
+  limited. A reverse proxy is still the right place for a hard global limit —
+  this one is per process.
 - **Secrets are never returned.** Database and LDAP passwords, and API tokens,
   are write-only over the API; clients get a `hasPassword` flag instead.
 - **Enumeration is avoided**: a wrong password and an unknown account fail

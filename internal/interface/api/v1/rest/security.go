@@ -384,7 +384,7 @@ func (l *RateLimiter) clientKey(r *http.Request) string {
 		if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
 			parts := strings.Split(forwarded, ",")
 
-			return strings.TrimSpace(parts[len(parts)-1])
+			return clientOf(strings.TrimSpace(parts[len(parts)-1]))
 		}
 	}
 
@@ -393,7 +393,33 @@ func (l *RateLimiter) clientKey(r *http.Request) string {
 		host = host[:idx]
 	}
 
-	return host
+	return clientOf(host)
+}
+
+// clientOf is the client an address stands for: an IPv4 address on its own, and
+// an IPv6 one together with every address of its /64. That is what one
+// connection is handed - a household, a server, a phone - and its owner can send
+// from any of them without forging anything, so keyed on the whole address a
+// caller would have a fresh budget for every attempt. An IPv4 address written as
+// IPv6 is taken as IPv4, or every such client would share the first 64 bits and
+// one budget. What does not read as an address is kept as it is.
+func clientOf(host string) string {
+	address, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	if err != nil {
+		return host
+	}
+
+	address = address.Unmap().WithZone("")
+	if address.Is4() {
+		return address.String()
+	}
+
+	network, err := address.Prefix(64)
+	if err != nil {
+		return host
+	}
+
+	return network.String()
 }
 
 // What a request may carry.
