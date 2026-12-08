@@ -47,9 +47,11 @@ type BackupService struct {
 	zone       func(ctx context.Context) *time.Location
 	now        func() time.Time
 
-	// making is held for the length of one backup, so a scheduled one and one
-	// asked for by hand in the same second do not both read the database and race
-	// for one name.
+	// making is held for the length of one backup, so two never read the
+	// database at once or race for one name. A backup asked for by hand waits its
+	// turn; a scheduled one does not, because the schedule is asked every minute,
+	// and one shorter than a backup takes would queue a run a minute behind the
+	// lock without end.
 	making sync.Mutex
 }
 
@@ -144,9 +146,7 @@ func (s *BackupService) SavePlan(ctx context.Context, plan model.BackupPlan) (mo
 // "no backup" told the administrator one had failed beside one that was there.
 func (s *BackupService) Make(ctx context.Context) (backup.Stored, error) {
 	if !s.enabled() {
-		return backup.Stored{}, apperror.Conflictf(
-			"backups are sealed with BACKUP_PASSPHRASE, and the server has none of at least %d characters",
-			backup.MinPassphraseLength).WithCode("backupNeedsPassphrase", fmt.Sprint(backup.MinPassphraseLength))
+		return backup.Stored{}, needsPassphrase()
 	}
 
 	plan, err := s.Plan(ctx)
@@ -157,6 +157,23 @@ func (s *BackupService) Make(ctx context.Context) (backup.Stored, error) {
 	s.making.Lock()
 	defer s.making.Unlock()
 
+	return s.makeLocked(ctx, plan)
+}
+
+// needsPassphrase is the refusal of a backup on a server without a passphrase
+// that can seal one.
+func needsPassphrase() error {
+	return apperror.Conflictf(
+		"backups are sealed with BACKUP_PASSPHRASE, and the server has none of at least %d characters",
+		backup.MinPassphraseLength).WithCode("backupNeedsPassphrase", fmt.Sprint(backup.MinPassphraseLength))
+}
+
+// errBackupUnderWay is why a scheduled backup was not made while another was
+// being made.
+var errBackupUnderWay = errors.New("another backup was still being made")
+
+// makeLocked makes, keeps and prunes one backup; the caller holds making.
+func (s *BackupService) makeLocked(ctx context.Context, plan model.BackupPlan) (backup.Stored, error) {
 	file, err := backup.Seal(s.passphrase, func(w io.Writer) error {
 		_, err := s.dump(ctx, w)
 
@@ -215,7 +232,8 @@ func (s *BackupService) Delete(name string) error {
 // the installation's timezone, and says whether it did - which it did whenever
 // one was kept, even if an error comes with it. It is asked every minute, which
 // is what lets a schedule saved on the card apply at once: the framework's
-// scheduler takes its jobs once, when the process starts.
+// scheduler takes its jobs once, when the process starts. A minute whose backup
+// would have to wait for another is left out and says so; see making.
 func (s *BackupService) RunDue(ctx context.Context, at time.Time) (bool, error) {
 	plan, err := s.Plan(ctx)
 	if err != nil {
@@ -226,7 +244,16 @@ func (s *BackupService) RunDue(ctx context.Context, at time.Time) (bool, error) 
 		return false, nil
 	}
 
-	kept, err := s.Make(ctx)
+	if !s.enabled() {
+		return false, needsPassphrase()
+	}
+
+	if !s.making.TryLock() {
+		return false, errBackupUnderWay
+	}
+	defer s.making.Unlock()
+
+	kept, err := s.makeLocked(ctx, plan)
 
 	return kept.Name != "", err
 }

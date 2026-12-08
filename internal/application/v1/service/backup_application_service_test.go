@@ -158,6 +158,81 @@ func TestAScheduledBackupRunsInTheInstallationsZone(t *testing.T) {
 	}
 }
 
+// A scheduled backup that comes round while another is still being made is not
+// made, rather than queued behind it. The schedule is free text and asked every
+// minute, so one shorter than a backup takes queued one more run a minute behind
+// the lock, without bound and each a whole dump once its turn came: the database
+// read without pause, and one goroutine more every minute until a restart.
+func TestAScheduledBackupDueWhileOneIsBeingMadeIsNotQueued(t *testing.T) {
+	ctx := context.Background()
+	clock := time.Date(2026, 11, 19, 2, 0, 0, 0, time.UTC)
+
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+
+	dump := func(_ context.Context, w io.Writer) (int64, error) {
+		entered <- struct{}{}
+		<-release
+
+		_, err := io.WriteString(w, `{"format":"timepulse-backup"}`+"\n")
+
+		return 1, err
+	}
+
+	s := service.NewBackupService(newStubSettings(), dump, backup.NewDirectory(filepath.Join(t.TempDir(), "backups")),
+		backupPassphrase, func(context.Context) *time.Location { return time.UTC }).
+		WithClock(func() time.Time { return clock })
+
+	if _, err := s.SavePlan(ctx, model.BackupPlan{Schedule: "* * * * *", Keep: 7}); err != nil {
+		t.Fatalf("save the plan: %v", err)
+	}
+
+	type outcome struct {
+		made bool
+		err  error
+	}
+
+	run := func(at time.Time) chan outcome {
+		answered := make(chan outcome, 1)
+
+		go func() {
+			made, err := s.RunDue(ctx, at)
+			answered <- outcome{made, err}
+		}()
+
+		return answered
+	}
+
+	first := run(clock)
+	<-entered
+
+	second := run(clock.Add(time.Minute))
+	queued := false
+
+	select {
+	case got := <-second:
+		if got.made || got.err == nil {
+			t.Errorf("the minute after, while the first was being made: made %v (%v), "+
+				"want none made and a sentence saying why", got.made, got.err)
+		}
+	case <-time.After(2 * time.Second):
+		queued = true
+
+		t.Error("the minute after waited for the backup before it, so a schedule " +
+			"shorter than a backup queues one more run every minute")
+	}
+
+	close(release)
+
+	if got := <-first; !got.made || got.err != nil {
+		t.Errorf("the first backup: made %v (%v)", got.made, got.err)
+	}
+
+	if queued {
+		<-second
+	}
+}
+
 // stuckFolder keeps and lists backups as the directory on disk does, and
 // refuses to remove any: a file a scanner holds open, or a folder whose
 // permissions changed under the server.
