@@ -1227,6 +1227,8 @@
   "row.roleNameMissing": "Der Name fehlt, und daran wird die Zeile erkannt.",
   "row.startDate": "„{0}“ ist kein Beginn, den der Import versteht (JJJJ-MM-TT).",
   "row.systemRole": "„{0}“ ist eine Systemrolle, ihre Rechte lassen sich nicht ändern.",
+  "rowMenu.label": "Aktionen für {0}",
+  "rowMenu.plain": "Aktionen",
   "schedule.before": "Vor dem ersten Plan und ohne einen: {0} Std. von Montag bis Freitag, am Wochenende nichts.",
   "schedule.empty": "Noch kein Plan – von Montag bis Freitag gilt das Tagessoll.",
   "schedule.hint": "Wie viele Stunden jeder Wochentag von dir verlangt, für den Überstundensaldo. Ein Plan gilt ab dem Tag, den du wählst; die Wochen davor behalten den Plan, der damals galt.",

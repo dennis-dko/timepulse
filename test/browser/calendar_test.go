@@ -174,3 +174,73 @@ func TestAChosenDayOpensInAWindow(t *testing.T) {
 			p.visible("#calendar-day-card"), p.count(".form-overlay"))
 	}
 }
+
+// A key pressed on one of a day's row buttons is the button's: Enter on the
+// row's ⋯ opens its menu, and Enter on delete there asks whether to delete the
+// entry - neither opens it for correcting.
+//
+// The row answers Enter and Space itself, because a row is not a control the
+// browser would give a keyboard to - and it answered them from inside its own
+// buttons as well. Cancelling the key cancelled the button's press, so from the
+// keyboard every action in a day's row opened the entry instead.
+//
+// The day stands in a window, and Escape in the row's menu closes the menu and
+// nothing else: the window under it stays open.
+func TestADayRowsButtonsAnswerTheirOwnKeys(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	p.run("book an entry",
+		chromedp.Click(`.tab[data-view="timesheets"]`, chromedp.ByQuery),
+		chromedp.WaitVisible("#form-timesheet", chromedp.ByID),
+		chromedp.SetValue(`#form-timesheet input[name="durationHours"]`, "2", chromedp.ByQuery),
+		p.click(`#form-timesheet button[type="submit"]`),
+	)
+
+	p.run("open today in the calendar",
+		chromedp.Click(`.tab[data-view="calendar"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(".cal-day.has-entries", chromedp.ByQuery),
+		p.click(".cal-day.has-entries"),
+		chromedp.WaitVisible("#table-calendar-day tbody tr.clickable", chromedp.ByQuery),
+	)
+
+	const more = "#table-calendar-day tbody tr.clickable .row-more"
+	const menu = "#table-calendar-day tbody tr.clickable .row-menu"
+
+	p.run("open the row's menu from the keyboard",
+		chromedp.Focus(more, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Enter),
+	)
+	p.waitShown(menu)
+
+	p.run("leave the menu", chromedp.KeyEvent(kb.Escape))
+	p.waitGone(menu)
+
+	if !p.visible("#calendar-day-card") {
+		t.Fatal("Escape in the row's menu closed the day's window as well")
+	}
+
+	p.run("choose delete in the menu",
+		chromedp.KeyEvent(kb.Enter),
+		chromedp.KeyEvent(kb.End),
+		chromedp.KeyEvent(kb.Enter),
+	)
+
+	p.waitShown(".confirm-actions")
+
+	if p.visible("#form-timesheet") {
+		t.Error("Enter on the delete opened the entry for correcting as well")
+	}
+
+	// And on the row itself the key is still the row's.
+	p.run("keep the entry", p.click(`.confirm-actions button.secondary`))
+	p.waitGone(".confirm-actions")
+	p.run("press Enter on the row",
+		chromedp.Focus("#table-calendar-day tbody tr.clickable", chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Enter),
+	)
+
+	p.waitShown("#form-timesheet")
+}

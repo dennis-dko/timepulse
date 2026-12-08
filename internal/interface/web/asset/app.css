@@ -1057,7 +1057,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -1065,7 +1065,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item, .dock-clock,
-  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1083,7 +1083,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
-    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):hover {
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, :disabled)):hover {
     transform: translateY(-1px);
   }
 }
@@ -1097,7 +1097,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, :disabled)):active {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, :disabled)):active {
   transform: scale(0.97);
 }
 
@@ -1590,11 +1590,12 @@ table.claiming td.claims { min-width: var(--claim); }
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
 
-/* A row's actions stay words, tinted only under the pointer and while pressed.
-   As chips they stood edge to edge, and the accounts table outgrew its card by
-   28 pixels in the CI runner's faces - 20 still as compact chips with room
-   between them - where a table of ordinary data fits its card; decided on
-   2026-10-17. */
+/* A row's one action stays a word, tinted only under the pointer and while
+   pressed. As chips they stood edge to edge, and the accounts table outgrew its
+   card by 28 pixels in the CI runner's faces - 20 still as compact chips with
+   room between them - where a table of ordinary data fits its card; decided on
+   2026-10-17. Where a table's rows offer more than one, they are lines of the
+   row's menu instead, see .row-menu. */
 td.actions > button.link {
   --link-ground: transparent;
   font-weight: 500;
@@ -1938,27 +1939,48 @@ body:has(.form-overlay) { overflow: hidden; }
    its edges, over whatever card follows. */
 .export-scope { display: inline-flex; position: relative; }
 
-.export-menu {
+/* The glass both menus are drawn in, an export's and a row's. */
+.export-menu,
+.row-menu {
   backdrop-filter: blur(18px);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--glass-line);
   border-radius: 14px;
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
-  display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 6px;
+}
+
+.export-menu {
+  display: flex;
   left: 50%;
   min-width: 100%;
-  padding: 6px;
   position: absolute;
   top: calc(100% + 6px);
   transform: translateX(-50%);
   z-index: 12;
 }
 
+/* A row's actions behind its ⋯ - see foldRowActions. The menu is a popover, in
+   the top layer, so it stands over the card and past the edge of the table's
+   box; the browser would put it in the middle of the window, and the script
+   puts it under its ⋯ instead. Shown only while it is open, which a display of
+   its own written for every state would undo. */
+.row-menu {
+  color: var(--text);
+  inset: auto;
+  margin: 0;
+  min-width: 220px;
+  position: fixed;
+}
+
+.row-menu:popover-open { display: flex; }
+
 /* A line of the menu rather than a chip: what is offered in a list is chosen
    from it, and a row of tinted chips stacked in a menu read as buttons. */
-.export-menu > button.link {
+.export-menu > button.link,
+.row-menu > button.link {
   background: none;
   border-radius: 10px;
   color: var(--text);
@@ -1969,11 +1991,74 @@ body:has(.form-overlay) { overflow: hidden; }
   white-space: nowrap;
 }
 
-.export-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.export-menu > button.link:focus-visible,
+.row-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 @media (hover: hover) {
-  .export-menu > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .export-menu > button.link:hover,
+  .row-menu > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 }
+
+/* Each action with its mark before its word, and the word beginning in a
+   capital as a menu's lines do: the row wrote it small, as a word in running
+   text. The destructive one in its colour, apart from the rest. */
+.row-menu > button.link {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.row-menu > button.link.danger { color: var(--danger); }
+
+.row-menu > button.link > svg,
+.row-menu-blank {
+  fill: currentColor;
+  flex: none;
+  height: 17px;
+  opacity: 0.75;
+  width: 17px;
+}
+
+.row-menu-word { display: inline-block; }
+
+.row-menu-word::first-letter { text-transform: uppercase; }
+
+.row-menu-line {
+  background: var(--border);
+  height: 1px;
+  margin: 3px 8px;
+}
+
+/* The ⋯ itself: round, in the accent, and tinted while its menu is open, which
+   says whose menu it is. */
+td.actions > .row-more {
+  background: none;
+  border-radius: 50%;
+  color: var(--accent);
+  display: inline-grid;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  vertical-align: middle;
+  width: 30px;
+}
+
+td.actions > .row-more > svg {
+  fill: currentColor;
+  height: 18px;
+  width: 18px;
+}
+
+td.actions > .row-more[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+
+@media (hover: hover) {
+  td.actions > .row-more:hover {
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+    filter: none;
+  }
+}
+
+td.actions > .row-more:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 /* No box at all while there is nothing to count. An empty flex box is still a
    box the margins round it cannot collapse through, and it stood every card's
@@ -4847,11 +4932,14 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .dock-clock, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);
   }
+
+  /* As wide as it is now high, so it stays round under a finger. */
+  td.actions > .row-more { width: 44px; }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to

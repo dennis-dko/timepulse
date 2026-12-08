@@ -2533,6 +2533,9 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   // Before the rows go in, while they can still be read for delete buttons.
   const picking = prepareBulkDelete(tbody, rows);
 
+  const kept = rowMenuToKeep(tbody);
+  foldRowActions(rows);
+
   const table = tbody.closest('table');
   const pager = table ? pagerOf(table) : null;
 
@@ -2544,6 +2547,7 @@ function fillTable(tbody, rows, columnCount, emptyText) {
     pager.columnCount = columnCount + (picking ? 1 : 0);
     pager.emptyText = emptyText;
     showPage(table, pager);
+    reopenRowMenu(tbody, kept);
 
     return;
   }
@@ -2556,6 +2560,8 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   } else {
     tbody.append(...rows);
   }
+
+  reopenRowMenu(tbody, kept);
 
   // Only now, with the new rows in the document. The bar reads how many checkboxes
   // are ticked out of the table, so refreshing it before this line counted the rows
@@ -3674,6 +3680,7 @@ const THINGS = {
 function deleteButton({ label, path, message, after, ask, text, things }) {
   const button = el('button', {
     class: 'link danger',
+    'data-action': 'delete',
     text: text || t('action.delete', 'delete'),
     onclick: ask || (() => removeAfterConfirm(label, path, message, after)),
   });
@@ -3681,6 +3688,257 @@ function deleteButton({ label, path, message, after, ask, text, things }) {
   button.deletes = { label, path, message, after, things };
 
   return button;
+}
+
+/**
+ * The mark each row action carries in a row's menu, by its data-action, from the
+ * sprite in the document. An action without one is drawn with an empty place, so
+ * the words of a menu still start in one line.
+ */
+const ROW_ACTION_ICONS = {
+  edit: 'icon-action-edit',
+  view: 'icon-action-view',
+  'reset-password': 'icon-action-key',
+  'remove-second-factor': 'icon-action-factor',
+  managers: 'icon-action-managers',
+  access: 'icon-action-access',
+  complete: 'icon-action-complete',
+  archive: 'icon-action-archive',
+  history: 'icon-action-history',
+  download: 'icon-action-download',
+  delete: 'icon-action-delete',
+};
+
+/**
+ * Folds a table's row actions behind one ⋯ per row where its rows offer more than
+ * one - the maintainer's choice on 2026-12-07 of five drawn on the running page,
+ * C, everything in the menu. The accounts table's four actions stood as words
+ * wrapped over three lines, 250 pixels of every row; the ⋯ takes 30. A table whose
+ * rows offer one action keeps it as a word, which is hardly wider than the ⋯ and
+ * one press shorter.
+ *
+ * Decided per table rather than per row, so that a column holds one kind of
+ * control: a row of a folded table that offers one thing offers it behind its ⋯
+ * as well.
+ *
+ * The buttons are moved rather than copied, so each keeps its listeners, its
+ * data-action and, for the delete, the deletes the selection column reads off it:
+ * that column asks the row for its red button, and the button is still in the
+ * row. Driven by what the rows contain, like that column, so a table that grows
+ * a second action is folded without being told.
+ */
+function foldRowActions(rows) {
+  const cells = rows.map((row) => [...(row.cells ?? [])].find((cell) => cell.classList.contains('actions')))
+    .filter(Boolean);
+  const actionsOf = (cell) => [...cell.children].filter((node) => node.matches('button'));
+
+  if (!cells.some((cell) => actionsOf(cell).length > 1)) return;
+
+  for (const cell of cells) {
+    const actions = actionsOf(cell);
+    if (actions.length) cell.append(...rowMenu(cell.closest('tr'), actions));
+  }
+}
+
+/**
+ * A row's ⋯ and the menu it opens: the actions in the order the row offered them,
+ * the destructive one last and apart, each with its mark and its word. The menu
+ * stands in the top layer the page draws popovers in, over the card and past the
+ * edge of the table's box, which cut a menu under the last row in half.
+ *
+ * Named after the row, read off the delete where there is one - which already
+ * says the row in words, "Robin Keller <robin@example.com>" - so that a screen
+ * reader going down the column hears whose actions each ⋯ opens.
+ */
+function rowMenu(row, actions) {
+  const said = actions.find((button) => button.deletes)?.deletes.label
+    ?? cellsOf(row).find((cell) => !cell.classList.contains('actions'))?.textContent.trim();
+
+  const more = el('button', {
+    type: 'button',
+    class: 'row-more',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'aria-label': said ? fillIn(t('rowMenu.label', 'Actions for {0}'), [said]) : t('rowMenu.plain', 'Actions'),
+  }, spriteIcon('icon-row-more'));
+
+  const menu = el('div', { class: 'row-menu', role: 'menu', popover: 'manual', hidden: true });
+  const safe = actions.filter((button) => !button.classList.contains('danger'));
+  const dangerous = actions.filter((button) => button.classList.contains('danger'));
+
+  for (const button of [...safe, ...dangerous]) {
+    if (dangerous.includes(button) && menu.childElementCount && !menu.querySelector('.row-menu-line')) {
+      menu.append(el('div', { class: 'row-menu-line', role: 'separator' }));
+    }
+
+    const word = el('span', { class: 'row-menu-word' }, ...button.childNodes);
+    const mark = ROW_ACTION_ICONS[button.dataset.action];
+
+    button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    button.tabIndex = -1;
+    button.replaceChildren(mark ? spriteIcon(mark) : el('span', { class: 'row-menu-blank', 'aria-hidden': 'true' }), word);
+    menu.append(button);
+  }
+
+  more.addEventListener('click', () => {
+    if (rowMenuOpen?.menu === menu) closeRowMenu({ focus: true });
+    else openRowMenu(more, menu);
+  });
+
+  more.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+    e.preventDefault();
+    openRowMenu(more, menu, e.key === 'ArrowUp' ? -1 : 0);
+  });
+
+  menu.addEventListener('keydown', (e) => walkRowMenu(e, menu));
+
+  // Before the action's own listener, and so before whatever it opens: the menu
+  // goes and the focus goes back to the ⋯, so that a window or a confirmation
+  // the action opens takes the focus from there, and gives it back there.
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('[role="menuitem"]')) closeRowMenu({ focus: true });
+  }, true);
+
+  return [more, menu];
+}
+
+/** The row menu that is open, with the ⋯ that opened it, or null. */
+let rowMenuOpen = null;
+
+function openRowMenu(more, menu, index = 0, focus = true) {
+  closeRowMenu();
+
+  menu.hidden = false;
+  if (typeof menu.showPopover === 'function') menu.showPopover();
+  more.setAttribute('aria-expanded', 'true');
+  rowMenuOpen = { more, menu };
+  placeRowMenu();
+
+  if (focus) rowMenuItems(menu).at(index)?.focus({ preventScroll: true });
+}
+
+/**
+ * What a table's redraw needs to keep a row's menu open across it: the record the
+ * menu was for, and the action the focus was on. A table is drawn again whenever
+ * what it shows may have changed - an answer arriving, a change announced - and
+ * the menu went with the old rows, from under the pointer, and the focus with it
+ * to the page. A row with no record cannot be found again, and its menu closes.
+ */
+function rowMenuToKeep(tbody) {
+  if (!rowMenuOpen || !tbody.contains(rowMenuOpen.menu)) return null;
+
+  const { more, menu } = rowMenuOpen;
+  const record = more.closest('tr')?.dataset.record;
+  const focused = menu.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+
+  closeRowMenu();
+
+  return record ? { record, focused } : null;
+}
+
+/** Opens the menu of the redrawn row that rowMenuToKeep kept, where that row is on show. */
+function reopenRowMenu(tbody, kept) {
+  if (!kept) return;
+
+  const more = tbody.querySelector(`tr[data-record="${CSS.escape(kept.record)}"] .row-more`);
+  if (!more?.checkVisibility()) return;
+
+  const menu = more.nextElementSibling;
+  const index = rowMenuItems(menu).findIndex((item) => item.dataset.action === kept.focused);
+
+  openRowMenu(more, menu, Math.max(index, 0), kept.focused !== null);
+}
+
+/**
+ * Closes the row menu that is open. With focus, the focus goes back to its ⋯ -
+ * where it was in the menu, since an item that disappears leaves the focus on
+ * the page, and the next Tab would begin again at the top.
+ */
+function closeRowMenu({ focus = false } = {}) {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const inside = menu.contains(document.activeElement);
+
+  rowMenuOpen = null;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
+  menu.hidden = true;
+  more.setAttribute('aria-expanded', 'false');
+
+  if (focus && inside && more.isConnected) more.focus({ preventScroll: true });
+}
+
+function rowMenuItems(menu) {
+  return [...menu.querySelectorAll('[role="menuitem"]')];
+}
+
+/**
+ * Puts the open menu under its ⋯, its right edge on the ⋯'s, or over it where the
+ * window has no room below - and closes it once the ⋯ is out of sight, which a
+ * menu left standing in the top layer would no longer point at.
+ */
+function placeRowMenu() {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const at = more.isConnected && more.checkVisibility() ? more.getBoundingClientRect() : null;
+
+  if (!at || at.bottom < 0 || at.top > window.innerHeight) {
+    closeRowMenu();
+
+    return;
+  }
+
+  const gap = 6;
+  const margin = 8;
+  const below = at.bottom + gap + menu.offsetHeight <= window.innerHeight - margin
+    || at.top - gap - menu.offsetHeight < margin;
+
+  menu.style.top = `${below ? at.bottom + gap : at.top - gap - menu.offsetHeight}px`;
+  menu.style.left = `${Math.max(margin, Math.min(at.right - menu.offsetWidth, window.innerWidth - margin - menu.offsetWidth))}px`;
+}
+
+/**
+ * The keys of an open row menu: the arrows walk its items round, Home and End go
+ * to either end, Escape closes it back to its ⋯ and nothing else - a window under
+ * it stays open - and Tab closes it and walks on from the ⋯.
+ */
+function walkRowMenu(e, menu) {
+  const items = rowMenuItems(menu);
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+
+  if (to !== undefined) {
+    e.preventDefault();
+    items[(to + items.length) % items.length]?.focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeRowMenu({ focus: true });
+  } else if (e.key === 'Tab') {
+    closeRowMenu({ focus: true });
+  }
+}
+
+/**
+ * What every row menu shares, listened for once rather than per row: a table of
+ * a hundred rows would otherwise leave two hundred listeners on the document at
+ * every redraw. A press anywhere but on the menu and its ⋯ closes it, and the
+ * menu follows its ⋯ while the page or a table's box scrolls.
+ */
+function wireRowMenus() {
+  document.addEventListener('pointerdown', (e) => {
+    if (rowMenuOpen && !rowMenuOpen.menu.contains(e.target) && !rowMenuOpen.more.contains(e.target)) {
+      closeRowMenu();
+    }
+  }, true);
+
+  for (const event of ['scroll', 'resize']) {
+    window.addEventListener(event, () => requestAnimationFrame(placeRowMenu), { capture: true, passive: true });
+  }
 }
 
 /** Fills a <select> with options, preserving the current selection if possible. */
@@ -7000,6 +7258,7 @@ async function loadRoles() {
     if (can('roles:write')) {
       actions.append(el('button', {
         class: 'link',
+        'data-action': shipped ? 'view' : 'edit',
         text: shipped ? t('action.view', 'view') : t('action.edit', 'edit'),
         onclick: () => editRole(role),
       }));
@@ -7291,6 +7550,7 @@ async function loadProjects() {
     if (can('projects:write') && p.status === 'active') {
       actions.append(el('button', {
         class: 'link',
+        'data-action': 'complete',
         text: t('action.complete', 'complete'),
         onclick: () => patch(`/projects/${p.id}`, { status: 'completed' }, t('msg.projectCompleted', 'Project completed'), refreshAll),
       }));
@@ -7299,6 +7559,7 @@ async function loadProjects() {
     if (can('projects:archive') && p.status === 'completed') {
       actions.append(el('button', {
         class: 'link',
+        'data-action': 'archive',
         text: t('action.archive', 'archive'),
         onclick: () => post(`/projects/${p.id}/archive`, null, t('msg.projectArchived', 'Project archived'), refreshAll),
       }));
@@ -8087,6 +8348,7 @@ function timesheetActions(entry) {
   if (mayEdit) {
     actions.append(el('button', {
       class: 'link',
+      'data-action': 'edit',
       text: t('action.edit', 'edit'),
       onclick: () => editTimesheet(entry, { backTo: '#entries-card' }),
     }));
@@ -9076,9 +9338,11 @@ function showCalendarDay(iso, entries) {
       });
 
       // Reachable without a mouse, since a row is not a control the browser
-      // would have given a keyboard behaviour to.
+      // would have given a keyboard behaviour to. Only on the row itself: a key
+      // on one of its buttons is the button's, and cancelling it here cancelled
+      // the press, so Enter on "delete" opened the entry instead.
       row.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return;
 
         e.preventDefault();
         editTimesheet(entry);
@@ -10292,7 +10556,7 @@ function actNotice(notice) {
 
 /** What can be done with a day: correct it, and take back what was recorded. */
 function workDayActions(day) {
-  const correct = el('button', { type: 'button', class: 'link', text: t('action.edit', 'edit') });
+  const correct = el('button', { type: 'button', class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit') });
   correct.addEventListener('click', () => fillTheWorkDayForm(day));
 
   if (!day.recorded) return [correct];
@@ -22874,7 +23138,7 @@ function wireShortcuts() {
  */
 function shortcutsMayAct(target) {
   if (!$('#login-screen').hidden) return false;
-  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen()) return false;
+  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen() || rowMenuOpen) return false;
 
   return !target?.closest?.('input, textarea, select') && !target?.isContentEditable;
 }
@@ -23133,6 +23397,9 @@ function viewTheReaderMayHave(name) {
 
 function switchView(name) {
   name = viewTheReaderMayHave(name);
+
+  // In the top layer, where the screen it belonged to going away would leave it.
+  closeRowMenu();
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
@@ -24020,6 +24287,7 @@ async function init() {
   wireAppearanceCard();
   wireShortcuts();
   wireShortcutsCard();
+  wireRowMenus();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,
