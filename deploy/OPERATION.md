@@ -1802,4 +1802,4 @@ mistakes it for a configured installation.
 | Saving the database connection appears to do nothing | it applies at the next start, on purpose | restart |
 | Every page load feels slow after an upgrade | assets are revalidated, not re-sent — check that your proxy is not stripping `ETag` or `If-None-Match` | |
 | A directory run refuses with a ratio message | more accounts would be deleted than the guard allows | check the base DN and the filter first. That message is almost always right |
-| The version in `/.well-known/health` disagrees with the footer | you are on a build from before this was fixed | the footer was always right |
+| The `app_version` of the `app_info` metric disagrees with the footer | you are on a build from before this was fixed | the footer was always right; `/.well-known/health` names no version at all |

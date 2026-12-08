@@ -497,13 +497,13 @@ func main() {
 	// place before there is anything to configure.
 	makeSQLiteWait()
 
-	// The build's own version, where GoFr will look for it. GoFr puts APP_VERSION
-	// into the body of /.well-known/health, and the only place that variable was
-	// ever set is configs/.env, which ships "0.0.1" and is baked into the image -
-	// so every release answered a monitoring check with 0.0.1 while its footer
-	// correctly said v1.2.3. Exported rather than passed, because GoFr reads it
-	// from its configuration and lets the real environment win over the file, the
-	// same lever ApplyDatasource uses.
+	// The build's own version, where GoFr will look for it. GoFr labels its
+	// app_info metric with APP_VERSION, which is where monitoring reads the
+	// running build from; set in configs/.env instead, as it once was, it was a
+	// constant, and every release reported 0.0.1 while its footer said the
+	// version that had been built. Exported rather than passed, because GoFr
+	// reads it from its configuration and lets the real environment win over the
+	// file, the same lever ApplyDatasource uses.
 	if err := os.Setenv("APP_VERSION", version); err != nil {
 		die(restoreOutput, "cannot publish the build version: %v", err)
 	}
