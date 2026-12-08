@@ -2533,6 +2533,9 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   // Before the rows go in, while they can still be read for delete buttons.
   const picking = prepareBulkDelete(tbody, rows);
 
+  const kept = rowMenuToKeep(tbody);
+  foldRowActions(rows);
+
   const table = tbody.closest('table');
   const pager = table ? pagerOf(table) : null;
 
@@ -2544,6 +2547,7 @@ function fillTable(tbody, rows, columnCount, emptyText) {
     pager.columnCount = columnCount + (picking ? 1 : 0);
     pager.emptyText = emptyText;
     showPage(table, pager);
+    reopenRowMenu(tbody, kept);
 
     return;
   }
@@ -2556,6 +2560,8 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   } else {
     tbody.append(...rows);
   }
+
+  reopenRowMenu(tbody, kept);
 
   // Only now, with the new rows in the document. The bar reads how many checkboxes
   // are ticked out of the table, so refreshing it before this line counted the rows
@@ -3181,6 +3187,7 @@ function ensurePagerControls(table, pager) {
       choice ? el('label', {}, el('span', { class: 'pager-choice-label' }), choice) : null);
 
     anchor.before(pager.tools);
+    markShortcutKeys(pager.tools);
   }
 
   if (!pager.nav) {
@@ -3674,6 +3681,7 @@ const THINGS = {
 function deleteButton({ label, path, message, after, ask, text, things }) {
   const button = el('button', {
     class: 'link danger',
+    'data-action': 'delete',
     text: text || t('action.delete', 'delete'),
     onclick: ask || (() => removeAfterConfirm(label, path, message, after)),
   });
@@ -3681,6 +3689,257 @@ function deleteButton({ label, path, message, after, ask, text, things }) {
   button.deletes = { label, path, message, after, things };
 
   return button;
+}
+
+/**
+ * The mark each row action carries in a row's menu, by its data-action, from the
+ * sprite in the document. An action without one is drawn with an empty place, so
+ * the words of a menu still start in one line.
+ */
+const ROW_ACTION_ICONS = {
+  edit: 'icon-action-edit',
+  view: 'icon-action-view',
+  'reset-password': 'icon-action-key',
+  'remove-second-factor': 'icon-action-factor',
+  managers: 'icon-action-managers',
+  access: 'icon-action-access',
+  complete: 'icon-action-complete',
+  archive: 'icon-action-archive',
+  history: 'icon-action-history',
+  download: 'icon-action-download',
+  delete: 'icon-action-delete',
+};
+
+/**
+ * Folds a table's row actions behind one ⋯ per row where its rows offer more than
+ * one - the maintainer's choice on 2026-12-07 of five drawn on the running page,
+ * C, everything in the menu. The accounts table's four actions stood as words
+ * wrapped over three lines, 250 pixels of every row; the ⋯ takes 30. A table whose
+ * rows offer one action keeps it as a word, which is hardly wider than the ⋯ and
+ * one press shorter.
+ *
+ * Decided per table rather than per row, so that a column holds one kind of
+ * control: a row of a folded table that offers one thing offers it behind its ⋯
+ * as well.
+ *
+ * The buttons are moved rather than copied, so each keeps its listeners, its
+ * data-action and, for the delete, the deletes the selection column reads off it:
+ * that column asks the row for its red button, and the button is still in the
+ * row. Driven by what the rows contain, like that column, so a table that grows
+ * a second action is folded without being told.
+ */
+function foldRowActions(rows) {
+  const cells = rows.map((row) => [...(row.cells ?? [])].find((cell) => cell.classList.contains('actions')))
+    .filter(Boolean);
+  const actionsOf = (cell) => [...cell.children].filter((node) => node.matches('button'));
+
+  if (!cells.some((cell) => actionsOf(cell).length > 1)) return;
+
+  for (const cell of cells) {
+    const actions = actionsOf(cell);
+    if (actions.length) cell.append(...rowMenu(cell.closest('tr'), actions));
+  }
+}
+
+/**
+ * A row's ⋯ and the menu it opens: the actions in the order the row offered them,
+ * the destructive one last and apart, each with its mark and its word. The menu
+ * stands in the top layer the page draws popovers in, over the card and past the
+ * edge of the table's box, which cut a menu under the last row in half.
+ *
+ * Named after the row, read off the delete where there is one - which already
+ * says the row in words, "Robin Keller <robin@example.com>" - so that a screen
+ * reader going down the column hears whose actions each ⋯ opens.
+ */
+function rowMenu(row, actions) {
+  const said = actions.find((button) => button.deletes)?.deletes.label
+    ?? cellsOf(row).find((cell) => !cell.classList.contains('actions'))?.textContent.trim();
+
+  const more = el('button', {
+    type: 'button',
+    class: 'row-more',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'aria-label': said ? fillIn(t('rowMenu.label', 'Actions for {0}'), [said]) : t('rowMenu.plain', 'Actions'),
+  }, spriteIcon('icon-row-more'));
+
+  const menu = el('div', { class: 'row-menu', role: 'menu', popover: 'manual', hidden: true });
+  const safe = actions.filter((button) => !button.classList.contains('danger'));
+  const dangerous = actions.filter((button) => button.classList.contains('danger'));
+
+  for (const button of [...safe, ...dangerous]) {
+    if (dangerous.includes(button) && menu.childElementCount && !menu.querySelector('.row-menu-line')) {
+      menu.append(el('div', { class: 'row-menu-line', role: 'separator' }));
+    }
+
+    const word = el('span', { class: 'row-menu-word' }, ...button.childNodes);
+    const mark = ROW_ACTION_ICONS[button.dataset.action];
+
+    button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    button.tabIndex = -1;
+    button.replaceChildren(mark ? spriteIcon(mark) : el('span', { class: 'row-menu-blank', 'aria-hidden': 'true' }), word);
+    menu.append(button);
+  }
+
+  more.addEventListener('click', () => {
+    if (rowMenuOpen?.menu === menu) closeRowMenu({ focus: true });
+    else openRowMenu(more, menu);
+  });
+
+  more.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+    e.preventDefault();
+    openRowMenu(more, menu, e.key === 'ArrowUp' ? -1 : 0);
+  });
+
+  menu.addEventListener('keydown', (e) => walkRowMenu(e, menu));
+
+  // Before the action's own listener, and so before whatever it opens: the menu
+  // goes and the focus goes back to the ⋯, so that a window or a confirmation
+  // the action opens takes the focus from there, and gives it back there.
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('[role="menuitem"]')) closeRowMenu({ focus: true });
+  }, true);
+
+  return [more, menu];
+}
+
+/** The row menu that is open, with the ⋯ that opened it, or null. */
+let rowMenuOpen = null;
+
+function openRowMenu(more, menu, index = 0, focus = true) {
+  closeRowMenu();
+
+  menu.hidden = false;
+  if (typeof menu.showPopover === 'function') menu.showPopover();
+  more.setAttribute('aria-expanded', 'true');
+  rowMenuOpen = { more, menu };
+  placeRowMenu();
+
+  if (focus) rowMenuItems(menu).at(index)?.focus({ preventScroll: true });
+}
+
+/**
+ * What a table's redraw needs to keep a row's menu open across it: the record the
+ * menu was for, and the action the focus was on. A table is drawn again whenever
+ * what it shows may have changed - an answer arriving, a change announced - and
+ * the menu went with the old rows, from under the pointer, and the focus with it
+ * to the page. A row with no record cannot be found again, and its menu closes.
+ */
+function rowMenuToKeep(tbody) {
+  if (!rowMenuOpen || !tbody.contains(rowMenuOpen.menu)) return null;
+
+  const { more, menu } = rowMenuOpen;
+  const record = more.closest('tr')?.dataset.record;
+  const focused = menu.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+
+  closeRowMenu();
+
+  return record ? { record, focused } : null;
+}
+
+/** Opens the menu of the redrawn row that rowMenuToKeep kept, where that row is on show. */
+function reopenRowMenu(tbody, kept) {
+  if (!kept) return;
+
+  const more = tbody.querySelector(`tr[data-record="${CSS.escape(kept.record)}"] .row-more`);
+  if (!more?.checkVisibility()) return;
+
+  const menu = more.nextElementSibling;
+  const index = rowMenuItems(menu).findIndex((item) => item.dataset.action === kept.focused);
+
+  openRowMenu(more, menu, Math.max(index, 0), kept.focused !== null);
+}
+
+/**
+ * Closes the row menu that is open. With focus, the focus goes back to its ⋯ -
+ * where it was in the menu, since an item that disappears leaves the focus on
+ * the page, and the next Tab would begin again at the top.
+ */
+function closeRowMenu({ focus = false } = {}) {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const inside = menu.contains(document.activeElement);
+
+  rowMenuOpen = null;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
+  menu.hidden = true;
+  more.setAttribute('aria-expanded', 'false');
+
+  if (focus && inside && more.isConnected) more.focus({ preventScroll: true });
+}
+
+function rowMenuItems(menu) {
+  return [...menu.querySelectorAll('[role="menuitem"]')];
+}
+
+/**
+ * Puts the open menu under its ⋯, its right edge on the ⋯'s, or over it where the
+ * window has no room below - and closes it once the ⋯ is out of sight, which a
+ * menu left standing in the top layer would no longer point at.
+ */
+function placeRowMenu() {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const at = more.isConnected && more.checkVisibility() ? more.getBoundingClientRect() : null;
+
+  if (!at || at.bottom < 0 || at.top > window.innerHeight) {
+    closeRowMenu();
+
+    return;
+  }
+
+  const gap = 6;
+  const margin = 8;
+  const below = at.bottom + gap + menu.offsetHeight <= window.innerHeight - margin
+    || at.top - gap - menu.offsetHeight < margin;
+
+  menu.style.top = `${below ? at.bottom + gap : at.top - gap - menu.offsetHeight}px`;
+  menu.style.left = `${Math.max(margin, Math.min(at.right - menu.offsetWidth, window.innerWidth - margin - menu.offsetWidth))}px`;
+}
+
+/**
+ * The keys of an open row menu: the arrows walk its items round, Home and End go
+ * to either end, Escape closes it back to its ⋯ and nothing else - a window under
+ * it stays open - and Tab closes it and walks on from the ⋯.
+ */
+function walkRowMenu(e, menu) {
+  const items = rowMenuItems(menu);
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+
+  if (to !== undefined) {
+    e.preventDefault();
+    items[(to + items.length) % items.length]?.focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeRowMenu({ focus: true });
+  } else if (e.key === 'Tab') {
+    closeRowMenu({ focus: true });
+  }
+}
+
+/**
+ * What every row menu shares, listened for once rather than per row: a table of
+ * a hundred rows would otherwise leave two hundred listeners on the document at
+ * every redraw. A press anywhere but on the menu and its ⋯ closes it, and the
+ * menu follows its ⋯ while the page or a table's box scrolls.
+ */
+function wireRowMenus() {
+  document.addEventListener('pointerdown', (e) => {
+    if (rowMenuOpen && !rowMenuOpen.menu.contains(e.target) && !rowMenuOpen.more.contains(e.target)) {
+      closeRowMenu();
+    }
+  }, true);
+
+  for (const event of ['scroll', 'resize']) {
+    window.addEventListener(event, () => requestAnimationFrame(placeRowMenu), { capture: true, passive: true });
+  }
 }
 
 /** Fills a <select> with options, preserving the current selection if possible. */
@@ -6814,7 +7073,7 @@ function openFormPopup(form, giveUp) {
   // inside the stopwatch's card and are no card of their own.
   const madeACard = !form.classList.contains('card');
   if (madeACard) form.classList.add('card');
-  const overlay = el('div', { class: 'overlay form-overlay' }, holder);
+  const overlay = el('div', { class: 'overlay form-overlay', 'data-escape': '' }, holder);
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
 
@@ -7000,6 +7259,7 @@ async function loadRoles() {
     if (can('roles:write')) {
       actions.append(el('button', {
         class: 'link',
+        'data-action': shipped ? 'view' : 'edit',
         text: shipped ? t('action.view', 'view') : t('action.edit', 'edit'),
         onclick: () => editRole(role),
       }));
@@ -7291,6 +7551,7 @@ async function loadProjects() {
     if (can('projects:write') && p.status === 'active') {
       actions.append(el('button', {
         class: 'link',
+        'data-action': 'complete',
         text: t('action.complete', 'complete'),
         onclick: () => patch(`/projects/${p.id}`, { status: 'completed' }, t('msg.projectCompleted', 'Project completed'), refreshAll),
       }));
@@ -7299,6 +7560,7 @@ async function loadProjects() {
     if (can('projects:archive') && p.status === 'completed') {
       actions.append(el('button', {
         class: 'link',
+        'data-action': 'archive',
         text: t('action.archive', 'archive'),
         onclick: () => post(`/projects/${p.id}/archive`, null, t('msg.projectArchived', 'Project archived'), refreshAll),
       }));
@@ -8087,6 +8349,7 @@ function timesheetActions(entry) {
   if (mayEdit) {
     actions.append(el('button', {
       class: 'link',
+      'data-action': 'edit',
       text: t('action.edit', 'edit'),
       onclick: () => editTimesheet(entry, { backTo: '#entries-card' }),
     }));
@@ -8156,7 +8419,7 @@ async function showEntryHistory(entry) {
     el('h2', { text: fillIn(t('history.title', 'Earlier versions of the entry from {0}'), [fmtDate(entry.date)]) }),
     body);
 
-  const overlay = el('div', { class: 'overlay history-overlay' }, card);
+  const overlay = el('div', { class: 'overlay history-overlay', 'data-escape': '' }, card);
 
   const onKey = (event) => {
     if (event.key === 'Escape') close();
@@ -9076,9 +9339,11 @@ function showCalendarDay(iso, entries) {
       });
 
       // Reachable without a mouse, since a row is not a control the browser
-      // would have given a keyboard behaviour to.
+      // would have given a keyboard behaviour to. Only on the row itself: a key
+      // on one of its buttons is the button's, and cancelling it here cancelled
+      // the press, so Enter on "delete" opened the entry instead.
       row.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return;
 
         e.preventDefault();
         editTimesheet(entry);
@@ -9992,6 +10257,7 @@ function wireTokens() {
 
   $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
   pressBeside($('#token-secret'), forgetTheTokenValue);
+  $('#token-secret').dataset.escape = '';
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
@@ -10292,7 +10558,7 @@ function actNotice(notice) {
 
 /** What can be done with a day: correct it, and take back what was recorded. */
 function workDayActions(day) {
-  const correct = el('button', { type: 'button', class: 'link', text: t('action.edit', 'edit') });
+  const correct = el('button', { type: 'button', class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit') });
   correct.addEventListener('click', () => fillTheWorkDayForm(day));
 
   if (!day.recorded) return [correct];
@@ -12251,7 +12517,7 @@ function confirmDialog({
       if (field.hint) card.append(el('p', { class: 'muted', text: field.hint }));
     }
 
-    const overlay = el('div', { class: 'overlay confirm-overlay' }, card);
+    const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
     const close = (answer) => {
       document.removeEventListener('keydown', onKey);
@@ -18523,6 +18789,8 @@ const importDialogOpeners = new WeakMap();
 function wireImportDialog(dialog, giveUp) {
   if (!dialog) return;
 
+  dialog.dataset.escape = '';
+
   dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
   pressBeside(dialog, giveUp);
 
@@ -22772,7 +23040,9 @@ const PERIOD_STEPS = [
  *
  * `press` is what KeyboardEvent.key says, a letter in lower case; `keys` is what
  * the legend draws; `marks` names the controls that carry a key as
- * aria-keyshortcuts, so that a screen reader says it beside them.
+ * aria-keyshortcuts, so that a screen reader says it beside them; `caps` names
+ * what the key would act on now, each with the key its cap shows - see the key
+ * caps below.
  */
 const SHORTCUTS = [
   {
@@ -22782,6 +23052,7 @@ const SHORTCUTS = [
   },
   {
     press: ['0'], keys: ['0'], marks: [['#app-title', '0']],
+    caps: () => [[$('#app-title'), '0']],
     what: () => t('welcome.goTo', 'Welcome page'),
     act: () => {
       switchView('welcome');
@@ -22790,20 +23061,24 @@ const SHORTCUTS = [
   },
   {
     press: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], places: true,
+    caps: () => offeredPlaces().slice(0, 9).map((tab, i) => [tab, String(i + 1)]),
     act: (key) => goToPlace(Number(key)),
   },
   {
     press: ['n'], keys: ['N'],
+    caps: () => [[$('#booking-title'), 'N']],
     what: () => t('ts.book', 'Book time'),
     act: beginABooking,
   },
   {
     press: ['s'], keys: ['S'], marks: [['#timer-start, #timer-stop, #dock-clock', 'S']],
+    caps: () => $$('#timer-start, #timer-stop, #dock-clock').map((node) => [node, 'S']),
     what: () => t('keys.clock', 'Open the stopwatch, then start it, or stop it and book'),
     act: pressTheClockKey,
   },
   {
     press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
+    caps: () => [[searchForTheSlash(), '/']],
     what: () => t('keys.search', 'Search on this screen'),
     act: searchThisScreen,
   },
@@ -22813,23 +23088,39 @@ const SHORTCUTS = [
       [PERIOD_STEPS.map((row) => row[0]).join(', '), 'ArrowLeft'],
       [PERIOD_STEPS.map((row) => row[1]).join(', '), 'ArrowRight'],
     ],
+    caps: () => (document.activeElement?.closest('.table-wrap') ? []
+      : [[periodStep(0), '←'], [periodStep(1), '→']]),
     what: () => t('keys.period', 'The week, month or year before or after'),
     act: turnThePeriod,
   },
   {
     press: ['t'], keys: ['T'], marks: [['#week-today, #calendar-today', 'T']],
+    caps: () => [[periodStep(2), 'T']],
     what: () => t('keys.today', 'Back to this week or month'),
     act: () => pressAPeriodStep(2),
   },
   {
-    chord: true, keys: () => [APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl'), 'S'],
+    chord: true, keys: () => [controlKey(), 'S'],
+    // Blue, as the one key that works with Ctrl held.
+    caps: () => [[defaultSubmit(formInHand(document.activeElement)),
+      APPLE_KEYBOARD ? '⌘S' : `${controlKey()}+S`, true]],
     what: () => t('keys.save', 'Save the form you are in'),
   },
   {
     chord: true, keys: ['Esc'],
+    caps: () => [[closedByEscape(), 'Esc']],
     what: () => t('keys.close', 'Close a window, a menu or the tour'),
   },
+  {
+    chord: true, keys: () => [controlKey()],
+    what: () => t('keys.held', 'Held a moment: shows the keys on the controls'),
+  },
 ];
+
+/** What the legend and the caps call the key that saves: Ctrl, or ⌘ on an Apple keyboard. */
+function controlKey() {
+  return APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
+}
 
 /** Whether the keyboard is an Apple one, whose Command key saves where Ctrl does on any other. */
 const APPLE_KEYBOARD = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
@@ -22874,7 +23165,7 @@ function wireShortcuts() {
  */
 function shortcutsMayAct(target) {
   if (!$('#login-screen').hidden) return false;
-  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen()) return false;
+  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen() || rowMenuOpen) return false;
 
   return !target?.closest?.('input, textarea, select') && !target?.isContentEditable;
 }
@@ -22898,8 +23189,7 @@ function saveTheFormInHand(target) {
   if (form) {
     form.requestSubmit();
   } else {
-    const control = APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
-    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [control]), 'info');
+    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [controlKey()]), 'info');
   }
 }
 
@@ -22913,17 +23203,21 @@ function saveTheFormInHand(target) {
  * that could each be meant are neither.
  */
 function formInHand(target) {
-  const savable = (form) => [...form.elements].some((control) => control.type === 'submit');
   const over = topmostOverlay();
   const focused = target?.closest?.('form');
 
-  if (focused && (!over || over.contains(focused))) return savable(focused) ? focused : null;
+  if (focused && (!over || over.contains(focused))) return defaultSubmit(focused) ? focused : null;
 
   const onNothing = !target || target === document.body || target === document.documentElement;
   const candidates = over ? $$('form', over) : (onNothing ? $$('form').filter(beingEdited) : []);
-  const shown = candidates.filter((form) => savable(form) && form.checkVisibility());
+  const shown = candidates.filter((form) => defaultSubmit(form) && form.checkVisibility());
 
   return shown.length === 1 ? shown[0] : null;
+}
+
+/** A form's default button, its first submit button - the one Enter in a field presses - or null. */
+function defaultSubmit(form) {
+  return form ? [...form.elements].find((control) => control.type === 'submit') ?? null : null;
 }
 
 /** The places the navigation offers this reader, in its order, which a digit counts in. */
@@ -22991,13 +23285,7 @@ function pressTheClockKey() {
  * and a search held back by a right is never one.
  */
 function searchThisScreen() {
-  const view = $('.view:not([hidden])');
-  if (!view) return false;
-
-  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
-  const field = fields.find((node) => node.checkVisibility())
-    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])')
-      && !(viewingFor && node.closest('[data-own-only]')));
+  const field = searchForTheSlash();
   if (!field) return false;
 
   openTheTabOf(field);
@@ -23006,6 +23294,19 @@ function searchThisScreen() {
   field.scrollIntoView({ block: 'center' });
 
   return true;
+}
+
+/** The search searchThisScreen puts the focus in, or null. */
+function searchForTheSlash() {
+  const view = $('.view:not([hidden])');
+  if (!view) return null;
+
+  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
+
+  return fields.find((node) => node.checkVisibility())
+    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])')
+      && !(viewingFor && node.closest('[data-own-only]')))
+    ?? null;
 }
 
 /**
@@ -23020,12 +23321,17 @@ function turnThePeriod(key, target) {
 
 /** Presses the period button of the given column of PERIOD_STEPS that is on show. */
 function pressAPeriodStep(column) {
-  const button = PERIOD_STEPS.map((row) => row[column] && $(row[column]))
-    .find((node) => node?.checkVisibility() && !node.disabled);
+  const button = periodStep(column);
 
   button?.click();
 
   return Boolean(button);
+}
+
+/** The period button of the given column of PERIOD_STEPS that is on show, or null. */
+function periodStep(column) {
+  return PERIOD_STEPS.map((row) => row[column] && $(row[column]))
+    .find((node) => node?.checkVisibility() && !node.disabled) ?? null;
 }
 
 /** Per account, as the way of booking is, so two people sharing a browser keep their own. */
@@ -23054,10 +23360,7 @@ function drawShortcuts() {
   for (const node of $$('[aria-keyshortcuts]')) node.removeAttribute('aria-keyshortcuts');
 
   if (on) {
-    for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
-      for (const node of $$(selector)) node.setAttribute('aria-keyshortcuts', key);
-    }
-
+    markShortcutKeys(document);
     places.forEach((tab, i) => tab.setAttribute('aria-keyshortcuts', String(i + 1)));
   }
 
@@ -23074,10 +23377,29 @@ function drawShortcuts() {
     el('dd', { text: what }))));
 
   const form = $('#shortcuts-card');
-  if (form && !beingEdited(form)) form.elements.singleKeys.checked = on;
+
+  if (form && !beingEdited(form)) {
+    form.elements.singleKeys.checked = on;
+    form.elements.keyCapsAlways.checked = keyCapsAlways();
+  }
+
+  applyKeyCaps();
 }
 
-/** Keeps the legend card's switch when the card is saved, as every setting is kept. */
+/**
+ * Marks every control under root that a key of its own acts on, while those keys
+ * act. The legend marks the whole document; a control made after it - a table's
+ * search, grown at its eleventh row - is marked where it is made.
+ */
+function markShortcutKeys(root) {
+  if (!singleKeysOn()) return;
+
+  for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
+    for (const node of $$(selector, root)) node.setAttribute('aria-keyshortcuts', key);
+  }
+}
+
+/** Keeps the legend card's switches when the card is saved, as every setting is kept. */
 function wireShortcutsCard() {
   const form = $('#shortcuts-card');
   if (!form) return;
@@ -23086,12 +23408,234 @@ function wireShortcutsCard() {
     event.preventDefault();
 
     const on = form.elements.singleKeys.checked;
+    const always = form.elements.keyCapsAlways.checked;
 
     saveForm(form, async () => {
       if (on) localStorage.removeItem(shortcutsKey());
       else localStorage.setItem(shortcutsKey(), 'off');
+
+      if (always) localStorage.setItem(keyCapsKey(), 'always');
+      else localStorage.removeItem(keyCapsKey());
     }, t('keys.saved', 'Keyboard shortcuts saved'), drawShortcuts);
   });
+}
+
+// ---------------------------------------------------------------- key caps
+
+/**
+ * The keys on the controls - asked for by the maintainer on 2026-12-07 with the
+ * legend, and chosen from pictures of them over the real screens: each key in a
+ * cap at the corner of what it acts on, over everything, while Ctrl is held, and
+ * always for whoever switches that on at the legend.
+ *
+ * Held is Ctrl alone for 0.3 seconds, because a cap that came up on the way to
+ * Ctrl+C would flash at every copy - ⌘ on an Apple keyboard, which saves there.
+ * Let go, the caps stay until the next key or press, because the keys they show
+ * are pressed without it: Ctrl and a digit is the browser's tab, which no
+ * browser leaves to a page.
+ *
+ * A cap stands on what its key would act on now, as the row of SHORTCUTS that
+ * knows says - the search a slash goes to, the form Ctrl+S saves, the window
+ * Escape closes - and only where that can be seen and pressed: nothing under a
+ * window, scrolled away or behind a tab. Where the keys of a single character
+ * are switched off, or would not act, Ctrl+S and Escape are all there is.
+ * "Always" shows none on a screen worked with a finger, which has no keys.
+ *
+ * Drawn for the eye alone: assistive technology hears each key beside its
+ * control from aria-keyshortcuts.
+ */
+const keyCaps = { always: false, shown: false, timer: 0, frame: 0, watching: null };
+
+/**
+ * FINGER_ONLY is a screen worked with a finger, where "always" shows no keys.
+ * Only applyKeyCaps reads it, because it acts on what it reads: in Chromium a
+ * read of an object's matches between a change and its event takes the event
+ * away (measured), so anything else that wants to know asks matchMedia for an
+ * object of its own.
+ */
+const FINGER_ONLY = matchMedia('(hover: none) and (pointer: coarse)');
+
+/** Per account, as the keys of a single character are. */
+function keyCapsKey() {
+  return `timepulse_key_caps_${me.user?.id ?? 0}`;
+}
+
+/** Whether the account asked at the legend for the keys to stand on the controls always. */
+function keyCapsAlways() {
+  try {
+    return localStorage.getItem(keyCapsKey()) === 'always';
+  } catch {
+    return false;
+  }
+}
+
+/** Puts the keys on the controls for good, or takes them away until Ctrl is held. */
+function applyKeyCaps() {
+  keyCaps.always = keyCapsAlways() && !FINGER_ONLY.matches;
+
+  if (keyCaps.always) showKeyCaps();
+  else hideKeyCaps();
+}
+
+function showKeyCaps() {
+  keyCaps.shown = true;
+
+  // Whatever changes on the screen may move what a cap stands on, or put a new
+  // one up; the caps' own drawing is no such change.
+  keyCaps.watching ??= new MutationObserver((records) => {
+    if (!records.every((record) => $('#key-caps')?.contains(record.target))) placeKeyCapsSoon();
+  });
+  keyCaps.watching.observe(document.body, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled'],
+  });
+
+  drawKeyCaps();
+}
+
+function hideKeyCaps() {
+  keyCaps.shown = false;
+  keyCaps.watching?.disconnect();
+  cancelAnimationFrame(keyCaps.frame);
+  keyCaps.frame = 0;
+  $('#key-caps')?.replaceChildren();
+}
+
+/** Takes away the caps a held Ctrl brought up, and one on its way; the ones shown always stay. */
+function letGoOfKeyCaps() {
+  clearTimeout(keyCaps.timer);
+  keyCaps.timer = 0;
+
+  if (!keyCaps.always) hideKeyCaps();
+}
+
+/** Draws the caps again at the next frame, once, however much moved before it. */
+function placeKeyCapsSoon() {
+  if (keyCaps.shown && !keyCaps.frame) keyCaps.frame = requestAnimationFrame(drawKeyCaps);
+}
+
+function drawKeyCaps() {
+  keyCaps.frame = 0;
+
+  const layer = $('#key-caps');
+  if (!layer) return;
+
+  const caps = keyCaps.shown ? keyCapsInSight() : [];
+  const drawn = caps.map(([, key, withControl]) => el('span', {
+    class: withControl ? 'key-cap with-control' : 'key-cap', text: key,
+  }));
+
+  layer.replaceChildren(...drawn);
+  caps.forEach(([node], i) => placeKeyCap(drawn[i], node));
+}
+
+/** What each row of SHORTCUTS would act on now, with its key, where it can be seen. */
+function keyCapsInSight() {
+  if (!me.user || !$('#login-screen').hidden) return [];
+
+  const singles = singleKeysOn() && shortcutsMayAct(document.activeElement);
+
+  return SHORTCUTS.filter((shortcut) => shortcut.caps && (shortcut.chord || singles))
+    .flatMap((shortcut) => shortcut.caps())
+    .filter(([node]) => node && inSight(node));
+}
+
+/** Whether a control can be seen and pressed where it stands, rather than merely exists. */
+function inSight(node) {
+  if (!node.checkVisibility() || node.disabled) return false;
+
+  const r = node.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+
+  return Boolean(hit) && (hit === node || node.contains(hit));
+}
+
+/**
+ * What Escape closes first, for its cap: the window on top, where Escape closes
+ * it, or the tour. Each window whose Escape closes it says so with data-escape,
+ * set where that Escape is listened for; a restart being waited out, or the
+ * first run's setup, closes with nothing.
+ */
+function closedByEscape() {
+  const over = topmostOverlay();
+  if (over) return 'escape' in over.dataset ? over.firstElementChild : null;
+
+  return tour.active ? $('#tour-bubble') : null;
+}
+
+/**
+ * Puts a cap on its control's top right corner - a field's inside its far end,
+ * where the corner would stand on the label above it, and a heading's just
+ * after its words, where the corner would stand on their last letters - and
+ * never past the window's edge.
+ */
+function placeKeyCap(cap, node) {
+  const { offsetWidth: width, offsetHeight: height } = cap;
+  let left;
+  let top;
+
+  if (node.matches('h1, h2, h3, h4, h5, h6')) {
+    // The words rather than the box, which may run on past them.
+    const words = document.createRange();
+    words.selectNodeContents(node);
+    const r = words.getBoundingClientRect();
+    left = r.right + 6;
+    top = r.top + (r.height - height) / 2;
+  } else if (node.matches('input, select, textarea')) {
+    const r = node.getBoundingClientRect();
+    left = r.right - width - 8;
+    top = r.top + (r.height - height) / 2;
+  } else {
+    const r = node.getBoundingClientRect();
+    left = r.right - width / 2 - 6;
+    top = r.top - height / 2 + 2;
+  }
+
+  cap.style.left = `${Math.round(Math.min(Math.max(left, 2), innerWidth - width - 2))}px`;
+  cap.style.top = `${Math.round(Math.min(Math.max(top, 2), innerHeight - height - 2))}px`;
+}
+
+/**
+ * Listens for Ctrl held alone, and for whatever moves what the caps stand on.
+ * In the capture phase, so that a key or a press some control keeps to itself
+ * takes the caps away as well.
+ */
+function wireKeyCaps() {
+  const hold = APPLE_KEYBOARD ? 'Meta' : 'Control';
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== hold || e.shiftKey || e.altKey) {
+      letGoOfKeyCaps();
+    } else if (!e.repeat && !keyCaps.shown && !keyCaps.timer) {
+      keyCaps.timer = setTimeout(() => {
+        keyCaps.timer = 0;
+        showKeyCaps();
+      }, 300);
+    }
+  }, true);
+
+  // Let go before the caps came up, it was no hold.
+  document.addEventListener('keyup', (e) => {
+    if (e.key !== hold) return;
+
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, true);
+
+  document.addEventListener('pointerdown', letGoOfKeyCaps, true);
+  window.addEventListener('blur', letGoOfKeyCaps);
+
+  // Ctrl and the wheel is the browser's zoom, and no hold.
+  document.addEventListener('wheel', () => {
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, { capture: true, passive: true });
+
+  for (const type of ['scroll', 'resize']) window.addEventListener(type, placeKeyCapsSoon, { capture: true, passive: true });
+  for (const type of ['focusin', 'focusout', 'transitionend', 'animationend']) document.addEventListener(type, placeKeyCapsSoon, true);
+
+  FINGER_ONLY.addEventListener('change', applyKeyCaps);
 }
 
 // --------------------------------------------------------------- bootstrap
@@ -23133,6 +23677,9 @@ function viewTheReaderMayHave(name) {
 
 function switchView(name) {
   name = viewTheReaderMayHave(name);
+
+  // In the top layer, where the screen it belonged to going away would leave it.
+  closeRowMenu();
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
@@ -24020,6 +24567,8 @@ async function init() {
   wireAppearanceCard();
   wireShortcuts();
   wireShortcutsCard();
+  wireRowMenus();
+  wireKeyCaps();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,

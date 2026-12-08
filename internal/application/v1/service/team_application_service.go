@@ -187,15 +187,24 @@ func (s *TeamService) ManagerIDsOf(ctx context.Context, userID uint) ([]uint, er
 //
 // Each has to be somebody whose role gives a team right, because an assignment to
 // anybody else would be a promise nothing keeps - and nobody manages their own
-// account, which is what the own rights are for.
+// account, which is what the own rights are for. Nobody manages the built-in
+// administrator either, which keeps no time to look after; taking its managers
+// away stays possible, so that an assignment made before it was refused one can
+// be undone.
 func (s *TeamService) SetManagers(ctx context.Context, userID uint, managerIDs []uint) error {
-	if _, err := s.users.GetByID(ctx, userID); err != nil {
+	user, err := s.users.GetByID(ctx, userID)
+	if err != nil {
 		return err
 	}
 
 	managers := slices.Clone(managerIDs)
 	slices.Sort(managers)
 	managers = slices.Compact(managers)
+
+	if user.IsSystem && len(managers) > 0 {
+		return apperror.Conflictf("the built-in administrator keeps no time for a manager to look after").
+			WithCode("adminHasNoManager")
+	}
 
 	for _, managerID := range managers {
 		if managerID == userID {
