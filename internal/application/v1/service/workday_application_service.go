@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"slices"
 	"time"
 
@@ -40,6 +41,30 @@ type WorkDayRecord struct {
 	// Notices is what the Working Hours Act says about the shift that began on this
 	// day; see model.WorkingTimeNotices.
 	Notices []model.WorkingTimeNotice
+}
+
+// WorkTotal is what a run of days comes to: the time worked on the clock and
+// the hours booked on them.
+type WorkTotal struct {
+	WorkedHours float64
+	BookedHours float64
+}
+
+// WorkTotalOf adds a run of days up. The time worked is added as whole minutes
+// and divided once, so the total is the hours the minutes come to rather than
+// the sum of a month of rounded thirds; the hours booked come to the hundredth.
+func WorkTotalOf(days []WorkDayRecord) WorkTotal {
+	minutes, booked := 0, 0.0
+
+	for _, day := range days {
+		if day.Recorded {
+			minutes += day.WorkedMinutes()
+		}
+
+		booked += day.BookedHours
+	}
+
+	return WorkTotal{WorkedHours: float64(minutes) / 60, BookedHours: math.Round(booked*100) / 100}
 }
 
 // Between reads somebody's days from one day to another: every day they recorded
