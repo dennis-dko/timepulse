@@ -429,7 +429,7 @@ func (s *ProjectApplicationService) withBookedHours(
 	}
 
 	for _, result := range results {
-		result.BookedHours = settled(totals[result.ID])
+		result.BookedHours = model.SettledHours(totals[result.ID])
 	}
 
 	return nil

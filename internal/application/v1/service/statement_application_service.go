@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
@@ -101,7 +102,7 @@ func (s *StatementService) Statement(ctx context.Context, userID uint, from, to 
 		}
 
 		line := StatementLine{
-			ProjectID: id, Name: project.Name, Hours: settled(hours),
+			ProjectID: id, Name: project.Name, Hours: model.SettledHours(hours),
 			Currency: project.Currency, HourlyRate: project.HourlyRate,
 		}
 
@@ -137,7 +138,7 @@ func totalsPerCurrency(lines []StatementLine) []StatementTotal {
 			at = len(totals) - 1
 		}
 
-		totals[at].Hours = settled(totals[at].Hours + line.Hours)
+		totals[at].Hours = model.SettledHours(totals[at].Hours + line.Hours)
 		totals[at].Amount += *line.Amount
 	}
 

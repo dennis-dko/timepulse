@@ -126,9 +126,9 @@ func (s *VacationService) Year(ctx context.Context, userID uint, year int) (*Vac
 	}
 
 	account.Entitlement, _ = model.EntitlementIn(year, entitlements)
-	account.CarriedOver = settled(carried)
-	account.Taken = settled(taken[year])
-	account.Planned = settled(planned[year])
+	account.CarriedOver = model.SettledHours(carried)
+	account.Taken = model.SettledHours(taken[year])
+	account.Planned = model.SettledHours(planned[year])
 
 	return account, nil
 }

@@ -160,7 +160,7 @@ func (s *StatisticsService) Own(
 
 	stats.Days = everyDayInRange(from, to, perDay)
 	stats.Tags = tagTotals(perTag)
-	stats.UntaggedHours = settled(stats.UntaggedHours)
+	stats.UntaggedHours = model.SettledHours(stats.UntaggedHours)
 
 	projects, err := s.projectTotals(ctx, perProject, withoutProject)
 	if err != nil {
@@ -177,7 +177,7 @@ func (s *StatisticsService) Own(
 func tagTotals(perTag map[string]float64) []TagTotal {
 	totals := make([]TagTotal, 0, len(perTag))
 	for tag, hours := range perTag {
-		totals = append(totals, TagTotal{Tag: tag, Hours: settled(hours)})
+		totals = append(totals, TagTotal{Tag: tag, Hours: model.SettledHours(hours)})
 	}
 
 	slices.SortFunc(totals, func(a, b TagTotal) int {

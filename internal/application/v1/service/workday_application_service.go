@@ -90,7 +90,7 @@ func (s *WorkDayService) Between(ctx context.Context, userID uint, from, to time
 
 	days := make([]WorkDayRecord, 0, len(byDay))
 	for _, record := range byDay {
-		record.BookedHours = settled(record.BookedHours)
+		record.BookedHours = model.SettledHours(record.BookedHours)
 		days = append(days, *record)
 	}
 

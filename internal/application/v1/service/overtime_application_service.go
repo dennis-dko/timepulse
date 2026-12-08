@@ -352,7 +352,7 @@ func (s *OvertimeService) Balance(
 		Days:               make([]OvertimeDay, 0, len(candidates)),
 	}
 
-	// Settled, every figure that is a sum or a difference: see settled.
+	// Settled, every figure that is a sum or a difference: see model.SettledHours.
 	for day := range candidates {
 		booked := bookedPerDay[day]
 
@@ -363,9 +363,9 @@ func (s *OvertimeService) Balance(
 
 		balance.Days = append(balance.Days, OvertimeDay{
 			Date:    day,
-			Booked:  settled(booked),
+			Booked:  model.SettledHours(booked),
 			Target:  target,
-			Balance: settled(booked - target),
+			Balance: model.SettledHours(booked - target),
 			Absence: rules.absent[day].Kind,
 			Holiday: rules.holidays[day].Name,
 
@@ -384,9 +384,9 @@ func (s *OvertimeService) Balance(
 		balance.TotalBalance += day.Balance
 	}
 
-	balance.TotalBooked = settled(balance.TotalBooked)
-	balance.TotalTarget = settled(balance.TotalTarget)
-	balance.TotalBalance = settled(balance.TotalBalance)
+	balance.TotalBooked = model.SettledHours(balance.TotalBooked)
+	balance.TotalTarget = model.SettledHours(balance.TotalTarget)
+	balance.TotalBalance = model.SettledHours(balance.TotalBalance)
 
 	return balance, nil
 }
@@ -458,7 +458,7 @@ func (s *OvertimeService) Days(ctx context.Context, userID uint, from, to time.T
 
 		days = append(days, Day{
 			Date:    d,
-			Booked:  settled(booked[d]),
+			Booked:  model.SettledHours(booked[d]),
 			Target:  target,
 			Absence: rules.absent[d].Kind,
 			Holiday: rules.holidays[d].Name,
