@@ -64,6 +64,28 @@ type Day struct {
 	Counts bool
 }
 
+// DaysTotal is what a run of days comes to: the hours booked on them and the
+// hours they asked for.
+type DaysTotal struct {
+	Booked float64
+	Target float64
+}
+
+// TotalOf adds a run of days up, settled as the balance's totals are. Each day
+// is settled already, and two settled days added again are a sum of doubles like
+// any other: a tenth on one and a fifth on the next came to 0.30000000000000004
+// while the handler added them itself.
+func TotalOf(days []Day) DaysTotal {
+	var total DaysTotal
+
+	for _, day := range days {
+		total.Booked += day.Booked
+		total.Target += day.Target
+	}
+
+	return DaysTotal{Booked: model.SettledHours(total.Booked), Target: model.SettledHours(total.Target)}
+}
+
 // SeenBy is the balance as viewer may see it. See DaysSeenBy.
 func (b *OvertimeBalance) SeenBy(viewer *Principal) *OvertimeBalance {
 	if !reasonsHiddenFrom(viewer, b.UserID) {

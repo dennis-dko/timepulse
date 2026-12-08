@@ -56,6 +56,26 @@ func TestTheDaysOfAWeekAreAnsweredWithTheirTargets(t *testing.T) {
 	}
 }
 
+// The week adds up to a settled figure, as each of its days is: a tenth booked
+// on the Monday and a fifth on the Tuesday is a week of 0.3 hours, which an
+// unsettled sum of the two settled days makes 0.30000000000000004.
+func TestTheDaysAddUpToASettledWeek(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	bookHours(t, worker, "2026-08-03", 0.1)
+	bookHours(t, worker, "2026-08-04", 0.2)
+
+	var week daysOnTheWire
+	worker.must(worker.api(http.MethodGet, "/me/days?from=2026-08-03&to=2026-08-09", nil),
+		http.StatusOK).Data(t, &week)
+
+	if week.TotalBooked != 0.3 {
+		t.Errorf("the week adds up to %v hours booked, want 0.3", week.TotalBooked)
+	}
+}
+
 // Without a range it is this week, Monday to Sunday.
 func TestTheDaysAreThisWeekUnlessAsked(t *testing.T) {
 	t.Parallel()

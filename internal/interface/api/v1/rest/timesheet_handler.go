@@ -580,15 +580,15 @@ func (h *TimesheetHandler) Report(c *gofr.Context) (any, error) {
 	}
 
 	resp := ReportResponse{
-		ProjectID: projectID,
-		From:      Date{Time: *from},
-		To:        Date{Time: *to},
-		Entries:   make([]ReportEntry, 0, len(perUser)),
+		ProjectID:  projectID,
+		From:       Date{Time: *from},
+		To:         Date{Time: *to},
+		Entries:    make([]ReportEntry, 0, len(perUser)),
+		TotalHours: domainservice.ReportTotal(perUser),
 	}
 
 	for userID, hours := range perUser {
 		resp.Entries = append(resp.Entries, ReportEntry{UserID: userID, Hours: hours})
-		resp.TotalHours += hours
 	}
 
 	// Map iteration order is random; sort so the response is deterministic.
