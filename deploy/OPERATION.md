@@ -1539,6 +1539,13 @@ must include the `-wal` and `-shm` sidecars, or use SQLite's own backup:
 sqlite3 /data/timepulse.db ".backup '/backup/timepulse-$(date +%F).db'"
 ```
 
+The file is the whole installation - every account, every password hash, every
+hour - so the application makes a new one readable only by the user it runs as,
+and SQLite gives the sidecars the same mode. One made before it did that was
+readable by every user of the machine and stays so: `ls -l` shows anything but
+`-rw-------`, and `chmod 600 timepulse.db*` in its folder narrows it. A backup
+copy deserves the same. On Windows the folder's permissions decide, not these.
+
 **Two paths matter whatever the dialect:**
 
 - `configs/datasource.json` — the connection, database password included. It is

@@ -341,17 +341,49 @@ func ProbeDatasource(ctx context.Context, ds Datasource) error {
 	return db.Close()
 }
 
-// openAndProbe opens the connection and runs a trivial query, and hands the
-// connection back open for whoever has more to ask of it.
-func openAndProbe(ctx context.Context, ds Datasource) (*sql.DB, error) {
+// openDatabase opens the connection with the driver GoFr will use, after making
+// a SQLite file that is not there yet readable only by the user the process
+// runs as.
+//
+// On SQLite the file is the installation - every account, every password hash,
+// every recorded hour - and the driver makes a new one 0644, and its -wal and
+// -shm after it, so anybody with an account on the machine could copy it while
+// the file naming a server's password is written 0600. An empty file is a
+// database the driver opens as new, and the two beside it take its mode - both
+// measured with modernc.org/sqlite v1.63.0. Made before the driver opens it
+// rather than tightened afterwards, because whoever opens a file in between
+// keeps reading it however its mode changes later.
+func openDatabase(ds Datasource) (*sql.DB, error) {
 	driver, dsn, err := driverDSN(ds)
 	if err != nil {
 		return nil, err
 	}
 
+	// O_EXCL, so a file already there - an installation in use - is never
+	// touched. A name holding ? or # may be cut there by the driver, which would
+	// then open another file than this one names, so that one is left to the
+	// driver; so is any failure to make the file, which the driver meets in
+	// turn and reports in the words it always has.
+	if driver == "sqlite" && !strings.ContainsAny(ds.Name, "?#") {
+		if made, err := os.OpenFile(sqliteFile(ds), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
+			_ = made.Close()
+		}
+	}
+
 	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the connection: %w", err)
+	}
+
+	return db, nil
+}
+
+// openAndProbe opens the connection and runs a trivial query, and hands the
+// connection back open for whoever has more to ask of it.
+func openAndProbe(ctx context.Context, ds Datasource) (*sql.DB, error) {
+	db, err := openDatabase(ds)
+	if err != nil {
+		return nil, err
 	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, testTimeout)
@@ -383,14 +415,9 @@ const testTimeout = 8 * time.Second
 // already holds. It pings before handing the connection over, so an unreachable
 // database is said at once rather than at the first statement.
 func OpenDatasource(ctx context.Context, ds Datasource) (*sql.DB, error) {
-	driver, dsn, err := driverDSN(ds)
+	db, err := openDatabase(ds)
 	if err != nil {
 		return nil, err
-	}
-
-	db, err := sql.Open(driver, dsn)
-	if err != nil {
-		return nil, fmt.Errorf("cannot open the connection: %w", err)
 	}
 
 	pingCtx, cancel := context.WithTimeout(ctx, testTimeout)

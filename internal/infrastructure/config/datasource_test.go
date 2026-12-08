@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -340,5 +341,35 @@ func TestTheDirectoryHoldingThePasswordIsNotOpenToOthers(t *testing.T) {
 			t.Errorf("the %s holding the database password is %#o: anybody with an "+
 				"account on this machine can reach it", what, mode)
 		}
+	}
+}
+
+// A SQLite database the start brings into being is readable only by the user
+// the process runs as, as the file naming a server's password is.
+//
+// On SQLite the file is the installation - every account, every password hash,
+// every recorded hour - and the driver made it 0644: measured with
+// modernc.org/sqlite v1.63.0 under the usual umask of 022, its -wal and -shm
+// alike, so anybody with an account on the machine could copy the whole of it
+// while the configuration beside it was kept from them. The probe every start
+// makes before GoFr opens the database is what brings a new file into being.
+func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not carried on this platform")
+	}
+
+	name := filepath.Join(t.TempDir(), "timepulse")
+
+	if err := config.ProbeDatasource(context.Background(), config.Datasource{Dialect: "sqlite", Name: name}); err != nil {
+		t.Fatalf("probe a SQLite database that is not there yet: %v", err)
+	}
+
+	info, err := os.Stat(name + ".db")
+	if err != nil {
+		t.Fatalf("the probe made no database: %v", err)
+	}
+
+	if mode := info.Mode().Perm(); mode&0o077 != 0 {
+		t.Errorf("a new SQLite database is %#o: anybody with an account on this machine can copy it", mode)
 	}
 }
