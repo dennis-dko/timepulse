@@ -97,9 +97,12 @@ func (h *TimerHandler) Start(c *gofr.Context) (any, error) {
 	}
 
 	// An empty body is a perfectly good "start timing, I will say what it was
-	// later", so a payload that will not bind is not fatal here.
+	// later"; one that does not bind is not, because the clock would run without
+	// what it named.
 	var req TimerRequest
-	_ = bind(c, &req)
+	if err := bindOptional(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
 
 	timer, err := h.timers.Start(c, principal.User.ID, req.ProjectID, req.Description)
 	if err != nil {
@@ -172,20 +175,18 @@ func (h *TimerHandler) Stop(c *gofr.Context) (any, error) {
 	// for, with nothing to show it happened.
 	var endedAt *time.Time
 
-	if raw := requestOf(c); raw != nil && raw.ContentLength != 0 {
-		var req TimerStopRequest
-		if err := bind(c, &req); err != nil {
-			return nil, toHTTPError(err)
+	var req TimerStopRequest
+	if err := bindOptional(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if strings.TrimSpace(req.EndedAt) != "" {
+		ended, ok := parseMoment(req.EndedAt, zone)
+		if !ok {
+			return nil, toHTTPError(apperror.InvalidFields("endedAt"))
 		}
 
-		if strings.TrimSpace(req.EndedAt) != "" {
-			ended, ok := parseMoment(req.EndedAt, zone)
-			if !ok {
-				return nil, toHTTPError(apperror.InvalidFields("endedAt"))
-			}
-
-			endedAt = &ended
-		}
+		endedAt = &ended
 	}
 
 	created, err := h.timers.Stop(c, principal.User.ID, zone, endedAt)
@@ -207,7 +208,9 @@ func (h *TimerHandler) Switch(c *gofr.Context) (any, error) {
 	// Empty is a fine answer here too: carry on without a project, and say what
 	// it was later.
 	var req TimerRequest
-	_ = bind(c, &req)
+	if err := bindOptional(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
 
 	zone := principal.User.TimezoneOf(h.timezone.resolve(c))
 

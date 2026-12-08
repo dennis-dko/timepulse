@@ -109,6 +109,51 @@ func TestAClockStartedWithoutAProjectReadsBackWithoutOne(t *testing.T) {
 	}
 }
 
+// A body that is there and does not bind is refused by starting and switching,
+// as stopping refuses one, and nothing starts and nothing is booked. An empty
+// body stays "start timing, I will say what it was later". Both used to drop
+// what bind said, so a payload a client got wrong - its project id sent as a
+// string - was answered with a clock running without the project it named.
+func TestStartingOrSwitchingWithABodyThatDoesNotBindIsRefused(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	wrong := []byte(`{"projectId": "12", "description": "Meeting"}`)
+
+	res := worker.raw(http.MethodPost, "/api/v1/me/timer", wrong)
+	if res.Status != http.StatusBadRequest || codeOf(res) != "bodyNotJSON" {
+		t.Fatalf("starting with a body that does not bind answered %d %q, want 400 bodyNotJSON",
+			res.Status, codeOf(res))
+	}
+
+	if runningTimer(t, worker).Running {
+		t.Fatal("a refused start left a clock running")
+	}
+
+	worker.must(worker.raw(http.MethodPost, "/api/v1/me/timer", nil), http.StatusCreated, http.StatusOK)
+
+	earlier := time.Now().Add(-time.Hour).Truncate(time.Second)
+	worker.must(worker.api(http.MethodPut, "/me/timer",
+		map[string]string{"startedAt": earlier.Format(time.RFC3339)}), http.StatusOK)
+
+	before := timesheetCount(t, worker)
+
+	res = worker.raw(http.MethodPost, "/api/v1/me/timer/switch", wrong)
+	if res.Status != http.StatusBadRequest || codeOf(res) != "bodyNotJSON" {
+		t.Fatalf("switching with a body that does not bind answered %d %q, want 400 bodyNotJSON",
+			res.Status, codeOf(res))
+	}
+
+	if got := timesheetCount(t, worker); got != before {
+		t.Errorf("a refused switch booked %d entries", got-before)
+	}
+
+	if got := startedAt(t, worker); !got.Equal(earlier) {
+		t.Errorf("a refused switch moved the clock's start to %v, want %v", got, earlier)
+	}
+}
+
 // Starting a second time replaces the first. Somebody who does that has changed
 // their mind about what they are doing, and refusing would leave them to stop a
 // clock that is measuring the wrong thing.
