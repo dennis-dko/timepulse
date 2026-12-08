@@ -12973,24 +12973,24 @@ async function submitLogin(e) {
   try {
     result = await api('/auth/login', { method: 'POST', body: JSON.stringify(body) });
   } catch (err) {
+    // A second press while the first is on its way: the first is the answer,
+    // and it is still coming. Answered here, it would empty the password that
+    // the step asking for a code sends again.
+    if (err.repeated) return;
+
     // The server deliberately does not say which part was wrong, so neither
-    // does the interface - except where nothing was wrong. A sign-in turned
-    // away because the installation is out of service is answered 503 rather
-    // than 401 for that reason, and "not correct" sent somebody to reset a
-    // password that worked.
-    const closed = err?.status === 503 && err?.refusal?.maintenance;
-
-    // Nor where an administrator took the account out of use: the server says so
-    // only once the password has matched, so the sentence tells the one person
-    // it reaches why a password that is right no longer opens anything.
-    const outOfUse = ['accountDeactivated', 'accountLocked'].includes(err?.refusal?.code);
-
-    if (closed) {
+    // does the interface - but only where it said something was, which it says
+    // with a 401 and nothing else. Everything else is said as itself, as the
+    // ticket and the passkey say it, because "not correct" sends somebody to
+    // reset a password that works: the installation out of service, the account
+    // taken out of use (told only once its password has matched), the rate
+    // limit's window still running, or no answer at all.
+    if (err.status === 503 && err.refusal?.maintenance) {
       showLogin(t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.'));
-    } else if (outOfUse) {
-      showLogin(err.message);
-    } else {
+    } else if (err.status === 401) {
       showLogin(t('login.failed', 'Email address or password is not correct.'));
+    } else {
+      showLogin(err.message);
     }
     form.elements.password.value = '';
 
