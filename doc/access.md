@@ -313,7 +313,9 @@ directory without those two attributes, OpenLDAP for one, switches nobody off.
 
 Neither the built-in administrator nor your own account can be taken out of use:
 the one is the way back into the installation, and the other would lock you out.
-Every change is recorded in the administration log.
+Every change an administrator makes is recorded in the administration log. What
+the directory changes is not, since nobody made it: the log of the process names
+each account a synchronisation took out of use or put back, whoever started it.
 
 ## API access with personal tokens
 
@@ -497,7 +499,10 @@ A change is recorded once it has gone through - a refused request changed
 nothing and is not there, and neither is *Check the data* before an import,
 which is the import's own request told not to write - by a middleware working
 from one table of routes, so no screen and no API client can change accounts,
-roles or settings past it.
+roles or settings past it. What runs on a schedule makes no request and is not
+there either: a scheduled backup is in the list of backups, and whom a scheduled
+directory run removed, took out of use or put back is in the log of the process,
+as [`deploy/OPERATION.md`](../deploy/OPERATION.md) describes.
 
 It keeps ids and reads the names when it is shown. An account renamed since
 appears under its new name; an account erased since appears by its number alone,

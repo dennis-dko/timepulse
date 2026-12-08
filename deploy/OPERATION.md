@@ -1711,13 +1711,26 @@ under *Recent runs* on the synchronisation card and at
 `GET /api/v1/settings/ldap/sync/runs` - when it ran, whether somebody confirmed
 it against a preview, and how many accounts it removed, how many time entries
 went with them and how many accounts it added. No log level switches that off,
-and it names nobody. A scheduled run leaves three more
+and it names nobody.
+
+So is each account a run took out of use because Active Directory switched it
+off, and each it put back because the directory switched it on again, one line
+at WARN beside the removals. The account stays and its row says *switched off in
+the directory*, but only the log says which run did it and when - a run that
+changed nobody's access but this leaves no row in `directory_runs`:
+
+```text
+directory sync took "erin@example.com" out of use: switched off in the directory
+directory sync put "frank@example.com" back in use: switched on in the directory again
+```
+
+A scheduled run leaves three more
 kinds of line, since it has no screen to show them on: one at WARN when a guard
 refused it, saying why; one at ERROR when it failed; and at INFO when it started
 and finished, and how many accounts it added. So on an installation that runs a
-schedule, keep the log level at WARN or below - above it a run removes accounts
-and says nothing - and collect the log, because the viewer under *Settings*
-holds only the most recent lines in memory.
+schedule, keep the log level at WARN or below - above it a run removes accounts,
+or takes them out of use, and says nothing - and collect the log, because the
+viewer under *Settings* holds only the most recent lines in memory.
 
 A stop ends a scheduled run where it stands, at its next call to the database,
 rather than letting it run on until the shutdown's deadline and closing the

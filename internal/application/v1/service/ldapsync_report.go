@@ -44,8 +44,9 @@ type SyncReport struct {
 
 	// SwitchedOff are the accounts in use here that Active Directory has
 	// switched off - its disabled flag, or an expiry passed - and SwitchedOn
-	// those a run took out of use that it has switched on again. A run takes the
-	// first out of use and puts the second back; a preview says it would.
+	// those a run took out of use that it has switched on again. A preview says
+	// which it would change; a run names those it did, so one a guard refused
+	// names nobody, and one that stopped part-way only those it reached.
 	SwitchedOff []SyncAccount
 	SwitchedOn  []SyncAccount
 
@@ -85,6 +86,35 @@ func (r *SyncReport) Removals() []string {
 
 		lines = append(lines, fmt.Sprintf("directory sync removed %q with %d %s",
 			removed.Email, removed.Timesheets, entries))
+	}
+
+	return lines
+}
+
+// AccessChanges are the lines a caller writes for what a run changed about
+// somebody's access: one for each account it took out of use because Active
+// Directory switched it off, and for each it put back because the directory
+// switched it on again.
+//
+// Worded here for the reason Removals is, and for an event with the same two
+// callers: an account taken out of use has its sessions ended, and the log is
+// where somebody looks to learn why they were signed out. A preview's lists are
+// what a run would do, so it says nothing.
+func (r *SyncReport) AccessChanges() []string {
+	if r == nil || r.DryRun {
+		return nil
+	}
+
+	lines := make([]string, 0, len(r.SwitchedOff)+len(r.SwitchedOn))
+
+	for _, account := range r.SwitchedOff {
+		lines = append(lines, fmt.Sprintf("directory sync took %q out of use: switched off in the directory",
+			account.Email))
+	}
+
+	for _, account := range r.SwitchedOn {
+		lines = append(lines, fmt.Sprintf("directory sync put %q back in use: switched on in the directory again",
+			account.Email))
 	}
 
 	return lines
