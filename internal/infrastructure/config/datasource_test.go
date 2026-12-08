@@ -373,3 +373,35 @@ func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
 		t.Errorf("a new SQLite database is %#o: anybody with an account on this machine can copy it", mode)
 	}
 }
+
+// A PostgreSQL connection the driver cannot read is refused without quoting it.
+//
+// lib/pq reads the connection string when it connects, and GoFr writes it
+// without quoting, so a value holding a space is split there - and the refusal
+// quoted the piece after the space: `missing "=" after "second" in connection
+// info string` for the password "first second". A password is the value most
+// likely to hold one, a passphrase being the careful choice, and that refusal is
+// what a start that cannot reach its database writes to the log and what the
+// restart card shows under its own sentence.
+func TestAnUnreadablePostgreSQLConnectionIsRefusedWithoutQuotingIt(t *testing.T) {
+	ds := config.Datasource{
+		Dialect: "postgres", Name: "timepulse", Host: "127.0.0.1", Port: "1", User: "timepulse",
+		Password: "correct horse battery staple",
+	}
+
+	err := config.ProbeDatasource(context.Background(), ds)
+	if err == nil {
+		t.Fatal("a connection PostgreSQL cannot read was reached")
+	}
+
+	for _, word := range strings.Fields(ds.Password)[1:] {
+		if strings.Contains(err.Error(), word) {
+			t.Errorf("the refusal quotes %q from the password: %v", word, err)
+		}
+	}
+
+	ds.Password = "correcthorsebatterystaple"
+	if err := config.ProbeDatasource(context.Background(), ds); err == nil || !strings.Contains(err.Error(), "127.0.0.1:1") {
+		t.Errorf("a password the driver can read was not tried against the server: %v", err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -370,6 +371,20 @@ func openDatabase(ds Datasource) (*sql.DB, error) {
 		}
 	}
 
+	// lib/pq reads the connection string only when it connects, and refuses one
+	// it cannot read in words that quote the piece after the space it split a
+	// value at - most often a piece of the password, a passphrase being the
+	// careful choice - which a start writes to its log and the restart card
+	// shows. Read first with the same parser and refused quoting nothing;
+	// Misreading says which values do not survive. Its refusals of the PG*
+	// environment variables quote no value and go on to the driver, which names
+	// the variable, as Misreading lets them.
+	if driver == "postgres" {
+		if _, err := pq.NewConfig(dsn); err != nil && !strings.HasPrefix(err.Error(), "pq: environment variable") {
+			return nil, errUnreadablePostgres
+		}
+	}
+
 	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the connection: %w", err)
@@ -377,6 +392,11 @@ func openDatabase(ds Datasource) (*sql.DB, error) {
 
 	return db, nil
 }
+
+// errUnreadablePostgres is a PostgreSQL connection string lib/pq cannot read at
+// all, said without the driver's own words, which quote part of it.
+var errUnreadablePostgres = errors.New("cannot reach the database: PostgreSQL cannot read the " +
+	"connection string GoFr writes from these values")
 
 // openAndProbe opens the connection and runs a trivial query, and hands the
 // connection back open for whoever has more to ask of it.
