@@ -142,8 +142,9 @@ chmod 600 configs/.env
 
 **The working directory matters.** It is what `configs/` is resolved against, so
 it decides where `configs/datasource.json` is written, where a relative SQLite
-file lands, and where the default TLS cache `configs/certs` goes. Start it from
-the same directory every time.
+file lands, where the default TLS cache `configs/certs` goes, and where the
+default backup folder `backups` is made. Start it from the same directory every
+time.
 
 **On Windows, the first run is refused by SmartScreen** — *unknown publisher*,
 with *Run anyway* behind *More info*. Every unsigned executable gets that, and no
@@ -201,8 +202,12 @@ WantedBy=multi-user.target
 ```
 
 `ProtectSystem=strict` with `ReadWritePaths` is the part that matters: the
-process writes `configs/datasource.json`, the SQLite file if you chose one, and
-the certificate cache — all under its working directory and nowhere else.
+process writes `configs/datasource.json`, the SQLite file if you chose one, the
+certificate cache and the backups, all under its working directory, and when it
+updates itself it writes the new binary and the files it stages beside the one
+it runs, which this unit keeps in the same folder. Narrow `ReadWritePaths` to
+less and the next backup or update is refused as a write to a read-only file
+system.
 
 ### If this process terminates TLS
 
@@ -279,8 +284,10 @@ so. Mounting your own `configs/` now actually decides the ports.
 variable still beats a file.
 
 Only `/data` is persistent. Anything the process writes elsewhere — including
-`configs/datasource.json`, so the answer you gave the installer — disappears with
-the container unless you mount it.
+`configs/datasource.json`, so the answer you gave the installer, and the backups,
+which go to `/app/backups` unless `BACKUP_DIR` says otherwise — disappears with
+the container unless you mount it. `-e BACKUP_DIR=/data/backups` keeps them on
+the volume, as the compose file does.
 
 ---
 
