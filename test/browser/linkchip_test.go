@@ -50,14 +50,15 @@ func TestALinkStandsOutOnceItIsShown(t *testing.T) {
 	}
 }
 
-// TestTwoLinksInARowStandApart holds a row's actions to standing apart where a
+// TestARowsActionsStandApart holds a row's actions to standing apart where a
 // reader sees them: a chip's edge where it has a ground, its words where it has
 // none. Drawn as chips, "edit", "complete" and "delete" stood edge to edge in
 // every table, which the pictures retaken for the README showed on 2026-12-03
 // and no case had measured - the button-space check leaves a table's buttons
-// out. They are words again in a row, which is what keeps the accounts table
-// inside its card.
-func TestTwoLinksInARowStandApart(t *testing.T) {
+// out. Since 2026-12-07 a row offering more than one keeps them in the menu
+// behind its ⋯, so nothing stands beside the ⋯ in the row, and in the menu each
+// action is a line of its own, clear of the next.
+func TestARowsActionsStandApart(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
@@ -76,6 +77,14 @@ func TestTwoLinksInARowStandApart(t *testing.T) {
 	p.run("open the projects", chromedp.Evaluate(`switchView('projects')`, nil))
 	p.waitForText("#table-projects tbody", "Website relaunch")
 
+	const row = "#table-projects tbody tr:first-child"
+
+	if shown := p.readRowMenu(row).Shown; len(shown) != 1 || shown[0] != "row-more" {
+		t.Fatalf("the project's row shows the buttons %q, want its ⋯ alone", shown)
+	}
+
+	p.run("open its menu", p.click(row+" .row-more"))
+
 	var gaps []float64
 
 	p.evalJSON(`JSON.stringify((() => {
@@ -86,24 +95,19 @@ func TestTwoLinksInARowStandApart(t *testing.T) {
 			range.selectNodeContents(link);
 			return range.getBoundingClientRect();
 		};
-		const actions = document.querySelector('#table-projects tbody td.actions');
-		const links = [...actions.querySelectorAll(':scope > button.link')];
+		const items = [...document.querySelectorAll('`+row+` .row-menu [role="menuitem"]')];
 		const out = [];
-		for (let i = 1; i < links.length; i++) {
-			const before = seen(links[i - 1]);
-			const after = seen(links[i]);
-			if (Math.abs(before.top - after.top) < 4) out.push(after.left - before.right);
-		}
+		for (let i = 1; i < items.length; i++) out.push(seen(items[i]).top - seen(items[i - 1]).bottom);
 		return out;
 	})())`, &gaps)
 
 	if len(gaps) == 0 {
-		t.Fatal("the row has no two actions side by side to measure")
+		t.Fatal("the project's menu holds fewer than two actions to measure")
 	}
 
 	for _, gap := range gaps {
 		if gap < 4 {
-			t.Errorf("two actions of a row stand %.1f pixels apart where a reader sees them, want room between", gap)
+			t.Errorf("two actions in a row's menu stand %.1f pixels apart where a reader sees them, want room between", gap)
 		}
 	}
 }

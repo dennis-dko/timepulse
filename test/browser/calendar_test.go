@@ -175,13 +175,17 @@ func TestAChosenDayOpensInAWindow(t *testing.T) {
 	}
 }
 
-// A key pressed on one of a day's row buttons is the button's: Enter on delete
-// asks whether to delete the entry, and does not open it for correcting.
+// A key pressed on one of a day's row buttons is the button's: Enter on the
+// row's ⋯ opens its menu, and Enter on delete there asks whether to delete the
+// entry - neither opens it for correcting.
 //
 // The row answers Enter and Space itself, because a row is not a control the
 // browser would give a keyboard to - and it answered them from inside its own
 // buttons as well. Cancelling the key cancelled the button's press, so from the
 // keyboard every action in a day's row opened the entry instead.
+//
+// The day stands in a window, and Escape in the row's menu closes the menu and
+// nothing else: the window under it stays open.
 func TestADayRowsButtonsAnswerTheirOwnKeys(t *testing.T) {
 	t.Parallel()
 
@@ -202,8 +206,25 @@ func TestADayRowsButtonsAnswerTheirOwnKeys(t *testing.T) {
 		chromedp.WaitVisible("#table-calendar-day tbody tr.clickable", chromedp.ByQuery),
 	)
 
-	p.run("press Enter on the row's delete",
-		chromedp.Focus("#table-calendar-day tbody tr.clickable button.danger", chromedp.ByQuery),
+	const more = "#table-calendar-day tbody tr.clickable .row-more"
+	const menu = "#table-calendar-day tbody tr.clickable .row-menu"
+
+	p.run("open the row's menu from the keyboard",
+		chromedp.Focus(more, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Enter),
+	)
+	p.waitShown(menu)
+
+	p.run("leave the menu", chromedp.KeyEvent(kb.Escape))
+	p.waitGone(menu)
+
+	if !p.visible("#calendar-day-card") {
+		t.Fatal("Escape in the row's menu closed the day's window as well")
+	}
+
+	p.run("choose delete in the menu",
+		chromedp.KeyEvent(kb.Enter),
+		chromedp.KeyEvent(kb.End),
 		chromedp.KeyEvent(kb.Enter),
 	)
 
