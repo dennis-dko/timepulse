@@ -18,10 +18,18 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None today: the last was decided on 2026-11-17. The table stays for the next.
+Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`; the one
+before them was decided on 2026-11-17.
 
 | | Question |
 | --- | --- |
+| D1 | The work days' booked total comes to the hundredth (`WorkTotalOf`, `workday_application_service.go:56`), while every other total of hours is settled to a billionth by `model.SettledHours`. Nothing wrong follows today, since both are shown with two decimals. Settle it like the rest, or keep the hundredth and say why beside it? |
+| D2 | About forty dropped errors outside a `defer` carry no sentence above them - mostly a `Close` on an error path or a write to a `ResponseWriter`, but also `seal.go:106`, `imageupdate.go:101`, `selfupdate.go:596` and `parse.go:220`. The audit method asks a sentence of every best-effort drop: add them, or narrow the rule to drops that are neither a `Close` nor a write to the client? |
+| D3 | A fix that buys little: four banner links in `app.js` (`openTheVersionCard`, `openTheRestartCard`, `openTheBalanceBounds`, `openTheStopwatch`) repeat `openTheCardOn` with `block: 'center'` where it has `'start'`, and `loadManagersSwitch` and `loadPushSwitch` are one function twice. About thirty lines and a browser run to prove them. Merge, or leave? |
+| D4 | A fix that buys little: the calendar feed, the statement and the statistics read each project booked on with a `GetByID` of its own, and the team and the entries' names each person the same way. One read each would do, over dozens of rows. Batch, or leave? |
+| D5 | A fix that buys little: `swap.go:48` drops the error of the rename that puts the running binary back after `swap.go:45` failed. If both fail, nothing is at the binary's path, while every screen is told "The update was not installed and nothing has changed" (`announce.cancelled`, published at `update_handler.go:534`); `--rollback` would recover, and nothing says to run it. `selfupdate.go:516` is the same inside `--rollback`. Both need the filesystem to refuse a rename in a directory where one has just succeeded. (a) Leave; (b) a truthful error for the log, through a rename injected into `Source` - about twenty lines with a test; (c) (b) and a standing banner for a binary missing from its path - a new announcement kind, its German, a browser case. |
+| D6 | `CLAUDE.md` gives the commit trailer as `Claude Opus 5 (1M context)`, while `main` carries four, each naming the model that did the work - `Claude Opus 5` and `Claude Opus 5.5`, each with and without `(1M context)` - and its newest commits the last, which this branch uses. Write the rule as "the model that did the work", or hold every commit to one spelling? |
+| D7 | A fix that buys little: `DeleteProject` counts the project's entries (`project_application_service.go:497`), counts its running clocks (`:513`) and deletes it (`:524`) in three statements, so an entry booked in between is left on a project that is gone - SQLite asks for no foreign keys and MySQL ignores column references. Only the owner, or a manager acting as them, can book on and delete the same project, within milliseconds, and since `74805a78` such an entry no longer breaks the statement or the chart. A conditional delete would close it, proven on all three dialects, MySQL's being real infrastructure. Close it, or leave? |
 
 ## Measurements reading cannot make
 
