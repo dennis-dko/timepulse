@@ -11607,8 +11607,12 @@ function changeFilters() {
   return params;
 }
 
-/** How many changes a document can hold: the server lays out no table longer. */
-const CHANGES_IN_A_DOCUMENT = 2000;
+/**
+ * The most rows one document holds - maxRows in the server's document handler,
+ * which lays out no table longer - and so where the log and the entries both
+ * stop asking for more.
+ */
+const ROWS_IN_A_DOCUMENT = 2000;
 
 /**
  * The log as a document: every change its search and area let through, in the
@@ -11641,11 +11645,11 @@ async function changesDocument(scope = 'all') {
     entries.push(...(page?.entries ?? []));
   }
 
-  while (scope !== 'page' && entries.length < CHANGES_IN_A_DOCUMENT) {
+  while (scope !== 'page' && entries.length < ROWS_IN_A_DOCUMENT) {
     const params = changeFilters();
 
     params.set('offset', String(entries.length));
-    params.set('limit', String(Math.min(500, CHANGES_IN_A_DOCUMENT - entries.length)));
+    params.set('limit', String(Math.min(500, ROWS_IN_A_DOCUMENT - entries.length)));
 
     const page = await api(`/admin/changes?${params}`);
 
@@ -19505,9 +19509,6 @@ async function absenceDocument(scope = 'all') {
   };
 }
 
-/** The most entries one document carries: the most the server lays out in a table. */
-const ENTRIES_IN_A_DOCUMENT = 2000;
-
 /**
  * The entries the filters under Entries show, as a document - every page of
  * them, as the workbook beside it holds, not the page the list is on. The list
@@ -19539,9 +19540,9 @@ async function entriesDocument(scope = 'all') {
     total = entries.length;
   }
 
-  while (scope !== 'page' && entries.length < ENTRIES_IN_A_DOCUMENT) {
+  while (scope !== 'page' && entries.length < ROWS_IN_A_DOCUMENT) {
     params.set('offset', String(entries.length));
-    params.set('limit', String(Math.min(500, ENTRIES_IN_A_DOCUMENT - entries.length)));
+    params.set('limit', String(Math.min(500, ROWS_IN_A_DOCUMENT - entries.length)));
 
     const page = await api(`/timesheets?${params}`);
     const items = page?.items ?? [];
