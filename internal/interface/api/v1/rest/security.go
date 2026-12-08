@@ -310,6 +310,13 @@ func (l *RateLimiter) guards(r *http.Request) bool {
 		return true
 	}
 
+	// And the start of a sign-in through a provider, for the same reason: it
+	// asks for nothing and keeps a round in memory for ten minutes, holding the
+	// address the browser named. Finishing one is left alone, as a passkey's is.
+	if strings.HasSuffix(r.URL.Path, "/auth/openid") && r.Method == http.MethodPost {
+		return true
+	}
+
 	// Token holders are scripts; a browser session is already rate-limited by
 	// the human driving it.
 	return r.Header.Get(APITokenHeader) != "" ||

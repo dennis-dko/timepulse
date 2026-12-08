@@ -210,3 +210,44 @@ func TestStartingAPasskeySignInIsLimitedAndFinishingOneIsNot(t *testing.T) {
 		t.Errorf("asking whether passkeys are on offer was refused %d times in 10", n)
 	}
 }
+
+// Starting a sign-in through a provider is counted, for the passkey start's
+// reason: it asks for nothing and leaves a round behind for ten minutes, holding
+// the address the browser named, so without a budget one client could start them
+// faster than they expire and fill the memory with them. Finishing one is not
+// counted, so a round begun within the budget is not refused halfway, and asking
+// whether a provider is on offer is what every sign-in screen does.
+func TestStartingAProviderSignInIsLimitedAndFinishingOneIsNot(t *testing.T) {
+	t.Parallel()
+
+	refused := func(method, path string) int {
+		limiter := rest.NewRateLimiter(3, time.Minute).Middleware()(passes())
+		count := 0
+
+		for range 10 {
+			r := httptest.NewRequest(method, path, nil)
+			r.RemoteAddr = "192.0.2.12:4000"
+
+			w := httptest.NewRecorder()
+			limiter.ServeHTTP(w, r)
+
+			if w.Code == http.StatusTooManyRequests {
+				count++
+			}
+		}
+
+		return count
+	}
+
+	if n := refused(http.MethodPost, "/api/v1/auth/openid"); n != 7 {
+		t.Errorf("10 provider sign-ins started against a limit of 3 were refused %d times, want 7", n)
+	}
+
+	if n := refused(http.MethodPost, "/api/v1/auth/openid/finish"); n != 0 {
+		t.Errorf("finishing a provider sign-in was refused %d times in 10", n)
+	}
+
+	if n := refused(http.MethodGet, "/api/v1/auth/openid"); n != 0 {
+		t.Errorf("asking whether a provider is on offer was refused %d times in 10", n)
+	}
+}
