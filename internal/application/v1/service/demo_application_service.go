@@ -141,7 +141,7 @@ func (s *DemoService) Seed(ctx context.Context, language string) (DemoSummary, e
 
 	words := i18n.For(language)
 	now := s.today(ctx, admin)
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	day := model.CalendarDay(now)
 	monday := day.AddDate(0, 0, -((int(day.Weekday()) + 6) % 7))
 	start := monday.AddDate(0, 0, -7*demoWeeks)
 
