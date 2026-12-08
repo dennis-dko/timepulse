@@ -3181,6 +3181,7 @@ function ensurePagerControls(table, pager) {
       choice ? el('label', {}, el('span', { class: 'pager-choice-label' }), choice) : null);
 
     anchor.before(pager.tools);
+    markShortcutKeys(pager.tools);
   }
 
   if (!pager.nav) {
@@ -23054,10 +23055,7 @@ function drawShortcuts() {
   for (const node of $$('[aria-keyshortcuts]')) node.removeAttribute('aria-keyshortcuts');
 
   if (on) {
-    for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
-      for (const node of $$(selector)) node.setAttribute('aria-keyshortcuts', key);
-    }
-
+    markShortcutKeys(document);
     places.forEach((tab, i) => tab.setAttribute('aria-keyshortcuts', String(i + 1)));
   }
 
@@ -23075,6 +23073,19 @@ function drawShortcuts() {
 
   const form = $('#shortcuts-card');
   if (form && !beingEdited(form)) form.elements.singleKeys.checked = on;
+}
+
+/**
+ * Marks every control under root that a key of its own acts on, while those keys
+ * act. The legend marks the whole document; a control made after it - a table's
+ * search, grown at its eleventh row - is marked where it is made.
+ */
+function markShortcutKeys(root) {
+  if (!singleKeysOn()) return;
+
+  for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
+    for (const node of $$(selector, root)) node.setAttribute('aria-keyshortcuts', key);
+  }
 }
 
 /** Keeps the legend card's switch when the card is saved, as every setting is kept. */
