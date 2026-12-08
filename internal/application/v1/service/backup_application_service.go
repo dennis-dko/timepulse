@@ -21,6 +21,17 @@ import (
 // knows nothing of SQL.
 type Dumper func(ctx context.Context, w io.Writer) (int64, error)
 
+// BackupFolder is where the backups are kept: backup.Directory, on the
+// server's disk. It is an interface so that a test can make the folder refuse
+// to remove the oldest backup once the newest has been kept.
+type BackupFolder interface {
+	Path() string
+	List() ([]backup.Stored, error)
+	Keep(name string, file []byte) error
+	Read(name string) ([]byte, error)
+	Remove(name string) error
+}
+
 // BackupService makes backups of the installation, keeps them in a folder on the
 // server, and removes the oldest past the number its plan keeps.
 //
@@ -31,7 +42,7 @@ type Dumper func(ctx context.Context, w io.Writer) (int64, error)
 type BackupService struct {
 	settings   repository.SettingsRepository
 	dump       Dumper
-	folder     backup.Directory
+	folder     BackupFolder
 	passphrase string
 	zone       func(ctx context.Context) *time.Location
 	now        func() time.Time
@@ -47,7 +58,7 @@ type BackupService struct {
 func NewBackupService(
 	settings repository.SettingsRepository,
 	dump Dumper,
-	folder backup.Directory,
+	folder BackupFolder,
 	passphrase string,
 	zone func(ctx context.Context) *time.Location,
 ) *BackupService {
