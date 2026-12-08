@@ -10039,8 +10039,6 @@ function wireYearMap() {
   $('#year-next')?.addEventListener('click', () => step(1));
 }
 
-// --------------------------------------------------------------- API tokens
-
 // ---------------------------------------------------------------- the week
 
 /** The weekday names the calendar uses, Monday first, in the reader's language. */
@@ -10134,6 +10132,8 @@ async function loadSchedules() {
   fillTable($('#table-schedules tbody'), rows, 9,
     t('schedule.empty', 'No plan yet - the daily target applies from Monday to Friday.'));
 }
+
+// --------------------------------------------------------------- API tokens
 
 async function loadTokens() {
   const tokens = (await api('/me/tokens'))?.items ?? [];
