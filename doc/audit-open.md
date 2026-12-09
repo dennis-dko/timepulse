@@ -18,13 +18,10 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`. The rest of
-them were decided on 2026-12-09, each in the commit that removed its row; D6
-waits on the maintainer.
+None today: the last was decided on 2026-12-09. The table stays for the next.
 
 | | Question |
 | --- | --- |
-| D6 | `CLAUDE.md` gives the commit trailer as `Claude Opus 5 (1M context)`, while `main` carries four, each naming the model that did the work - `Claude Opus 5` and `Claude Opus 5.5`, each with and without `(1M context)` - and its newest commits the last, which this branch uses. Write the rule as "the model that did the work", or hold every commit to one spelling? |
 
 ## Measurements reading cannot make
 

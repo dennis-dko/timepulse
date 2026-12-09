@@ -169,9 +169,15 @@ type Config struct {
 // rules rather than sensible ones, because a screen that shows what should have
 // happened instead of what did is worse than no screen.
 type Telemetry struct {
-	// LogLevel is how much this process is writing. Resolved the way GoFr does
-	// it, which means anything it could not read shows as INFO - because that is
-	// what it silently became.
+	// LogLevel is the level GoFr was started at. Resolved the way GoFr does it,
+	// which means anything it could not read shows as INFO - because that is what
+	// it silently became.
+	//
+	// It is not how much the log carries wherever main captures the output, which
+	// is wherever the capture can be made: main widens LOG_LEVEL to DEBUG for the
+	// log sink to filter before GoFr reads it, so this reads DEBUG there, and the
+	// level in force is the sink's. SettingsHandler.active and the restart card's
+	// liveLogLevel ask the sink for that reason, and so must anything else.
 	LogLevel string
 
 	// MetricsPort is where /metrics is served, or 0 when the endpoint is off.
