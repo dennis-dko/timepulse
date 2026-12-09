@@ -480,8 +480,11 @@ those browsers out, and tells the ones that stored it to forget it:
 openssl req -x509 -newkey rsa:2048 -nodes -days 825   -keyout privkey.pem -out fullchain.pem   -subj "/CN=timepulse.intern"   -addext "subjectAltName=DNS:timepulse.intern"
 ```
 
-A certificate that cannot be read stops the start rather than being discovered by
-the first visitor. One renewed in place is served within a minute, without a
+A certificate that cannot be read is found at the start rather than by the first
+visitor, and it stops HTTPS, not the process: the log says
+`could not start HTTPS: cannot read the certificate and key …; continuing without HTTPS`,
+and the installation carries on over plain HTTP, as it does for a port it cannot
+bind. One renewed in place is served within a minute, without a
 restart: the files are looked at again from the next connection, and a pair that
 does not load yet - a certificate written before its key - leaves the one in hand
 in service until it does, saying so if it stays that way. `TLS_ENABLED` with
