@@ -493,9 +493,13 @@ func main() {
 		}
 	}
 
-	// Before gofr.New(), which opens the first connection: the hook has to be in
-	// place before there is anything to configure.
+	// Before gofr.New(), which opens the first connection: the hook and the
+	// function have to be in place before there is anything to configure.
 	makeSQLiteWait()
+
+	if err := sqldb.MakeSQLiteLowerEveryLetter(); err != nil {
+		die(restoreOutput, "cannot make SQLite's lower() lower every letter: %v", err)
+	}
 
 	// The build's own version, where GoFr will look for it. GoFr labels its
 	// app_info metric with APP_VERSION, which is where monitoring reads the
