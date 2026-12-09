@@ -18,13 +18,13 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`; the one
-before them was decided on 2026-11-17.
+Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`. The rest of
+them were decided on 2026-12-09, each in the commit that removed its row; D6
+waits on the maintainer.
 
 | | Question |
 | --- | --- |
 | D6 | `CLAUDE.md` gives the commit trailer as `Claude Opus 5 (1M context)`, while `main` carries four, each naming the model that did the work - `Claude Opus 5` and `Claude Opus 5.5`, each with and without `(1M context)` - and its newest commits the last, which this branch uses. Write the rule as "the model that did the work", or hold every commit to one spelling? |
-| D14 | A fix that buys little: a directory run indexes the answer by address keeping the last entry of each (`ldapsync_application_service.go`), so for an account matched by its address alone - one never signed in through the directory since identifiers were recorded - an Active Directory holding two entries of that address, one switched off, decides by the order of its answer whether the run takes the account out of use and ends its sessions. It heals at the person's next sign-in through the directory, which records the identifier of the entry that accepted the password. Keeping every entry of an address would close it, but the same index decides whether an account linked to a vanished entry is held or deleted, so the change runs through the deletion path. Fix, or leave? |
 
 ## Measurements reading cannot make
 
