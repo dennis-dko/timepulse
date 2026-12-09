@@ -593,6 +593,8 @@ func feedRefusal(res *http.Response) error {
 		Message string `json:"message"`
 	}
 
+	// Best effort: a body that is not JSON - a proxy's page, an answer cut off at
+	// the bound - leaves the message empty, and the status still says something.
 	_ = json.Unmarshal(body, &said)
 
 	// The counters, which say plainly whether this was the limit.
