@@ -1047,6 +1047,11 @@ button {
   font: inherit;
   font-weight: 500;
   padding: 9px 16px;
+  /* A label longer than the whole row folds into lines of even length, rather
+     than a full line and one word left under it - and keeps its size: the
+     longest German ones would need 8 to 11 pixels to stand on one line on a
+     telephone, measured on 2026-12-09. */
+  text-wrap: balance;
   transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease, transform 0.15s ease;
 }
 
@@ -1253,9 +1258,7 @@ button.danger:not(.link) {
    letter without an empty line kept free for it - which it was under the
    button, and which put the fold 44 pixels under the button the eye measures
    from. On a telephone a long one goes under the button rather than squeezing
-   it. */
-#form-quick .form-actions { flex-wrap: wrap; }
-
+   it, as the row of a form's buttons wraps. */
 .quick-preview { flex: 1 1 12em; margin: 0; min-width: 0; }
 
 /* What keeps a line from being booked, in the text's own colour and weight: it
@@ -1827,6 +1830,20 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   white-space: nowrap;
 }
 
+/* On a telephone each placeholder stands over what it does. Side by side, the
+   link's syntax and the German descriptions needed 261 pixels of a legend 216
+   wide at 320 pixels, in the CI runner's fonts, and the window scrolled
+   sideways; a placeholder broken to make room would no longer be one. */
+@media (max-width: 480px) {
+  .markup-table,
+  .markup-table tbody,
+  .markup-table tr,
+  .markup-table td { display: block; }
+
+  .markup-table td { padding: 0; }
+  .markup-table tr + tr { margin-top: 6px; }
+}
+
 /* The sentence on a line of its own, so that the fold under it stands the
    button space from the sentence's line rather than from its letters. Inline,
    its box was as tall as its letters, which is the face's to decide: in the CI
@@ -1872,8 +1889,12 @@ tbody tr.clickable:focus-visible {
   outline-offset: -2px;
 }
 
-/* Submit and cancel on one line, cancel reading as secondary. */
-.form-actions { align-items: center; display: flex; gap: var(--button-space); }
+/* Submit and cancel on one line, cancel reading as secondary - and what does not
+   fit on the next, as in every other row of buttons. Held on one line, the three
+   buttons of a correction squeezed "Save as template" onto three lines on a
+   telephone and pushed "cancel editing" past the window, which then scrolled
+   sideways under it. */
+.form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--button-space); }
 
 /* A file input, out of sight. The browser draws its own control - a button and a
    line saying no file has been chosen - in its own language rather than the
