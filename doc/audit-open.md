@@ -18,15 +18,13 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`, and D15 to
-D18 by its continuation on 2026-12-09, branch `audit/main-go-reads-2026-12-09`.
-The rest of them were decided on 2026-12-09, each in the commit that removed
-its row; D6 and D18 wait on the maintainer.
+Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`. The rest of
+them were decided on 2026-12-09, each in the commit that removed its row; D6
+waits on the maintainer.
 
 | | Question |
 | --- | --- |
 | D6 | `CLAUDE.md` gives the commit trailer as `Claude Opus 5 (1M context)`, while `main` carries four, each naming the model that did the work - `Claude Opus 5` and `Claude Opus 5.5`, each with and without `(1M context)` - and its newest commits the last, which this branch uses. Write the rule as "the model that did the work", or hold every commit to one spelling? |
-| D18 | Managers came back on 2026-10-22 and book for the accounts assigned to them through the form, as those accounts, but the workbook import still takes only the importer's own rows (`workbook_handler.go`, `mayWriteAll`), as it has since the manager role was taken out in August; nobody decided that when managers returned. Let a manager import rows for the accounts assigned to them - each row asked of `TeamService.Reaches`, and carrying their id as `recorded_by`, which the import does not write today - or keep the import the account's own? |
 
 ## Measurements reading cannot make
 
