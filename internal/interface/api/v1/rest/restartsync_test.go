@@ -180,3 +180,50 @@ func TestASecondPressDuringARestartIsAnsweredAsTheFirstWas(t *testing.T) {
 		t.Errorf("two presses held the directory's runs off %d time(s), want once", runs.held.Load())
 	}
 }
+
+// Presses at once while a directory run is under way are all refused: none of
+// them hears another's decision, which is a refusal too, as a restart on its
+// way.
+func TestPressesAtOnceDuringADirectoryRunAreAllRefused(t *testing.T) {
+	if !restart.Supported() {
+		t.Skip("this platform cannot restart, so a restart is refused before the directory is asked")
+	}
+
+	h, replaced := restartFor(t, &directoryRuns{underWay: true})
+
+	// One press first, so the database the check before a restart opens is
+	// there before the others open it at once.
+	if _, err := pressRestart(h); err == nil {
+		t.Fatal("a press during a directory run was answered as restarting")
+	}
+
+	const presses = 64
+
+	answers := make(chan error, presses)
+	start := make(chan struct{})
+
+	for range presses {
+		go func() {
+			<-start
+
+			_, err := pressRestart(h)
+			answers <- err
+		}()
+	}
+
+	close(start)
+
+	for range presses {
+		var coded interface{ Response() map[string]any }
+
+		if err := <-answers; !errors.As(err, &coded) || coded.Response()["code"] != "restartDuringSync" {
+			t.Errorf("a press during a directory run, among others at once, was answered %v", err)
+		}
+	}
+
+	select {
+	case <-replaced:
+		t.Error("the process was replaced under a directory run")
+	case <-time.After(2 * restartGrace):
+	}
+}

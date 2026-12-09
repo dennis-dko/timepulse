@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"gofr.dev/pkg/gofr"
@@ -80,11 +80,16 @@ type RestartHandler struct {
 	// replacing the process would replace the test.
 	replace func() error
 
-	// restarting is set from the press that holds the directory's runs off until
+	// pressing serialises what a press decides, so two presses at once cannot
+	// both decide, and one refused cannot be heard by the other as a restart on
+	// its way.
+	pressing sync.Mutex
+
+	// restarting is true from the press that holds the directory's runs off until
 	// replacing the process fails, so a second press is answered as the first
 	// was rather than asking the directory again and hearing of the restart's
 	// own hold as a run under way.
-	restarting atomic.Bool
+	restarting bool
 }
 
 // runHolder is as much of the directory synchronisation as a restart asks of it.
@@ -547,7 +552,10 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 		"message": "The application is restarting.",
 	}
 
-	if !h.restarting.CompareAndSwap(false, true) {
+	h.pressing.Lock()
+	defer h.pressing.Unlock()
+
+	if h.restarting {
 		return answer, nil
 	}
 
@@ -556,12 +564,11 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 	// is not cut off - see HoldOff for what a run cut off leaves behind.
 	release, held := h.holdTheDirectory()
 	if !held {
-		h.restarting.Store(false)
-
 		return nil, toHTTPError(apperror.Conflictf("a directory synchronisation is under way; nothing was " +
 			"restarted - restart once it has finished").WithCode("restartDuringSync"))
 	}
 
+	h.restarting = true
 	logger := c.Logger
 
 	go func() {
@@ -574,8 +581,11 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 		// installation is still up, and whoever pressed the button needs to know
 		// their change has not been applied.
 		if err := h.replace(); err != nil {
+			h.pressing.Lock()
+			h.restarting = false
 			release()
-			h.restarting.Store(false)
+			h.pressing.Unlock()
+
 			logger.Errorf("the restart failed and the application is still running the "+
 				"settings it started with: %v", err)
 		}
