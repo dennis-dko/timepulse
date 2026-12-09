@@ -405,14 +405,6 @@ func dial(ctx context.Context, config model.LDAPConfig) (*ldap.Conn, error) {
 		MinVersion:         tls.VersionTLS12,
 	}
 
-	scheme := "ldap"
-	if config.UseTLS {
-		scheme = "ldaps"
-	}
-
-	// The client has no context-aware dial, so the deadline is applied to the
-	// underlying dialer instead. A caller that cancels early still returns as
-	// soon as this bound elapses.
 	deadline := dialTimeout
 	if until, ok := ctx.Deadline(); ok {
 		if remaining := time.Until(until); remaining > 0 && remaining < deadline {
@@ -420,13 +412,39 @@ func dial(ctx context.Context, config model.LDAPConfig) (*ldap.Conn, error) {
 		}
 	}
 
-	conn, err := ldap.DialURL(fmt.Sprintf("%s://%s", scheme, address),
-		ldap.DialWithTLSConfig(tlsConfig),
-		ldap.DialWithDialer(&net.Dialer{Timeout: deadline}))
+	// Dialled here rather than by the client, to keep hold of the connection: the
+	// client runs StartTLS's handshake on it with no deadline of its own, so a
+	// directory that agreed to StartTLS and then went quiet held a sign-in for as
+	// long as the connection stayed open. One deadline covers everything up to a
+	// connection ready for use - the dial, the TLS of ldaps, StartTLS - and is
+	// lifted then, because the client reads from it for as long as it is used,
+	// each request bounded by SetTimeout instead.
+	raw, err := (&net.Dialer{Timeout: deadline}).DialContext(ctx, "tcp", address)
 	if err != nil {
 		return nil, fmt.Errorf("cannot reach %s: %w", address, err)
 	}
 
+	if err := raw.SetDeadline(time.Now().Add(deadline)); err != nil {
+		_ = raw.Close()
+
+		return nil, fmt.Errorf("cannot reach %s: %w", address, err)
+	}
+
+	var link net.Conn = raw
+
+	if config.UseTLS {
+		secured := tls.Client(raw, tlsConfig)
+		if err := secured.HandshakeContext(ctx); err != nil {
+			_ = raw.Close()
+
+			return nil, fmt.Errorf("cannot reach %s: %w", address, err)
+		}
+
+		link = secured
+	}
+
+	conn := ldap.NewConn(link, config.UseTLS)
+	conn.Start()
 	conn.SetTimeout(deadline)
 
 	if config.StartTLS && !config.UseTLS {
@@ -435,6 +453,12 @@ func dial(ctx context.Context, config model.LDAPConfig) (*ldap.Conn, error) {
 
 			return nil, fmt.Errorf("StartTLS failed: %w", err)
 		}
+	}
+
+	if err := raw.SetDeadline(time.Time{}); err != nil {
+		_ = conn.Close()
+
+		return nil, fmt.Errorf("cannot reach %s: %w", address, err)
 	}
 
 	return conn, nil
