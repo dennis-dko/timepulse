@@ -451,7 +451,7 @@ func (s *Source) InstallOver(ctx context.Context, release Release, self string) 
 		return err
 	}
 
-	return swap(self, staged, release.Version)
+	return swap(os.Rename, self, staged, release.Version)
 }
 
 // runnable reports whether the downloaded file can actually start here, and is
@@ -500,6 +500,11 @@ func Rollback() error {
 
 // RollbackOver is Rollback against a named file.
 func RollbackOver(self string) error {
+	return rollbackOver(os.Rename, self)
+}
+
+// rollbackOver is RollbackOver with the rename a test can make fail.
+func rollbackOver(rename renamer, self string) error {
 	old := self + ".old"
 
 	if _, err := os.Stat(old); err != nil {
@@ -510,14 +515,27 @@ func RollbackOver(self string) error {
 	// may want to look at what they rolled back from, and it is one file.
 	failed := self + ".failed"
 	_ = os.Remove(failed)
-	_ = os.Rename(self, failed)
 
-	if err := os.Rename(old, self); err != nil {
-		_ = os.Rename(failed, self)
+	// Best effort: a binary that cannot be moved aside is either not there - a
+	// swap that failed halfway - or is left where it is by the rename below, whose
+	// error is the one worth reporting.
+	movedAside := rename(self, failed) == nil
+
+	if err := rename(old, self); err != nil {
+		if !movedAside {
+			return fmt.Errorf("cannot put the previous version back: %w", err)
+		}
+
+		if restore := rename(failed, self); restore != nil {
+			return fmt.Errorf("cannot put the previous version back: %w; and the one it replaced could "+
+				"not be moved back either (%w), so nothing is at %s now - the previous version is %s, "+
+				"the one it replaced %s", err, restore, self, old, failed)
+		}
 
 		return fmt.Errorf("cannot put the previous version back: %w", err)
 	}
 
+	// Best effort: a note left behind is cleared by the next start.
 	_ = os.Remove(self + ".pending")
 
 	return nil
