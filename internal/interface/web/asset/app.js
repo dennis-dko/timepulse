@@ -1099,11 +1099,7 @@ function drawReleaseBanner(state) {
 
 /** Takes whoever pressed it to the card that installs the new version. */
 function openTheVersionCard() {
-  switchView('admin');
-
-  const card = $('#update-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('admin', $('#update-card'), 'center');
 }
 
 // --------------------------------------------------------------- announcements
@@ -6494,12 +6490,15 @@ async function loadMyManagers() {
   });
 }
 
-/** The installation's switch, as the server last said it - unless it is being changed. */
-async function loadManagersSwitch() {
-  const form = $('#form-managers');
+/**
+ * One of the installation's switches - managers, push - as the server at path
+ * last said it, unless its form is being changed.
+ */
+async function loadSwitch(selector, path) {
+  const form = $(selector);
   if (!form || beingEdited(form)) return;
 
-  const state = await api('/settings/managers');
+  const state = await api(path);
 
   form.elements.enabled.checked = Boolean(state.enabled);
   form.elements.enabled.defaultChecked = Boolean(state.enabled);
@@ -6539,17 +6538,6 @@ function wireManagers() {
 
   $('#viewing-for-picker')?.addEventListener('change', (event) => mutate(
     () => viewTimeOf(event.target.value), null, null));
-}
-
-/** Whether the installation pushes reminders, as the server last said it - unless it is being changed. */
-async function loadPushSwitch() {
-  const form = $('#form-push');
-  if (!form || beingEdited(form)) return;
-
-  const state = await api('/settings/push');
-
-  form.elements.enabled.checked = Boolean(state.enabled);
-  form.elements.enabled.defaultChecked = Boolean(state.enabled);
 }
 
 /**
@@ -11250,8 +11238,8 @@ async function loadAdmin() {
   if (!can('settings:manage')) return;
 
   await loadMaintenance();
-  await loadManagersSwitch();
-  await loadPushSwitch();
+  await loadSwitch('#form-managers', '/settings/managers');
+  await loadSwitch('#form-push', '/settings/push');
 
   const branding = await api('/branding');
   const form = $('#form-branding');
@@ -15127,11 +15115,18 @@ function readOrNothing(path) {
 
 /** Takes whoever pressed a tile to the card that keeps its figure, on its own tab. */
 function openTheCardOn(view, selector) {
-  switchView(view);
+  bringIntoView(view, $(selector)?.closest('.card'), 'start');
+}
 
-  const card = $(selector)?.closest('.card');
-  openTheTabOf(card);
-  card?.scrollIntoView({ block: 'start' });
+/**
+ * Shows the view a target is on, the tab it stands on, and the target itself at
+ * block: what every banner's link and every tile does with what it points at.
+ * The banners centre what they point at, the tiles bring a card to the top.
+ */
+function bringIntoView(view, target, block) {
+  switchView(view);
+  openTheTabOf(target);
+  target?.scrollIntoView({ block });
 }
 
 /** Marks a tile whose figure deserves a look ('near') or is wrong ('over'). */
@@ -17323,11 +17318,7 @@ async function theInstallerAnswers() {
  * what stops the notice and the control drifting apart.
  */
 function openTheRestartCard() {
-  switchView('admin');
-
-  const card = $('#restart-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('admin', $('#restart-card'), 'center');
 }
 
 /**
@@ -20661,20 +20652,12 @@ function fillBalanceBounds() {
 
 /** Takes whoever pressed the balance banner's link to the bounds it is about. */
 function openTheBalanceBounds() {
-  switchView('settings');
-
-  const form = $('#form-balance-bounds');
-  openTheTabOf(form);
-  if (form) form.scrollIntoView({ block: 'center' });
+  bringIntoView('settings', $('#form-balance-bounds'), 'center');
 }
 
 /** Takes whoever pressed the banner's link to the clock it is about. */
 function openTheStopwatch() {
-  switchView('timesheets');
-
-  const card = $('#timer-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('timesheets', $('#timer-card'), 'center');
 }
 
 /**
