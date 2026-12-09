@@ -19,7 +19,8 @@ import (
 )
 
 // directoryRuns stands in for the directory synchronisation: a run is under way
-// or it is not, and it counts how often the runs were held off and let go.
+// or it is not, and it counts how often the runs were held off and let go. Held
+// off, it holds no second time, as the lock it stands in for does not.
 type directoryRuns struct {
 	underWay bool
 	held     atomic.Int32
@@ -27,7 +28,7 @@ type directoryRuns struct {
 }
 
 func (r *directoryRuns) HoldOff() (func(), bool) {
-	if r.underWay {
+	if r.underWay || r.held.Load() > r.letGo.Load() {
 		return nil, false
 	}
 
@@ -138,5 +139,44 @@ func TestARestartLetsTheRunsGoWhenItDoesNotHappen(t *testing.T) {
 	if runs.held.Load() != 1 || runs.letGo.Load() != 1 {
 		t.Errorf("the runs were held off %d time(s) and let go %d time(s) after replacing the process failed, "+
 			"want once each", runs.held.Load(), runs.letGo.Load())
+	}
+}
+
+// A second press while a restart is on its way is answered as the first was.
+//
+// The restart holds the directory's runs off from the first press on, so a
+// second press that asked the directory again heard of a run under way that
+// was only the restart's own hold, and told whoever pressed it that a
+// synchronisation was running when none was.
+func TestASecondPressDuringARestartIsAnsweredAsTheFirstWas(t *testing.T) {
+	if !restart.Supported() {
+		t.Skip("this platform cannot restart, so a restart is refused before the directory is asked")
+	}
+
+	runs := &directoryRuns{}
+	h, replaced := restartFor(t, runs)
+
+	if _, err := pressRestart(h); err != nil {
+		t.Fatalf("the first press was refused: %v", err)
+	}
+
+	if _, err := pressRestart(h); err != nil {
+		t.Errorf("a second press while the first was on its way was answered %v, want it answered as restarting", err)
+	}
+
+	select {
+	case <-replaced:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the process was never replaced")
+	}
+
+	select {
+	case <-replaced:
+		t.Error("two presses replaced the process twice")
+	case <-time.After(3 * restartGrace):
+	}
+
+	if runs.held.Load() != 1 {
+		t.Errorf("two presses held the directory's runs off %d time(s), want once", runs.held.Load())
 	}
 }

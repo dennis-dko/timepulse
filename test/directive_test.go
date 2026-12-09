@@ -82,9 +82,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "const configLocation",
 		},
 		{
-			reference: "restart_handler.go:550",
+			reference: "restart_handler.go:568",
 			resolved:  "internal/interface/api/v1/rest/restart_handler.go",
-			line:      550,
+			line:      568,
 			contains:  "time.Sleep(",
 		},
 		{

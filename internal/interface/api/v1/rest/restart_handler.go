@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"gofr.dev/pkg/gofr"
@@ -78,6 +79,12 @@ type RestartHandler struct {
 	// replace replaces the process: restart.Now, or in a test a stand-in, where
 	// replacing the process would replace the test.
 	replace func() error
+
+	// restarting is set from the press that holds the directory's runs off until
+	// replacing the process fails, so a second press is answered as the first
+	// was rather than asking the directory again and hearing of the restart's
+	// own hold as a run under way.
+	restarting atomic.Bool
 }
 
 // runHolder is as much of the directory synchronisation as a restart asks of it.
@@ -535,11 +542,22 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 			WithCode("restartUnsupported"))
 	}
 
+	answer := map[string]any{
+		"status":  "restarting",
+		"message": "The application is restarting.",
+	}
+
+	if !h.restarting.CompareAndSwap(false, true) {
+		return answer, nil
+	}
+
 	// Last, because only a restart that goes ahead may hold the directory's runs
 	// off: from here until the process is gone none starts, and one under way
 	// is not cut off - see HoldOff for what a run cut off leaves behind.
 	release, held := h.holdTheDirectory()
 	if !held {
+		h.restarting.Store(false)
+
 		return nil, toHTTPError(apperror.Conflictf("a directory synchronisation is under way; nothing was " +
 			"restarted - restart once it has finished").WithCode("restartDuringSync"))
 	}
@@ -557,15 +575,13 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 		// their change has not been applied.
 		if err := h.replace(); err != nil {
 			release()
+			h.restarting.Store(false)
 			logger.Errorf("the restart failed and the application is still running the "+
 				"settings it started with: %v", err)
 		}
 	}()
 
-	return map[string]any{
-		"status":  "restarting",
-		"message": "The application is restarting.",
-	}, nil
+	return answer, nil
 }
 
 // theNextStartWouldStart asks the connection the next start opens what main asks
