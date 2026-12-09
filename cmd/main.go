@@ -1330,25 +1330,17 @@ const tlsShutdownGrace = 10 * time.Second
 //
 // GoFr owns its listener and accepts only a static certificate pair, so
 // automatic certificates are terminated in front of it and proxied to
-// localhost, at backendPort. Returns nil when TLS is switched off.
+// localhost, at backendPort.
+//
+// Returns nil when TLS is switched off and when it cannot start, which is not
+// fatal: the process carries on over plain HTTP, and every way it can fail -
+// no way to a certificate among them, which tlsserver.Start refuses itself - is
+// reported in the one line the guides quote.
 func startTLS(logger logging.Logger, backendPort string, cfg appconfig.Config) func(context.Context) error {
 	if !cfg.TLSEnabled {
 		logger.Warn(
 			"TLS_ENABLED is false: traffic is served over plain HTTP. " +
 				"Set TLS_ENABLED=true with TLS_DOMAINS to serve HTTPS with Let's Encrypt")
-
-		return nil
-	}
-
-	// Either a name Let's Encrypt can be asked about, or a certificate this
-	// installation already has. Without one of the two there is nothing to serve
-	// HTTPS with, and starting anyway would serve plain HTTP under a setting that
-	// says otherwise.
-	hasOwn := strings.TrimSpace(cfg.TLSCertFile) != "" && strings.TrimSpace(cfg.TLSKeyFile) != ""
-
-	if len(cfg.TLSDomains) == 0 && !hasOwn {
-		logger.Errorf("TLS_ENABLED is true but neither TLS_DOMAINS nor " +
-			"TLS_CERT_FILE and TLS_KEY_FILE are set; continuing without HTTPS")
 
 		return nil
 	}

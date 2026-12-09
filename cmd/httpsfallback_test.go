@@ -36,6 +36,11 @@ func TestHTTPSThatCannotStartSaysSoInTheLineTheGuidesQuote(t *testing.T) {
 		says string
 	}{
 		{
+			name: "no way to a certificate",
+			cfg:  appconfig.Config{TLSEnabled: true},
+			says: "TLS needs either TLS_DOMAINS",
+		},
+		{
 			name: "a certificate that cannot be read",
 			cfg:  appconfig.Config{TLSEnabled: true, TLSCertFile: absent, TLSKeyFile: absent},
 			says: "cannot read the certificate and key",
