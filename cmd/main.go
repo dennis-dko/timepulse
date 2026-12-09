@@ -1365,7 +1365,7 @@ func startTLS(logger logging.Logger, backendPort string, cfg appconfig.Config) f
 		KeyFile:   cfg.TLSKeyFile,
 	}, logger)
 	if err != nil {
-		logger.Errorf("could not start HTTPS: %v; continuing without it", err)
+		logger.Errorf("could not start HTTPS: %v; continuing without HTTPS", err)
 
 		return nil
 	}
