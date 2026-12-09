@@ -1047,6 +1047,11 @@ button {
   font: inherit;
   font-weight: 500;
   padding: 9px 16px;
+  /* A label longer than the whole row folds into lines of even length, rather
+     than a full line and one word left under it - and keeps its size: the
+     longest German ones would need 8 to 11 pixels to stand on one line on a
+     telephone, measured on 2026-12-09. */
+  text-wrap: balance;
   transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease, transform 0.15s ease;
 }
 
