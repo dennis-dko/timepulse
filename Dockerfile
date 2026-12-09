@@ -94,8 +94,15 @@ VOLUME /data
 # the image, with nothing to say so. The ports come from configs/.env now, and
 # `docker run -e HTTP_PORT=...` still wins over that.
 #
+# BACKUP_DIR is here for the reason DB_NAME is: left to its default, the backups
+# went to /app/backups, inside the container, and an update took them with it.
+# Being a real variable it also beats a BACKUP_DIR in a mounted configs/.env,
+# which the ports above were taken out for - kept anyway, because the backup card
+# names the folder it writes to, so the override is seen where a lost folder is
+# not, and `docker run -e BACKUP_DIR=...` still names another.
+#
 # Set DB_DIALECT to skip the installer, which is what deploy/compose.yaml does.
-ENV DB_NAME=/data/timepulse
+ENV DB_NAME=/data/timepulse BACKUP_DIR=/data/backups
 
 USER app
 

@@ -284,10 +284,12 @@ so. Mounting your own `configs/` now actually decides the ports.
 variable still beats a file.
 
 Only `/data` is persistent. Anything the process writes elsewhere — including
-`configs/datasource.json`, so the answer you gave the installer, and the backups,
-which go to `/app/backups` unless `BACKUP_DIR` says otherwise — disappears with
-the container unless you mount it. `-e BACKUP_DIR=/data/backups` keeps them on
-the volume, as the compose file does.
+`configs/datasource.json`, so the answer you gave the installer — disappears
+with the container unless you mount it. The image keeps the backups on the
+volume itself, `BACKUP_DIR=/data/backups`, as it does a SQLite database;
+`-e BACKUP_DIR=…` names another folder, and as a real environment variable the
+image's own also beats a `BACKUP_DIR` in a mounted `configs/.env` - the backup
+card says which folder it writes to.
 
 ---
 
@@ -1472,7 +1474,7 @@ four behind, as *Restoring a backup* below says. Keep the passphrase and the key
 together, and somewhere other than the server whose backups they open.
 
 **Where they are kept.** `BACKUP_DIR`: `backups` beside `configs/` for a binary,
-`/data/backups` on the `app-data` volume under Compose. Each file is named for
+`/data/backups` in the image - its volume, `app-data` under Compose. Each file is named for
 the moment it was made, in UTC - `timepulse-20261119-030000.tpbak`. That folder
 is on the server the backups are of, so copy it off the server, or download the
 files: a backup that burns with the disk it describes is not one.
