@@ -227,6 +227,9 @@
         "responses": {
           "201": {
             "description": "Where to send the browser"
+          },
+          "429": {
+            "description": "Too many attempts"
           }
         }
       }
