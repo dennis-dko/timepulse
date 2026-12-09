@@ -18,10 +18,12 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None today: the last was decided on 2026-12-09. The table stays for the next.
+Raised by the continuation of the audit of 2026-12-08 on 2026-12-09, branch
+`audit/rotation-reads-2026-12-09`.
 
 | | Question |
 | --- | --- |
+| D19 | A fix that buys little. A directory run records what it deleted only on its way out (`LDAPSyncService.record`), which it takes after an error or a cancelled request too, and SIGTERM stops a scheduled run through main's `stopping` so that it does. A restart does neither: it replaces the process half a second after it answers, so a restart landing while a run deletes leaves those accounts and their hours gone and recorded nowhere that lasts but the log of the process that was replaced. Rare - an administrator's press, or an update, during a run - and closing it means the restart stopping the scheduled jobs and waiting for them before it replaces the process, wiring that does not exist today. Wire it, or leave it? |
 
 ## Measurements reading cannot make
 
