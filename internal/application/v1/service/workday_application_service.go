@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"math"
 	"slices"
 	"time"
 
@@ -52,7 +51,8 @@ type WorkTotal struct {
 
 // WorkTotalOf adds a run of days up. The time worked is added as whole minutes
 // and divided once, so the total is the hours the minutes come to rather than
-// the sum of a month of rounded thirds; the hours booked come to the hundredth.
+// the sum of a month of rounded thirds; the hours booked are settled as every
+// other total of them is, so this and the report give one answer.
 func WorkTotalOf(days []WorkDayRecord) WorkTotal {
 	minutes, booked := 0, 0.0
 
@@ -64,7 +64,7 @@ func WorkTotalOf(days []WorkDayRecord) WorkTotal {
 		booked += day.BookedHours
 	}
 
-	return WorkTotal{WorkedHours: float64(minutes) / 60, BookedHours: math.Round(booked*100) / 100}
+	return WorkTotal{WorkedHours: float64(minutes) / 60, BookedHours: model.SettledHours(booked)}
 }
 
 // Between reads somebody's days from one day to another: every day they recorded

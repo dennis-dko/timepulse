@@ -23,7 +23,6 @@ before them was decided on 2026-11-17.
 
 | | Question |
 | --- | --- |
-| D1 | The work days' booked total comes to the hundredth (`WorkTotalOf`, `workday_application_service.go:56`), while every other total of hours is settled to a billionth by `model.SettledHours`. Nothing wrong follows today, since both are shown with two decimals. Settle it like the rest, or keep the hundredth and say why beside it? |
 | D2 | About forty dropped errors outside a `defer` carry no sentence above them - mostly a `Close` on an error path or a write to a `ResponseWriter`, but also `seal.go:106`, `imageupdate.go:101`, `selfupdate.go:596` and `parse.go:220`. The audit method asks a sentence of every best-effort drop: add them, or narrow the rule to drops that are neither a `Close` nor a write to the client? |
 | D3 | A fix that buys little: four banner links in `app.js` (`openTheVersionCard`, `openTheRestartCard`, `openTheBalanceBounds`, `openTheStopwatch`) repeat `openTheCardOn` with `block: 'center'` where it has `'start'`, and `loadManagersSwitch` and `loadPushSwitch` are one function twice. About thirty lines and a browser run to prove them. Merge, or leave? |
 | D4 | A fix that buys little: the calendar feed, the statement and the statistics read each project booked on with a `GetByID` of its own, and the team and the entries' names each person the same way. One read each would do, over dozens of rows. Batch, or leave? |
