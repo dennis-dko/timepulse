@@ -1239,7 +1239,7 @@ func main() {
 	// review path it fed: an entry has no state any more, and there is nobody to
 	// submit it to.
 
-	if stop := startTLS(app, cfg); stop != nil {
+	if stop := startTLS(app.Logger(), app.Config.GetOrDefault("HTTP_PORT", "8000"), cfg); stop != nil {
 		httpsFrontEnd.Store(true)
 
 		defer func() {
@@ -1330,10 +1330,10 @@ const tlsShutdownGrace = 10 * time.Second
 //
 // GoFr owns its listener and accepts only a static certificate pair, so
 // automatic certificates are terminated in front of it and proxied to
-// localhost. Returns nil when TLS is switched off.
-func startTLS(app *gofr.App, cfg appconfig.Config) func(context.Context) error {
+// localhost, at backendPort. Returns nil when TLS is switched off.
+func startTLS(logger logging.Logger, backendPort string, cfg appconfig.Config) func(context.Context) error {
 	if !cfg.TLSEnabled {
-		app.Logger().Warn(
+		logger.Warn(
 			"TLS_ENABLED is false: traffic is served over plain HTTP. " +
 				"Set TLS_ENABLED=true with TLS_DOMAINS to serve HTTPS with Let's Encrypt")
 
@@ -1347,13 +1347,11 @@ func startTLS(app *gofr.App, cfg appconfig.Config) func(context.Context) error {
 	hasOwn := strings.TrimSpace(cfg.TLSCertFile) != "" && strings.TrimSpace(cfg.TLSKeyFile) != ""
 
 	if len(cfg.TLSDomains) == 0 && !hasOwn {
-		app.Logger().Errorf("TLS_ENABLED is true but neither TLS_DOMAINS nor " +
+		logger.Errorf("TLS_ENABLED is true but neither TLS_DOMAINS nor " +
 			"TLS_CERT_FILE and TLS_KEY_FILE are set; continuing without HTTPS")
 
 		return nil
 	}
-
-	backendPort := app.Config.GetOrDefault("HTTP_PORT", "8000")
 
 	stop, err := tlsserver.Start(tlsserver.Config{
 		Domains:   cfg.TLSDomains,
@@ -1365,15 +1363,15 @@ func startTLS(app *gofr.App, cfg appconfig.Config) func(context.Context) error {
 		Staging:   cfg.TLSStaging,
 		CertFile:  cfg.TLSCertFile,
 		KeyFile:   cfg.TLSKeyFile,
-	}, app.Logger())
+	}, logger)
 	if err != nil {
-		app.Logger().Errorf("could not start HTTPS: %v; continuing without it", err)
+		logger.Errorf("could not start HTTPS: %v; continuing without it", err)
 
 		return nil
 	}
 
 	if cfg.TLSStaging {
-		app.Logger().Warn("TLS_STAGING is on: certificates come from Let's Encrypt's test " +
+		logger.Warn("TLS_STAGING is on: certificates come from Let's Encrypt's test " +
 			"authority and browsers will not trust them")
 	}
 
