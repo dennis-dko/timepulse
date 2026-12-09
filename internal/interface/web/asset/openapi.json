@@ -3267,7 +3267,7 @@
             "description": "The platform cannot restart in place (`restartUnsupported`)"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`) or a newer version of TimePulse (`restartNewerDatabase`); nothing was restarted"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`) or a newer version of TimePulse (`restartNewerDatabase`), or a directory synchronisation is under way (`restartDuringSync`); nothing was restarted"
           }
         }
       }

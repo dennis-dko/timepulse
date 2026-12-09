@@ -1140,7 +1140,8 @@ func main() {
 		Logs:       rest.NewLogHandler(logs, authorizer),
 		Restart: rest.NewRestartHandler(settingsService, authorizer, cfg, ds, applyLogLevel != nil, fileTelemetry).
 			WithFileSchedule(fileSchedule).
-			WithMigrationChain(chain),
+			WithMigrationChain(chain).
+			WithDirectorySync(ldapSync),
 		Update: rest.NewUpdateHandler(authorizer,
 			selfupdate.New(cfg.UpdateFeed, cfg.UpdateToken), hub, version, cfg.UpdateCheck).
 			// Present only where the deployment added the overlay that runs it;

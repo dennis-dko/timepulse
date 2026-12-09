@@ -847,6 +847,13 @@ start.
 On Windows the button is not offered at all: there is no `execve`, so the nearest
 equivalent would leave a window with no application running. The card says so.
 
+**The button does not cut off a directory synchronisation.** Pressed while a run
+is removing accounts, it says so and restarts nothing; once it has been accepted,
+no run starts until the process has been replaced. A run cut off part-way would
+leave the accounts it had already removed, with their recorded hours, named in
+no log line and in no record of a run, because both are written once a run
+returns. Press it again when the run has finished.
+
 ## If the tab icon does not appear
 
 The tab shows TimePulse's mark whatever logo is configured: the page declares

@@ -434,6 +434,7 @@
   "err.rangeInverted": "„bis“ darf nicht vor „von“ liegen.",
   "err.rangeTooLong": "Ein Zeitraum darf höchstens {0} Tage umfassen.",
   "err.rateLimited": "Zu viele Anfragen. Bitte in {0} Sekunden erneut versuchen.",
+  "err.restartDuringSync": "Ein Verzeichnis-Abgleich läuft gerade. Es wurde nicht neu gestartet; das geht, sobald der Abgleich fertig ist.",
   "err.restartForeignDatabase": "Die Datenbank, die der nächste Start öffnen würde, enthält Tabellen, die nicht zu TimePulse gehören – der Start würde an der ersten Migration scheitern. Es wurde nicht neu gestartet.",
   "err.restartNewerDatabase": "Die Datenbank, die der nächste Start öffnen würde, enthält eine neuere Version von TimePulse als diese. Es wurde nicht neu gestartet.",
   "err.restartUnsupported": "Ein Neustart aus der Anwendung heraus ist auf diesem System nicht möglich. Gespeicherte Einstellungen werden beim nächsten regulären Start wirksam.",
