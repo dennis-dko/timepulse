@@ -1544,6 +1544,18 @@ transaction, so a backup that fails part of the way leaves the database as the
 migrations made it - and the connection the installer saved is removed again, so
 the next start serves the installer and it can be tried once more.
 
+That needs the process to see the failure. A restore killed without a word -
+SIGKILL, the kernel out of memory, the power going - leaves the connection
+where it was, and the next start comes up as a new installation on that
+database, with the built-in administrator in it and nothing of the backup. To
+try again, drop and recreate the database, which now holds an account a restore
+refuses; remove `configs/datasource.json` where the installer wrote one that
+outlived the process - under Compose the connection comes from `.env`, so there
+is none - and start so that the installer is served, as in step 1. A Ctrl+C, or
+a stop that leaves the process time to end, is a failure like any other: it
+stops the restore, which is rolled back and said. Docker leaves ten seconds
+before it kills.
+
 ### Backing up from outside
 
 A server-side dump of the database is a backup too, and the one to use where

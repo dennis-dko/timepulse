@@ -21,12 +21,11 @@ What is below was raised and is not recorded as decided anywhere.
 Raised by the audit of 2026-12-08, branch `fix/audit-2026-12-08`, and D15 to
 D18 by its continuation on 2026-12-09, branch `audit/main-go-reads-2026-12-09`.
 The rest of them were decided on 2026-12-09, each in the commit that removed
-its row; D6, D17 and D18 wait on the maintainer.
+its row; D6 and D18 wait on the maintainer.
 
 | | Question |
 | --- | --- |
 | D6 | `CLAUDE.md` gives the commit trailer as `Claude Opus 5 (1M context)`, while `main` carries four, each naming the model that did the work - `Claude Opus 5` and `Claude Opus 5.5`, each with and without `(1M context)` - and its newest commits the last, which this branch uses. Write the rule as "the model that did the work", or hold every commit to one spelling? |
-| D17 | A fix that buys little. The installer saves the connection before the application restores the backup into it (`installer.go:508`), so a restore killed without a word - SIGKILL, an out-of-memory kill, the power; an error and a stop are handled - leaves the next start to come up as a new installation on the database the backup was for, with the built-in administrator in it, which the installer then refuses for a restore until somebody empties it by hand. Nothing is lost: the backup is still the operator's. Saving the connection only once the restore has committed would close it, at the cost of moving a write on the path that puts recorded hours back. Move the write, say it in the operations guide, or leave it? |
 | D18 | Managers came back on 2026-10-22 and book for the accounts assigned to them through the form, as those accounts, but the workbook import still takes only the importer's own rows (`workbook_handler.go`, `mayWriteAll`), as it has since the manager role was taken out in August; nobody decided that when managers returned. Let a manager import rows for the accounts assigned to them - each row asked of `TeamService.Reaches`, and carrying their id as `recorded_by`, which the import does not write today - or keep the import the account's own? |
 
 ## Measurements reading cannot make
