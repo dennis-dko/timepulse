@@ -42,6 +42,31 @@ type WorkDayRecord struct {
 	Notices []model.WorkingTimeNotice
 }
 
+// WorkTotal is what a run of days comes to: the time worked on the clock and
+// the hours booked on them.
+type WorkTotal struct {
+	WorkedHours float64
+	BookedHours float64
+}
+
+// WorkTotalOf adds a run of days up. The time worked is added as whole minutes
+// and divided once, so the total is the hours the minutes come to rather than
+// the sum of a month of rounded thirds; the hours booked are settled as every
+// other total of them is, so this and the report give one answer.
+func WorkTotalOf(days []WorkDayRecord) WorkTotal {
+	minutes, booked := 0, 0.0
+
+	for _, day := range days {
+		if day.Recorded {
+			minutes += day.WorkedMinutes()
+		}
+
+		booked += day.BookedHours
+	}
+
+	return WorkTotal{WorkedHours: float64(minutes) / 60, BookedHours: model.SettledHours(booked)}
+}
+
 // Between reads somebody's days from one day to another: every day they recorded
 // or booked on, earliest first.
 func (s *WorkDayService) Between(ctx context.Context, userID uint, from, to time.Time) ([]WorkDayRecord, error) {
@@ -90,7 +115,7 @@ func (s *WorkDayService) Between(ctx context.Context, userID uint, from, to time
 
 	days := make([]WorkDayRecord, 0, len(byDay))
 	for _, record := range byDay {
-		record.BookedHours = settled(record.BookedHours)
+		record.BookedHours = model.SettledHours(record.BookedHours)
 		days = append(days, *record)
 	}
 

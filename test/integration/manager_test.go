@@ -376,7 +376,8 @@ func TestAManagerKeepsTheProjectsOfTheAccountsAssignedToThem(t *testing.T) {
 }
 
 // Only an administrator assigns, and only somebody who can look after an account
-// can be assigned to it - never the account itself.
+// can be assigned to it - never the account itself, and nobody to the built-in
+// administrator, which keeps no time to look after.
 func TestOnlyAnAdministratorAssignsAndOnlyManagersCanBeAssigned(t *testing.T) {
 	t.Parallel()
 
@@ -402,6 +403,13 @@ func TestOnlyAnAdministratorAssignsAndOnlyManagersCanBeAssigned(t *testing.T) {
 		if answer.Status != http.StatusBadRequest || errorCode(t, answer) != tc.code {
 			t.Errorf("%s answered %d %q, want 400 %s", tc.name, answer.Status, errorCode(t, answer), tc.code)
 		}
+	}
+
+	builtIn := tm.admin.api(http.MethodPut, path("/users/", idOf(t, tm.admin), "/managers"),
+		map[string]any{"managerIds": []uint{tm.managerID}})
+	if builtIn.Status != http.StatusConflict || errorCode(t, builtIn) != "adminHasNoManager" {
+		t.Errorf("a manager for the built-in administrator answered %d %q, want 409 adminHasNoManager",
+			builtIn.Status, errorCode(t, builtIn))
 	}
 
 	var assigned struct {

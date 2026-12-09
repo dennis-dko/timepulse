@@ -118,3 +118,34 @@ func TestAScheduledRunIsCountedByWhatItCameTo(t *testing.T) {
 		t.Errorf("the runs were counted as %v, want %v", counter.outcomes, want)
 	}
 }
+
+// A scheduled run says whose access it changed, as it says whom it removed, and
+// whichever way it ended: an account taken out of use has its sessions ended,
+// and the log is where somebody looks to learn why they were signed out.
+func TestAScheduledRunSaysWhoseAccessItChanged(t *testing.T) {
+	stopped := fixedRun{
+		report: &appservice.SyncReport{
+			SwitchedOff: []appservice.SyncAccount{{UserID: 4, Email: "off@example.com"}},
+			SwitchedOn:  []appservice.SyncAccount{{UserID: 5, Email: "back@example.com"}},
+		},
+		err: errors.New("the database went away"),
+	}
+
+	out := testutil.StdoutOutputForFunc(func() {
+		ctx := &gofr.Context{
+			Context:   context.Background(),
+			Container: &container.Container{Logger: logging.NewMockLogger(logging.INFO)},
+		}
+
+		scheduledSync(context.Background(), stopped, nil)(ctx)
+	})
+
+	for _, said := range []string{
+		`directory sync took "off@example.com" out of use`,
+		`directory sync put "back@example.com" back in use`,
+	} {
+		if !strings.Contains(out, said) {
+			t.Errorf("a run that changed somebody's access and then stopped did not say %q: %q", said, out)
+		}
+	}
+}

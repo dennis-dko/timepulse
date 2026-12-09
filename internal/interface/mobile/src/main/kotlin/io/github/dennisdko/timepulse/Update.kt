@@ -68,11 +68,75 @@ fun offerFor(installed: String, answer: JSONObject?): Offer? {
 
 /**
  * Update is the newer app on offer and how far it has got: [loading] is the share
- * downloaded, while it is being, and [said] why the last attempt did not install it.
+ * downloaded, while it is being, [said] why the last attempt did not install it,
+ * [handedOver] that the download is Android's and Android has not had its last
+ * word on it, and [asked] that Android has put its question about it to whoever
+ * holds the phone.
  */
-data class Update(val offer: Offer, val loading: Float? = null, val said: String? = null)
+data class Update(
+    val offer: Offer,
+    val loading: Float? = null,
+    val said: String? = null,
+    val handedOver: Boolean = false,
+    val asked: Boolean = false,
+) {
 
-/** Outcome is what Android said about an installation the app handed it, where that was not a question to whoever holds the phone. */
+    /**
+     * busy says the offer is under way and may be neither pressed again nor put
+     * away, until Android has had its last word, as the maintainer asked on
+     * 2026-12-07: below Android 12 a few seconds pass between the end of the
+     * download and Android's question, and the offer pressed again in them
+     * downloaded the app a second time.
+     */
+    val busy: Boolean get() = loading != null || handedOver
+}
+
+/**
+ * handingOver is the offer once its download is committed, which leaves the rest
+ * to Android. Whether Android has asked is left as it is: its question can
+ * overtake the app's own step here.
+ */
+fun Update.handingOver(): Update = copy(loading = null, said = null, handedOver = true)
+
+/** givenUp is the offer once the wait for Android's word has run out: free to be pressed again. */
+fun Update.givenUp(): Update = copy(handedOver = false, asked = false)
+
+/**
+ * androidPatience is how long an offer handed to Android waits for Android to ask
+ * about it or answer: long next to the seconds Android takes to check a download,
+ * short next to an offer nobody can press, should Android say nothing.
+ */
+const val androidPatience = 60_000L
+
+/**
+ * answerPatience is how long the offer waits for Android's last word once the app
+ * is back from Android's question. A no arrives at once. A yes closes the question
+ * and installs behind it, and the app stands on the screen until it is replaced -
+ * seconds the offer would otherwise stand free in, for the second download this
+ * wait is for. A question left with Home is answered by nobody, and the offer is
+ * free again after this.
+ */
+const val answerPatience = 15_000L
+
+/**
+ * answered is the offer once Android has said something about the installation
+ * it was handed. Its question leaves the offer waiting: the receiver opens the
+ * question on hearing it, and the question takes a moment to cover the screen, in
+ * which an offer let go could be pressed again - seen on an Android 11 emulator.
+ * The answer to the question is a word of its own: a no comes as aborted and
+ * leaves the offer to be pressed again, a yes replaces the app and this with it,
+ * and a refusal says why.
+ */
+fun Update.answered(outcome: Outcome, words: Language): Update = when (outcome.status) {
+    PackageInstaller.STATUS_PENDING_USER_ACTION -> copy(said = null, handedOver = true, asked = true)
+    PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> copy(loading = null, said = null).givenUp()
+    else -> copy(
+        loading = null,
+        said = words.text("mobile.update.failed", "Android did not install it: {0}", outcome.message ?: outcome.status.toString()),
+    ).givenUp()
+}
+
+/** Outcome is what Android said about an installation the app handed it, its question to whoever holds the phone included. */
 data class Outcome(val status: Int, val message: String?)
 
 /** outcomes carries each [Outcome] from [UpdateReceiver], which hears it, to the offer on screen. */
@@ -190,8 +254,8 @@ private fun answerTo(context: Context, session: Int): PendingIntent {
 /**
  * UpdateReceiver hears how an installation the app handed Android went. Where
  * Android asks whoever holds the phone to confirm it - below Android 12, and
- * wherever it does not let the app go ahead without - its question is shown;
- * anything else goes to the offer on screen.
+ * wherever it does not let the app go ahead without - its question is shown.
+ * Either way the offer on screen hears of it, which waits for every word.
  */
 class UpdateReceiver : BroadcastReceiver() {
 
@@ -200,7 +264,6 @@ class UpdateReceiver : BroadcastReceiver() {
 
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             question(intent)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            return
         }
 
         outcomes.tryEmit(Outcome(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))

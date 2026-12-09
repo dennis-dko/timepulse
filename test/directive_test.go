@@ -11,11 +11,13 @@ import (
 
 // CLAUDE.md points at exact lines, and nothing kept them pointing there.
 //
-// Nine places in that file name a `file.go:N` and say what is at it - the one
-// permitted panic and the two Must... calls that are panics under another name,
-// the one SQL statement built with Sprintf, the one time.Sleep, and the three
-// deliberate calls to VisibleTo instead of RequireVisible. They are the
-// difference between "audit this rule and read the exception" and "audit this
+// Nine places in that file and in doc/audit-method.md name a `file.go:N` and
+// say what is at it - the one permitted panic and the two Must... calls that
+// are panics under another name, the statement formatting model.RoleUser into
+// SQL (one of those sqlformat_test.go names), the directory GoFr reads its
+// configuration from, the one time.Sleep, and three of the four deliberate
+// calls to VisibleTo instead of RequireVisible, which visibleto_test.go names.
+// They are the difference between "audit this rule and read the exception" and "audit this
 // rule and rediscover the exception", which is most of what makes an audit of
 // this repository cheap rather than expensive.
 //
@@ -74,9 +76,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "WHERE name = '%s') WHERE role_id IS NULL",
 		},
 		{
-			reference: "internal/infrastructure/config/datasource.go:125",
+			reference: "internal/infrastructure/config/datasource.go:126",
 			resolved:  "internal/infrastructure/config/datasource.go",
-			line:      125,
+			line:      126,
 			contains:  "const configLocation",
 		},
 		{
@@ -98,9 +100,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "VisibleTo(",
 		},
 		{
-			reference: "timesheet_application_service.go:367",
+			reference: "timesheet_application_service.go:366",
 			resolved:  "internal/application/v1/service/timesheet_application_service.go",
-			line:      367,
+			line:      366,
 			contains:  "VisibleTo(",
 		},
 	}
@@ -160,6 +162,47 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 		t.Errorf("CLAUDE.md or doc/audit-method.md cites %s for %q and line %d reads %q%s",
 			want.reference, want.contains, want.line,
 			strings.TrimSpace(lines[want.line-1]), whereItWent(lines, want.contains))
+	}
+}
+
+// CLAUDE.md counts its citations in prose and files that count among the numbers
+// it keeps exact, and the test above is not what keeps it so: it holds the
+// citations to its table and never reads the sentence counting them, which went
+// on saying seven after there were nine. A count this cannot find is reported
+// too, because passing over it would look exactly like one that agrees.
+func TestCLAUDEmdCountsTheCitationsItMakes(t *testing.T) {
+	directives := rules(t, "..")
+
+	cited := map[string]bool{}
+	for _, m := range regexp.MustCompile("`([a-zA-Z0-9_/.-]+\\.go:[0-9]+)`").FindAllStringSubmatch(directives, -1) {
+		cited[m[1]] = true
+	}
+
+	numbers := map[string]int{
+		"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+		"eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+		"fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+		"nineteen": 19, "twenty": 20,
+	}
+
+	counts := 0
+
+	for _, m := range regexp.MustCompile(`\b([a-z]+) citations\b`).FindAllStringSubmatch(directives, -1) {
+		said, isNumber := numbers[m[1]]
+		if !isNumber {
+			continue
+		}
+
+		counts++
+
+		if said != len(cited) {
+			t.Errorf("CLAUDE.md or doc/audit-method.md says %q and cites %d places", m[0], len(cited))
+		}
+	}
+
+	if counts == 0 {
+		t.Error("neither CLAUDE.md nor doc/audit-method.md counts its citations any more; " +
+			"drop this test if the count went on purpose")
 	}
 }
 

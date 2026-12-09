@@ -2,7 +2,6 @@ package rest
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -91,14 +90,13 @@ func (h *WorkDayHandler) List(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	total := service.WorkTotalOf(days)
+
 	answer := WorkDaysResponse{
 		From: Date{Time: model.CalendarDay(from)}, To: Date{Time: model.CalendarDay(to)},
+		TotalWorked: total.WorkedHours, TotalBooked: total.BookedHours,
 		Days: make([]WorkDayResponse, 0, len(days)),
 	}
-
-	// Worked as whole minutes and divided once, so the total is the hours the
-	// minutes come to rather than the sum of a month of rounded thirds.
-	workedMinutes := 0
 
 	for _, day := range days {
 		described := WorkDayResponse{
@@ -116,15 +114,10 @@ func (h *WorkDayHandler) List(c *gofr.Context) (any, error) {
 			described.End = clockOf(day.EndMinute)
 			described.BreakMinutes = day.BreakMinutes
 			described.WorkedHours = float64(day.WorkedMinutes()) / 60
-			workedMinutes += day.WorkedMinutes()
 		}
 
-		answer.TotalBooked += described.BookedHours
 		answer.Days = append(answer.Days, described)
 	}
-
-	answer.TotalWorked = float64(workedMinutes) / 60
-	answer.TotalBooked = math.Round(answer.TotalBooked*100) / 100
 
 	return answer, nil
 }

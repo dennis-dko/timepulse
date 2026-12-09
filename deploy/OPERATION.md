@@ -25,6 +25,16 @@ The second one is outside the middleware chain. It asks for no sign-in and is no
 covered by TLS, so anywhere it is reachable, so is a heap dump. Bind it to a
 private interface, firewall it, or switch it off under *Settings*.
 
+**One process per database.** A second one on the same database answers
+requests correctly - the migrations take a lock, and every setting is read from
+the database - but it is a second application rather than a second worker. It
+runs the schedule as well: up to two backups each time one falls due, so the
+number kept covers fewer days, and two directory runs at once, the second
+stopping part-way with a failure about an account the first had removed. And it
+keeps its own rate limit, its own announcements and its own half-finished
+passkey and provider sign-ins, so one begun on one process and ended on the
+other has to be begun again.
+
 ## Choose a deployment
 
 | | Command | Database | Listens on |
@@ -132,8 +142,9 @@ chmod 600 configs/.env
 
 **The working directory matters.** It is what `configs/` is resolved against, so
 it decides where `configs/datasource.json` is written, where a relative SQLite
-file lands, and where the default TLS cache `configs/certs` goes. Start it from
-the same directory every time.
+file lands, where the default TLS cache `configs/certs` goes, and where the
+default backup folder `backups` is made. Start it from the same directory every
+time.
 
 **On Windows, the first run is refused by SmartScreen** — *unknown publisher*,
 with *Run anyway* behind *More info*. Every unsigned executable gets that, and no
@@ -191,8 +202,12 @@ WantedBy=multi-user.target
 ```
 
 `ProtectSystem=strict` with `ReadWritePaths` is the part that matters: the
-process writes `configs/datasource.json`, the SQLite file if you chose one, and
-the certificate cache — all under its working directory and nowhere else.
+process writes `configs/datasource.json`, the SQLite file if you chose one, the
+certificate cache and the backups, all under its working directory, and when it
+updates itself it writes the new binary and the files it stages beside the one
+it runs, which this unit keeps in the same folder. Narrow `ReadWritePaths` to
+less and the next backup or update is refused as a write to a read-only file
+system.
 
 ### If this process terminates TLS
 
@@ -269,8 +284,12 @@ so. Mounting your own `configs/` now actually decides the ports.
 variable still beats a file.
 
 Only `/data` is persistent. Anything the process writes elsewhere — including
-`configs/datasource.json`, so the answer you gave the installer — disappears with
-the container unless you mount it.
+`configs/datasource.json`, so the answer you gave the installer — disappears
+with the container unless you mount it. The image keeps the backups on the
+volume itself, `BACKUP_DIR=/data/backups`, as it does a SQLite database;
+`-e BACKUP_DIR=…` names another folder, and as a real environment variable the
+image's own also beats a `BACKUP_DIR` in a mounted `configs/.env` - the backup
+card says which folder it writes to.
 
 ---
 
@@ -461,8 +480,11 @@ those browsers out, and tells the ones that stored it to forget it:
 openssl req -x509 -newkey rsa:2048 -nodes -days 825   -keyout privkey.pem -out fullchain.pem   -subj "/CN=timepulse.intern"   -addext "subjectAltName=DNS:timepulse.intern"
 ```
 
-A certificate that cannot be read stops the start rather than being discovered by
-the first visitor. One renewed in place is served within a minute, without a
+A certificate that cannot be read is found at the start rather than by the first
+visitor, and it stops HTTPS, not the process: the log says
+`could not start HTTPS: cannot read the certificate and key …; continuing without HTTPS`,
+and the installation carries on over plain HTTP, as it does for a port it cannot
+bind. One renewed in place is served within a minute, without a
 restart: the files are looked at again from the next connection, and a pair that
 does not load yet - a certificate written before its key - leaves the one in hand
 in service until it does, saying so if it stays that way. `TLS_ENABLED` with
@@ -661,6 +683,14 @@ holds an installation is started on as it is. The compose files here create the
 database themselves, through the official image's `POSTGRES_DB` and
 `MYSQL_DATABASE` — which is the same act, done by the container instead of by
 you.
+
+**How long it waits for the database.** The start's own check gives up after
+eight seconds, whatever the server does. The connections GoFr opens afterwards
+carry no such bound unless `DB_CONNECT_TIMEOUT` sets one, in whole seconds, and
+it ships unset: a database that takes connections and then stops answering
+holds every request that needs a new one - on PostgreSQL for as long as the
+server stays silent, because lib/pq takes no deadline from the request. Set it
+where the database is reached over a network that can drop it.
 
 ## First start
 
@@ -1455,7 +1485,7 @@ four behind, as *Restoring a backup* below says. Keep the passphrase and the key
 together, and somewhere other than the server whose backups they open.
 
 **Where they are kept.** `BACKUP_DIR`: `backups` beside `configs/` for a binary,
-`/data/backups` on the `app-data` volume under Compose. Each file is named for
+`/data/backups` in the image - its volume, `app-data` under Compose. Each file is named for
 the moment it was made, in UTC - `timepulse-20261119-030000.tpbak`. That folder
 is on the server the backups are of, so copy it off the server, or download the
 files: a backup that burns with the disk it describes is not one.
@@ -1514,6 +1544,18 @@ transaction, so a backup that fails part of the way leaves the database as the
 migrations made it - and the connection the installer saved is removed again, so
 the next start serves the installer and it can be tried once more.
 
+That needs the process to see the failure. A restore killed without a word -
+SIGKILL, the kernel out of memory, the power going - leaves the connection
+where it was, and the next start comes up as a new installation on that
+database, with the built-in administrator in it and nothing of the backup. To
+try again, drop and recreate the database, which now holds an account a restore
+refuses; remove `configs/datasource.json` where the installer wrote one that
+outlived the process - under Compose the connection comes from `.env`, so there
+is none - and start so that the installer is served, as in step 1. A Ctrl+C, or
+a stop that leaves the process time to end, is a failure like any other: it
+stops the restore, which is rolled back and said. Docker leaves ten seconds
+before it kills.
+
 ### Backing up from outside
 
 A server-side dump of the database is a backup too, and the one to use where
@@ -1538,6 +1580,13 @@ must include the `-wal` and `-shm` sidecars, or use SQLite's own backup:
 ```bash
 sqlite3 /data/timepulse.db ".backup '/backup/timepulse-$(date +%F).db'"
 ```
+
+The file is the whole installation - every account, every password hash, every
+hour - so the application makes a new one readable only by the user it runs as,
+and SQLite gives the sidecars the same mode. One made before it did that was
+readable by every user of the machine and stays so: `ls -l` shows anything but
+`-rw-------`, and `chmod 600 timepulse.db*` in its folder narrows it. A backup
+copy deserves the same. On Windows the folder's permissions decide, not these.
 
 **Two paths matter whatever the dialect:**
 
@@ -1687,13 +1736,26 @@ under *Recent runs* on the synchronisation card and at
 `GET /api/v1/settings/ldap/sync/runs` - when it ran, whether somebody confirmed
 it against a preview, and how many accounts it removed, how many time entries
 went with them and how many accounts it added. No log level switches that off,
-and it names nobody. A scheduled run leaves three more
+and it names nobody.
+
+So is each account a run took out of use because Active Directory switched it
+off, and each it put back because the directory switched it on again, one line
+at WARN beside the removals. The account stays and its row says *switched off in
+the directory*, but only the log says which run did it and when - a run that
+changed nobody's access but this leaves no row in `directory_runs`:
+
+```text
+directory sync took "erin@example.com" out of use: switched off in the directory
+directory sync put "frank@example.com" back in use: switched on in the directory again
+```
+
+A scheduled run leaves three more
 kinds of line, since it has no screen to show them on: one at WARN when a guard
 refused it, saying why; one at ERROR when it failed; and at INFO when it started
 and finished, and how many accounts it added. So on an installation that runs a
-schedule, keep the log level at WARN or below - above it a run removes accounts
-and says nothing - and collect the log, because the viewer under *Settings*
-holds only the most recent lines in memory.
+schedule, keep the log level at WARN or below - above it a run removes accounts,
+or takes them out of use, and says nothing - and collect the log, because the
+viewer under *Settings* holds only the most recent lines in memory.
 
 A stop ends a scheduled run where it stands, at its next call to the database,
 rather than letting it run on until the shutdown's deadline and closing the
@@ -1728,10 +1790,17 @@ mistakes it for a configured installation.
   remain and still count. This is the concrete reason the mode is documented above
   as suiting "a throwaway local trial and nothing else" - the trial's projects do
   not survive the promotion.
-- Parsing is forgiving, not strict. A duration, integer or float that does not
-  parse becomes the default **silently**. `LOG_LEVEL` resolves any unrecognised
-  name to `INFO`. A `TRACER_RATIO` it cannot read records every trace, with an
-  error line naming the value.
+- Parsing is forgiving, not strict: a value that cannot be used becomes its
+  default and the process starts anyway. Whether anything says so depends on who
+  reads the value. This application's own are named in a warning at start, with
+  what applies instead - `configuration: TLS_ENABLED is "yes", which cannot be
+  used here; false applies instead`. The framework reads the rest, and an
+  unreadable `HTTP_PORT`, `METRICS_PORT`, `DB_MAX_IDLE_CONNECTION` or
+  `DB_MAX_OPEN_CONNECTION` becomes 8000, 2121, 2 or no limit **with no
+  warning**, as `LOG_LEVEL` resolves any unrecognised name to `INFO`. An
+  unreadable `REQUEST_TIMEOUT` or `SHUTDOWN_GRACE_PERIOD` gets an error line, and
+  a `TRACER_RATIO` it cannot read records every trace, with an error line naming
+  the value.
 - `TLS_ENABLED=true` with an empty `TLS_DOMAINS` logs an error and carries on
   over plain HTTP. It does not refuse to start. Neither does a TLS listener that
   cannot bind its port — see *If this process terminates TLS*.
@@ -1758,4 +1827,4 @@ mistakes it for a configured installation.
 | Saving the database connection appears to do nothing | it applies at the next start, on purpose | restart |
 | Every page load feels slow after an upgrade | assets are revalidated, not re-sent — check that your proxy is not stripping `ETag` or `If-None-Match` | |
 | A directory run refuses with a ratio message | more accounts would be deleted than the guard allows | check the base DN and the filter first. That message is almost always right |
-| The version in `/.well-known/health` disagrees with the footer | you are on a build from before this was fixed | the footer was always right |
+| The `app_version` of the `app_info` metric disagrees with the footer | you are on a build from before this was fixed | the footer was always right; `/.well-known/health` names no version at all |

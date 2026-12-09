@@ -197,3 +197,22 @@ func TestTheActStandsBesideTheDayAndLooksBackPastTheRange(t *testing.T) {
 		t.Errorf("a day only booked on says %+v, want nothing: no times were recorded for it", got)
 	}
 }
+
+// A run of days adds its hours booked up as every other total does - settled,
+// not rounded - so the working days and the report beside them give one answer
+// for the same hours. Rounded to the hundredth, two bookings of 0.333 came to
+// 0.67 here and to 0.666 in the report; and the arithmetic's hair still comes
+// off, as it does everywhere else.
+func TestAWorkTotalIsSettledLikeEveryOtherTotal(t *testing.T) {
+	if total := service.WorkTotalOf([]service.WorkDayRecord{
+		{BookedHours: 0.333}, {BookedHours: 0.333},
+	}); total.BookedHours != 0.666 {
+		t.Errorf("two bookings of 0.333 add up to %v, want 0.666 as the report has them", total.BookedHours)
+	}
+
+	if total := service.WorkTotalOf([]service.WorkDayRecord{
+		{BookedHours: 0.1}, {BookedHours: 5.1}, {BookedHours: 2.8},
+	}); total.BookedHours != 8 {
+		t.Errorf("0.1, 5.1 and 2.8 add up to %v, want 8", total.BookedHours)
+	}
+}

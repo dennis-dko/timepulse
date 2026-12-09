@@ -148,10 +148,12 @@ func TestAManagersTeamAndAnAccountsManagersReadTheSameAssignment(t *testing.T) {
 }
 
 // Only somebody whose role gives a team right can be assigned as a manager, nobody
-// manages their own account, and an account that does not exist is not found.
+// manages their own account, the built-in administrator keeps no time for anybody
+// to look after, and an account that does not exist is not found.
 func TestAnAssignmentNamesRealManagersOfSomebodyElse(t *testing.T) {
 	f := newTeamFixture(t)
 	ctx := context.Background()
+	admin := ensureSystemUser(t, f.fixture)
 
 	for _, tc := range []struct {
 		name     string
@@ -161,6 +163,7 @@ func TestAnAssignmentNamesRealManagersOfSomebodyElse(t *testing.T) {
 	}{
 		{"a manager of herself", f.manager.ID, []uint{f.manager.ID}, "selfManaged"},
 		{"somebody without a team right", f.member.ID, []uint{f.other.ID}, "notAManager"},
+		{"the built-in administrator", admin.ID, []uint{f.manager.ID}, "adminHasNoManager"},
 		{"an account that does not exist", 999, []uint{f.manager.ID}, ""},
 	} {
 		err := f.team.SetManagers(ctx, tc.userID, tc.managers)
@@ -175,5 +178,11 @@ func TestAnAssignmentNamesRealManagersOfSomebodyElse(t *testing.T) {
 		case tc.code != "" && detail.Code != tc.code:
 			t.Errorf("%s answered %v, want %s", tc.name, err, tc.code)
 		}
+	}
+
+	// Taking managers away stays possible, so an assignment made before the
+	// built-in administrator was refused one can still be undone.
+	if err := f.team.SetManagers(ctx, admin.ID, nil); err != nil {
+		t.Errorf("taking the built-in administrator's managers away answered %v", err)
 	}
 }

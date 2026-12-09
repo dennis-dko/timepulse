@@ -744,8 +744,22 @@ const LANGUAGES = (() => {
 function can(...permissions) {
   if (!me.authEnabled) return true;
 
+  // None while the initial password stands: the server refuses every right until
+  // it is replaced (Authorizer.permittedPrincipal), and a place or a button that
+  // answers only with that refusal is worse than none - see holdForTheInitialPassword.
+  if (initialPasswordPending()) return false;
+
   return permissions.some((p) => me.permissions.includes(p)
     && (!viewingFor || !(p in TEAM_COUNTERPARTS) || viewingFor.rights.includes(TEAM_COUNTERPARTS[p])));
+}
+
+/**
+ * Whether the account signed in still has the password it was given rather than
+ * one of its own: an account created without one, or one whose password an
+ * administrator reset.
+ */
+function initialPasswordPending() {
+  return Boolean(me.authEnabled && me.user?.mustChangePassword);
 }
 
 /**
@@ -1085,11 +1099,7 @@ function drawReleaseBanner(state) {
 
 /** Takes whoever pressed it to the card that installs the new version. */
 function openTheVersionCard() {
-  switchView('admin');
-
-  const card = $('#update-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('admin', $('#update-card'), 'center');
 }
 
 // --------------------------------------------------------------- announcements
@@ -2519,6 +2529,9 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   // Before the rows go in, while they can still be read for delete buttons.
   const picking = prepareBulkDelete(tbody, rows);
 
+  const kept = rowMenuToKeep(tbody);
+  foldRowActions(rows);
+
   const table = tbody.closest('table');
   const pager = table ? pagerOf(table) : null;
 
@@ -2530,6 +2543,7 @@ function fillTable(tbody, rows, columnCount, emptyText) {
     pager.columnCount = columnCount + (picking ? 1 : 0);
     pager.emptyText = emptyText;
     showPage(table, pager);
+    reopenRowMenu(tbody, kept);
 
     return;
   }
@@ -2542,6 +2556,8 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   } else {
     tbody.append(...rows);
   }
+
+  reopenRowMenu(tbody, kept);
 
   // Only now, with the new rows in the document. The bar reads how many checkboxes
   // are ticked out of the table, so refreshing it before this line counted the rows
@@ -3167,6 +3183,7 @@ function ensurePagerControls(table, pager) {
       choice ? el('label', {}, el('span', { class: 'pager-choice-label' }), choice) : null);
 
     anchor.before(pager.tools);
+    markShortcutKeys(pager.tools);
   }
 
   if (!pager.nav) {
@@ -3660,6 +3677,7 @@ const THINGS = {
 function deleteButton({ label, path, message, after, ask, text, things }) {
   const button = el('button', {
     class: 'link danger',
+    'data-action': 'delete',
     text: text || t('action.delete', 'delete'),
     onclick: ask || (() => removeAfterConfirm(label, path, message, after)),
   });
@@ -3667,6 +3685,257 @@ function deleteButton({ label, path, message, after, ask, text, things }) {
   button.deletes = { label, path, message, after, things };
 
   return button;
+}
+
+/**
+ * The mark each row action carries in a row's menu, by its data-action, from the
+ * sprite in the document. An action without one is drawn with an empty place, so
+ * the words of a menu still start in one line.
+ */
+const ROW_ACTION_ICONS = {
+  edit: 'icon-action-edit',
+  view: 'icon-action-view',
+  'reset-password': 'icon-action-key',
+  'remove-second-factor': 'icon-action-factor',
+  managers: 'icon-action-managers',
+  access: 'icon-action-access',
+  complete: 'icon-action-complete',
+  archive: 'icon-action-archive',
+  history: 'icon-action-history',
+  download: 'icon-action-download',
+  delete: 'icon-action-delete',
+};
+
+/**
+ * Folds a table's row actions behind one ⋯ per row where its rows offer more than
+ * one - the maintainer's choice on 2026-12-07 of five drawn on the running page,
+ * C, everything in the menu. The accounts table's four actions stood as words
+ * wrapped over three lines, 250 pixels of every row; the ⋯ takes 30. A table whose
+ * rows offer one action keeps it as a word, which is hardly wider than the ⋯ and
+ * one press shorter.
+ *
+ * Decided per table rather than per row, so that a column holds one kind of
+ * control: a row of a folded table that offers one thing offers it behind its ⋯
+ * as well.
+ *
+ * The buttons are moved rather than copied, so each keeps its listeners, its
+ * data-action and, for the delete, the deletes the selection column reads off it:
+ * that column asks the row for its red button, and the button is still in the
+ * row. Driven by what the rows contain, like that column, so a table that grows
+ * a second action is folded without being told.
+ */
+function foldRowActions(rows) {
+  const cells = rows.map((row) => [...(row.cells ?? [])].find((cell) => cell.classList.contains('actions')))
+    .filter(Boolean);
+  const actionsOf = (cell) => [...cell.children].filter((node) => node.matches('button'));
+
+  if (!cells.some((cell) => actionsOf(cell).length > 1)) return;
+
+  for (const cell of cells) {
+    const actions = actionsOf(cell);
+    if (actions.length) cell.append(...rowMenu(cell.closest('tr'), actions));
+  }
+}
+
+/**
+ * A row's ⋯ and the menu it opens: the actions in the order the row offered them,
+ * the destructive one last and apart, each with its mark and its word. The menu
+ * stands in the top layer the page draws popovers in, over the card and past the
+ * edge of the table's box, which cut a menu under the last row in half.
+ *
+ * Named after the row, read off the delete where there is one - which already
+ * says the row in words, "Robin Keller <robin@example.com>" - so that a screen
+ * reader going down the column hears whose actions each ⋯ opens.
+ */
+function rowMenu(row, actions) {
+  const said = actions.find((button) => button.deletes)?.deletes.label
+    ?? cellsOf(row).find((cell) => !cell.classList.contains('actions'))?.textContent.trim();
+
+  const more = el('button', {
+    type: 'button',
+    class: 'row-more',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'aria-label': said ? fillIn(t('rowMenu.label', 'Actions for {0}'), [said]) : t('rowMenu.plain', 'Actions'),
+  }, spriteIcon('icon-row-more'));
+
+  const menu = el('div', { class: 'row-menu', role: 'menu', popover: 'manual', hidden: true });
+  const safe = actions.filter((button) => !button.classList.contains('danger'));
+  const dangerous = actions.filter((button) => button.classList.contains('danger'));
+
+  for (const button of [...safe, ...dangerous]) {
+    if (dangerous.includes(button) && menu.childElementCount && !menu.querySelector('.row-menu-line')) {
+      menu.append(el('div', { class: 'row-menu-line', role: 'separator' }));
+    }
+
+    const word = el('span', { class: 'row-menu-word' }, ...button.childNodes);
+    const mark = ROW_ACTION_ICONS[button.dataset.action];
+
+    button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    button.tabIndex = -1;
+    button.replaceChildren(mark ? spriteIcon(mark) : el('span', { class: 'row-menu-blank', 'aria-hidden': 'true' }), word);
+    menu.append(button);
+  }
+
+  more.addEventListener('click', () => {
+    if (rowMenuOpen?.menu === menu) closeRowMenu({ focus: true });
+    else openRowMenu(more, menu);
+  });
+
+  more.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+    e.preventDefault();
+    openRowMenu(more, menu, e.key === 'ArrowUp' ? -1 : 0);
+  });
+
+  menu.addEventListener('keydown', (e) => walkRowMenu(e, menu));
+
+  // Before the action's own listener, and so before whatever it opens: the menu
+  // goes and the focus goes back to the ⋯, so that a window or a confirmation
+  // the action opens takes the focus from there, and gives it back there.
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('[role="menuitem"]')) closeRowMenu({ focus: true });
+  }, true);
+
+  return [more, menu];
+}
+
+/** The row menu that is open, with the ⋯ that opened it, or null. */
+let rowMenuOpen = null;
+
+function openRowMenu(more, menu, index = 0, focus = true) {
+  closeRowMenu();
+
+  menu.hidden = false;
+  if (typeof menu.showPopover === 'function') menu.showPopover();
+  more.setAttribute('aria-expanded', 'true');
+  rowMenuOpen = { more, menu };
+  placeRowMenu();
+
+  if (focus) rowMenuItems(menu).at(index)?.focus({ preventScroll: true });
+}
+
+/**
+ * What a table's redraw needs to keep a row's menu open across it: the record the
+ * menu was for, and the action the focus was on. A table is drawn again whenever
+ * what it shows may have changed - an answer arriving, a change announced - and
+ * the menu went with the old rows, from under the pointer, and the focus with it
+ * to the page. A row with no record cannot be found again, and its menu closes.
+ */
+function rowMenuToKeep(tbody) {
+  if (!rowMenuOpen || !tbody.contains(rowMenuOpen.menu)) return null;
+
+  const { more, menu } = rowMenuOpen;
+  const record = more.closest('tr')?.dataset.record;
+  const focused = menu.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+
+  closeRowMenu();
+
+  return record ? { record, focused } : null;
+}
+
+/** Opens the menu of the redrawn row that rowMenuToKeep kept, where that row is on show. */
+function reopenRowMenu(tbody, kept) {
+  if (!kept) return;
+
+  const more = tbody.querySelector(`tr[data-record="${CSS.escape(kept.record)}"] .row-more`);
+  if (!more?.checkVisibility()) return;
+
+  const menu = more.nextElementSibling;
+  const index = rowMenuItems(menu).findIndex((item) => item.dataset.action === kept.focused);
+
+  openRowMenu(more, menu, Math.max(index, 0), kept.focused !== null);
+}
+
+/**
+ * Closes the row menu that is open. With focus, the focus goes back to its ⋯ -
+ * where it was in the menu, since an item that disappears leaves the focus on
+ * the page, and the next Tab would begin again at the top.
+ */
+function closeRowMenu({ focus = false } = {}) {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const inside = menu.contains(document.activeElement);
+
+  rowMenuOpen = null;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
+  menu.hidden = true;
+  more.setAttribute('aria-expanded', 'false');
+
+  if (focus && inside && more.isConnected) more.focus({ preventScroll: true });
+}
+
+function rowMenuItems(menu) {
+  return [...menu.querySelectorAll('[role="menuitem"]')];
+}
+
+/**
+ * Puts the open menu under its ⋯, its right edge on the ⋯'s, or over it where the
+ * window has no room below - and closes it once the ⋯ is out of sight, which a
+ * menu left standing in the top layer would no longer point at.
+ */
+function placeRowMenu() {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const at = more.isConnected && more.checkVisibility() ? more.getBoundingClientRect() : null;
+
+  if (!at || at.bottom < 0 || at.top > window.innerHeight) {
+    closeRowMenu();
+
+    return;
+  }
+
+  const gap = 6;
+  const margin = 8;
+  const below = at.bottom + gap + menu.offsetHeight <= window.innerHeight - margin
+    || at.top - gap - menu.offsetHeight < margin;
+
+  menu.style.top = `${below ? at.bottom + gap : at.top - gap - menu.offsetHeight}px`;
+  menu.style.left = `${Math.max(margin, Math.min(at.right - menu.offsetWidth, window.innerWidth - margin - menu.offsetWidth))}px`;
+}
+
+/**
+ * The keys of an open row menu: the arrows walk its items round, Home and End go
+ * to either end, Escape closes it back to its ⋯ and nothing else - a window under
+ * it stays open - and Tab closes it and walks on from the ⋯.
+ */
+function walkRowMenu(e, menu) {
+  const items = rowMenuItems(menu);
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+
+  if (to !== undefined) {
+    e.preventDefault();
+    items[(to + items.length) % items.length]?.focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeRowMenu({ focus: true });
+  } else if (e.key === 'Tab') {
+    closeRowMenu({ focus: true });
+  }
+}
+
+/**
+ * What every row menu shares, listened for once rather than per row: a table of
+ * a hundred rows would otherwise leave two hundred listeners on the document at
+ * every redraw. A press anywhere but on the menu and its ⋯ closes it, and the
+ * menu follows its ⋯ while the page or a table's box scrolls.
+ */
+function wireRowMenus() {
+  document.addEventListener('pointerdown', (e) => {
+    if (rowMenuOpen && !rowMenuOpen.menu.contains(e.target) && !rowMenuOpen.more.contains(e.target)) {
+      closeRowMenu();
+    }
+  }, true);
+
+  for (const event of ['scroll', 'resize']) {
+    window.addEventListener(event, () => requestAnimationFrame(placeRowMenu), { capture: true, passive: true });
+  }
 }
 
 /** Fills a <select> with options, preserving the current selection if possible. */
@@ -4771,6 +5040,47 @@ function applyPermissionVisibility(root = document) {
   }
 }
 
+/**
+ * Holds back what cannot be used before the initial password is replaced, and
+ * gives it back once it is - asked for by the maintainer on 2026-12-07.
+ *
+ * An account signing in on the password somebody gave it was offered every place
+ * and card its role opens, and each answered with the refusal that the password
+ * has to be changed first. What a right gates goes with can(), which holds none
+ * meanwhile. This is for what no right gates: the greeting's place in the dock,
+ * and the cards on My account that are refused (a token) or never filled before
+ * the password is replaced (the holidays, the managers, the app) - and any card
+ * still showing what the account signed in before had. A card that works before
+ * the password is replaced says so with data-before-password; one that does not
+ * waits, so a card added later is held back until somebody decides otherwise.
+ *
+ * Only what is shown is held, and marked as held, so giving it back shows nothing
+ * that something else had hidden: a passkey card in a browser without passkeys,
+ * the app's card inside the app.
+ */
+function holdForTheInitialPassword() {
+  if (!initialPasswordPending()) {
+    for (const node of $$('[data-held-for-password]')) {
+      node.hidden = false;
+      delete node.dataset.heldForPassword;
+    }
+
+    return;
+  }
+
+  const held = [
+    ...$$('#dock [data-view]').filter((place) => place.dataset.view !== 'settings'),
+    ...$$('#view-settings [data-tab]').filter((card) => !('beforePassword' in card.dataset)),
+  ];
+
+  for (const node of held) {
+    if (node.hidden) continue;
+
+    node.hidden = true;
+    node.dataset.heldForPassword = '';
+  }
+}
+
 // ---------------------------------------------------------------------- i18n
 
 /**
@@ -5366,22 +5676,35 @@ function forgetTheAccountPicture() {
   accountPicture = '';
   accountPictureVersion = 0;
   pendingPicture = null;
+  chosenPicture = null;
 }
 
 /**
- * Draws the picture on My account, or the initials where there is none - which
- * leave no part to choose, so the preview is pressable only beside a picture.
+ * Draws the picture on My account - the one chosen there while it waits for the
+ * card to be saved, and otherwise the one saved - or the initials where there is
+ * none, which leave no part to choose, so the preview is pressable only beside a
+ * picture.
  */
 function drawPictureCard() {
   const preview = $('#picture-preview');
   if (!preview) return;
 
-  if (accountPicture) preview.replaceChildren(el('img', { src: accountPicture, alt: '' }));
-  else preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  const shown = chosenPicture ? chosenPicture.image ?? '' : accountPicture;
 
-  $('#picture-remove').hidden = !accountPicture;
-  $('#picture-crop-hint').hidden = !accountPicture;
-  $('#picture-recrop').disabled = !accountPicture;
+  if (shown) {
+    const picture = el('img', { alt: '' });
+
+    // A chosen part is cut here, as the logo's is, because the server has not
+    // seen it yet.
+    picture.src = chosenPicture ? cropPreview(shown, chosenPicture.crop, picture) : shown;
+    preview.replaceChildren(picture);
+  } else {
+    preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  }
+
+  $('#picture-remove').hidden = !shown;
+  $('#picture-crop-hint').hidden = !shown;
+  $('#picture-recrop').disabled = !shown;
 }
 
 /**
@@ -5398,6 +5721,14 @@ const PICTURE_SEND_BYTES = 900 * 1024;
  * is the picture the server already keeps. Null while nothing is being chosen.
  */
 let pendingPicture = null;
+
+/**
+ * What saving the picture card will do, once something was chosen on it: keep a
+ * picture with the part chosen of it - the part alone where the picture is the
+ * one the server keeps - or, where it says removed, take the picture away. Null
+ * while the card shows what is saved.
+ */
+let chosenPicture = null;
 
 /** Reads a file of a picture as a copy small enough to send. */
 async function pictureToSend(file) {
@@ -5443,34 +5774,73 @@ async function pictureToSend(file) {
   return flat.toDataURL('image/jpeg', 0.9);
 }
 
-/**
- * Keeps the part chosen of the picture being chosen from, and draws it on the
- * bar. Another part of the picture already kept is sent alone: the server cuts
- * it from the picture it keeps, and sending that again would only have it
- * written out a second time.
- */
+/** Takes the part chosen of the picture being chosen from as what saving the card keeps, and shows it there. */
 function keepPicture(crop) {
   const chosen = pendingPicture;
   if (!chosen) return;
 
   pendingPicture = null;
+  chosenPicture = { image: chosen.image, crop, kept: chosen.kept };
+  drawPictureCard();
+}
 
-  const body = chosen.kept ? { crop } : { image: chosen.image, crop };
+/**
+ * Saves what was chosen on the picture card. Another part of the picture already
+ * kept is sent alone: the server cuts it from the picture it keeps, and sending
+ * that again would only have it written out a second time. The choice stays on
+ * the card until the save has landed, so a refused one can be saved again.
+ */
+function savePictureCard(form) {
+  const chosen = chosenPicture;
 
-  mutate(() => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
-    t('picture.saved', 'Picture saved'),
-    (kept) => {
-      accountPicture = kept?.image ?? '';
-      accountPictureVersion = Number(kept?.version) || 0;
-      me.pictureVersion = accountPictureVersion;
-      drawAccount();
-    });
+  if (!chosen) {
+    delete form.dataset.editing;
+    toast(t('picture.unchanged', 'Nothing to save: the picture is as it was.'), 'info');
+
+    return;
+  }
+
+  // Forgotten only while it is still what was sent: a picture chosen while the
+  // save was on its way is the next thing to save.
+  const saved = (kept) => {
+    if (chosenPicture === chosen) chosenPicture = null;
+
+    accountPicture = kept?.image ?? '';
+    accountPictureVersion = Number(kept?.version) || 0;
+    me.pictureVersion = accountPictureVersion;
+    drawAccount();
+  };
+
+  if (chosen.removed) {
+    saveForm(form, () => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'),
+      () => saved(null));
+
+    return;
+  }
+
+  const body = chosen.kept ? { crop: chosen.crop } : { image: chosen.image, crop: chosen.crop };
+
+  saveForm(form, () => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
+    t('picture.saved', 'Picture saved'), saved);
 }
 
 function wirePictureCard() {
   // Opened by the button naming it in data-file, as every file chooser is.
   const picker = $('#picture-file');
-  if (!picker) return;
+  const form = $('#picture-card');
+  if (!picker || !form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    savePictureCard(form);
+  });
+
+  // A sign-out resets every form, and what was chosen here was the account's.
+  form.addEventListener('reset', () => {
+    pendingPicture = null;
+    chosenPicture = null;
+    drawPictureCard();
+  });
 
   picker.addEventListener('change', async () => {
     const chosen = picker.files?.[0];
@@ -5500,7 +5870,16 @@ function wirePictureCard() {
   // the server keeps for it - asked for only now, because it is many times the
   // size of what the bar draws and only the chooser wants it.
   $('#picture-recrop').addEventListener('click', async () => {
-    if (!accountPicture) return;
+    // A picture not saved yet is chosen from as it is on the card: the server has
+    // not seen it, so it has nothing to cut another part from.
+    if (chosenPicture?.image) {
+      pendingPicture = { image: chosenPicture.image, kept: chosenPicture.kept };
+      openPictureChooser(chosenPicture.crop ?? null);
+
+      return;
+    }
+
+    if (chosenPicture || !accountPicture) return;
 
     let kept;
 
@@ -5518,13 +5897,11 @@ function wirePictureCard() {
     openPictureChooser(kept.crop ?? null);
   });
 
+  // Taken off the card, and off the account once the card is saved. Where
+  // nothing is saved yet, removing what was chosen is only putting it back.
   $('#picture-remove').addEventListener('click', () => {
-    mutate(() => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'), () => {
-      accountPicture = '';
-      accountPictureVersion = 0;
-      me.pictureVersion = 0;
-      drawAccount();
-    });
+    chosenPicture = accountPicture ? { removed: true } : null;
+    drawPictureCard();
   });
 }
 
@@ -5549,6 +5926,7 @@ async function loadMe() {
   await applyLanguage(activeLanguage());
   applyAccountTheme();
   applyPermissionVisibility();
+  holdForTheInitialPassword();
 
   // Not over an enrolment under way. The account is not enrolled until its first
   // code is confirmed, so drawn from it the card went back to "not enabled" -
@@ -6018,6 +6396,12 @@ function showViewingFor() {
 
   applyPermissionVisibility();
 
+  // The legend after the rights and whose time is on screen, because the digits
+  // count the places those two leave - the week is one's own - and again on a
+  // change of language, which renames them. Here rather than in loadMe, which
+  // runs before loadTeam has found out whose time it is.
+  redrawable('shortcuts', drawShortcuts);
+
   // A screen that is always one's own is no place to be looking at somebody else's from.
   const current = $('.tab[aria-current="true"]');
   if (viewingFor && current?.hasAttribute('data-own-only')) switchView('timesheets');
@@ -6106,12 +6490,15 @@ async function loadMyManagers() {
   });
 }
 
-/** The installation's switch, as the server last said it - unless it is being changed. */
-async function loadManagersSwitch() {
-  const form = $('#form-managers');
+/**
+ * One of the installation's switches - managers, push - as the server at path
+ * last said it, unless its form is being changed.
+ */
+async function loadSwitch(selector, path) {
+  const form = $(selector);
   if (!form || beingEdited(form)) return;
 
-  const state = await api('/settings/managers');
+  const state = await api(path);
 
   form.elements.enabled.checked = Boolean(state.enabled);
   form.elements.enabled.defaultChecked = Boolean(state.enabled);
@@ -6151,17 +6538,6 @@ function wireManagers() {
 
   $('#viewing-for-picker')?.addEventListener('change', (event) => mutate(
     () => viewTimeOf(event.target.value), null, null));
-}
-
-/** Whether the installation pushes reminders, as the server last said it - unless it is being changed. */
-async function loadPushSwitch() {
-  const form = $('#form-push');
-  if (!form || beingEdited(form)) return;
-
-  const state = await api('/settings/push');
-
-  form.elements.enabled.checked = Boolean(state.enabled);
-  form.elements.enabled.defaultChecked = Boolean(state.enabled);
 }
 
 /**
@@ -6685,7 +7061,7 @@ function openFormPopup(form, giveUp) {
   // inside the stopwatch's card and are no card of their own.
   const madeACard = !form.classList.contains('card');
   if (madeACard) form.classList.add('card');
-  const overlay = el('div', { class: 'overlay form-overlay' }, holder);
+  const overlay = el('div', { class: 'overlay form-overlay', 'data-escape': '' }, holder);
 
   if (title) holder.setAttribute('aria-labelledby', title.id);
 
@@ -6871,6 +7247,7 @@ async function loadRoles() {
     if (can('roles:write')) {
       actions.append(el('button', {
         class: 'link',
+        'data-action': shipped ? 'view' : 'edit',
         text: shipped ? t('action.view', 'view') : t('action.edit', 'edit'),
         onclick: () => editRole(role),
       }));
@@ -7162,6 +7539,7 @@ async function loadProjects() {
     if (can('projects:write') && p.status === 'active') {
       actions.append(el('button', {
         class: 'link',
+        'data-action': 'complete',
         text: t('action.complete', 'complete'),
         onclick: () => patch(`/projects/${p.id}`, { status: 'completed' }, t('msg.projectCompleted', 'Project completed'), refreshAll),
       }));
@@ -7170,6 +7548,7 @@ async function loadProjects() {
     if (can('projects:archive') && p.status === 'completed') {
       actions.append(el('button', {
         class: 'link',
+        'data-action': 'archive',
         text: t('action.archive', 'archive'),
         onclick: () => post(`/projects/${p.id}/archive`, null, t('msg.projectArchived', 'Project archived'), refreshAll),
       }));
@@ -7958,6 +8337,7 @@ function timesheetActions(entry) {
   if (mayEdit) {
     actions.append(el('button', {
       class: 'link',
+      'data-action': 'edit',
       text: t('action.edit', 'edit'),
       onclick: () => editTimesheet(entry, { backTo: '#entries-card' }),
     }));
@@ -8027,7 +8407,7 @@ async function showEntryHistory(entry) {
     el('h2', { text: fillIn(t('history.title', 'Earlier versions of the entry from {0}'), [fmtDate(entry.date)]) }),
     body);
 
-  const overlay = el('div', { class: 'overlay history-overlay' }, card);
+  const overlay = el('div', { class: 'overlay history-overlay', 'data-escape': '' }, card);
 
   const onKey = (event) => {
     if (event.key === 'Escape') close();
@@ -8947,9 +9327,11 @@ function showCalendarDay(iso, entries) {
       });
 
       // Reachable without a mouse, since a row is not a control the browser
-      // would have given a keyboard behaviour to.
+      // would have given a keyboard behaviour to. Only on the row itself: a key
+      // on one of its buttons is the button's, and cancelling it here cancelled
+      // the press, so Enter on "delete" opened the entry instead.
       row.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return;
 
         e.preventDefault();
         editTimesheet(entry);
@@ -9645,8 +10027,6 @@ function wireYearMap() {
   $('#year-next')?.addEventListener('click', () => step(1));
 }
 
-// --------------------------------------------------------------- API tokens
-
 // ---------------------------------------------------------------- the week
 
 /** The weekday names the calendar uses, Monday first, in the reader's language. */
@@ -9740,6 +10120,8 @@ async function loadSchedules() {
   fillTable($('#table-schedules tbody'), rows, 9,
     t('schedule.empty', 'No plan yet - the daily target applies from Monday to Friday.'));
 }
+
+// --------------------------------------------------------------- API tokens
 
 async function loadTokens() {
   const tokens = (await api('/me/tokens'))?.items ?? [];
@@ -9863,6 +10245,7 @@ function wireTokens() {
 
   $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
   pressBeside($('#token-secret'), forgetTheTokenValue);
+  $('#token-secret').dataset.escape = '';
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
@@ -10163,7 +10546,7 @@ function actNotice(notice) {
 
 /** What can be done with a day: correct it, and take back what was recorded. */
 function workDayActions(day) {
-  const correct = el('button', { type: 'button', class: 'link', text: t('action.edit', 'edit') });
+  const correct = el('button', { type: 'button', class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit') });
   correct.addEventListener('click', () => fillTheWorkDayForm(day));
 
   if (!day.recorded) return [correct];
@@ -10855,8 +11238,8 @@ async function loadAdmin() {
   if (!can('settings:manage')) return;
 
   await loadMaintenance();
-  await loadManagersSwitch();
-  await loadPushSwitch();
+  await loadSwitch('#form-managers', '/settings/managers');
+  await loadSwitch('#form-push', '/settings/push');
 
   const branding = await api('/branding');
   const form = $('#form-branding');
@@ -11212,8 +11595,12 @@ function changeFilters() {
   return params;
 }
 
-/** How many changes a document can hold: the server lays out no table longer. */
-const CHANGES_IN_A_DOCUMENT = 2000;
+/**
+ * The most rows one document holds - maxRows in the server's document handler,
+ * which lays out no table longer - and so where the log and the entries both
+ * stop asking for more.
+ */
+const ROWS_IN_A_DOCUMENT = 2000;
 
 /**
  * The log as a document: every change its search and area let through, in the
@@ -11246,11 +11633,11 @@ async function changesDocument(scope = 'all') {
     entries.push(...(page?.entries ?? []));
   }
 
-  while (scope !== 'page' && entries.length < CHANGES_IN_A_DOCUMENT) {
+  while (scope !== 'page' && entries.length < ROWS_IN_A_DOCUMENT) {
     const params = changeFilters();
 
     params.set('offset', String(entries.length));
-    params.set('limit', String(Math.min(500, CHANGES_IN_A_DOCUMENT - entries.length)));
+    params.set('limit', String(Math.min(500, ROWS_IN_A_DOCUMENT - entries.length)));
 
     const page = await api(`/admin/changes?${params}`);
 
@@ -11336,7 +11723,7 @@ const CHANGE_SENTENCES = {
   'settings.telemetry': () => t('change.telemetry', 'Changed logging, metrics and tracing'),
   'settings.managers': () => t('change.managers', 'Switched managers {1}'),
   'settings.push': () => t('change.push', 'Switched push notifications {1}'),
-  'installation.restart': () => t('change.restart', 'Restarted the application'),
+  'installation.restart': () => t('change.restart', 'Asked for a restart'),
   'installation.update': () => t('change.update', 'Started an update'),
   'installation.setup': () => t('change.setup', 'Completed the setup'),
   'user.recovered': () => t('change.userRecovered', 'Recovered {0}: a new password, no second factor'),
@@ -12122,7 +12509,7 @@ function confirmDialog({
       if (field.hint) card.append(el('p', { class: 'muted', text: field.hint }));
     }
 
-    const overlay = el('div', { class: 'overlay confirm-overlay' }, card);
+    const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
     const close = (answer) => {
       document.removeEventListener('keydown', onKey);
@@ -12574,24 +12961,24 @@ async function submitLogin(e) {
   try {
     result = await api('/auth/login', { method: 'POST', body: JSON.stringify(body) });
   } catch (err) {
+    // A second press while the first is on its way: the first is the answer,
+    // and it is still coming. Answered here, it would empty the password that
+    // the step asking for a code sends again.
+    if (err.repeated) return;
+
     // The server deliberately does not say which part was wrong, so neither
-    // does the interface - except where nothing was wrong. A sign-in turned
-    // away because the installation is out of service is answered 503 rather
-    // than 401 for that reason, and "not correct" sent somebody to reset a
-    // password that worked.
-    const closed = err?.status === 503 && err?.refusal?.maintenance;
-
-    // Nor where an administrator took the account out of use: the server says so
-    // only once the password has matched, so the sentence tells the one person
-    // it reaches why a password that is right no longer opens anything.
-    const outOfUse = ['accountDeactivated', 'accountLocked'].includes(err?.refusal?.code);
-
-    if (closed) {
+    // does the interface - but only where it said something was, which it says
+    // with a 401 and nothing else. Everything else is said as itself, as the
+    // ticket and the passkey say it, because "not correct" sends somebody to
+    // reset a password that works: the installation out of service, the account
+    // taken out of use (told only once its password has matched), the rate
+    // limit's window still running, or no answer at all.
+    if (err.status === 503 && err.refusal?.maintenance) {
       showLogin(t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.'));
-    } else if (outOfUse) {
-      showLogin(err.message);
-    } else {
+    } else if (err.status === 401) {
       showLogin(t('login.failed', 'Email address or password is not correct.'));
+    } else {
+      showLogin(err.message);
     }
     form.elements.password.value = '';
 
@@ -13374,6 +13761,10 @@ async function loadLanguages() {
   const languages = (await api('/languages'))?.languages ?? [FALLBACK_LANGUAGE];
   const picker = $('#language-picker');
 
+  // A choice waiting for its card to be saved stays, as every loader leaves a
+  // form somebody is filling in.
+  const waiting = beingEdited(picker.form) && languages.includes(picker.value) ? picker.value : '';
+
   picker.replaceChildren();
   for (const language of languages) {
     picker.append(el('option', { value: language, text: language.toUpperCase() }));
@@ -13388,7 +13779,7 @@ async function loadLanguages() {
   // select given one of those shows nothing - a blank control on the topbar of
   // every account that had never chosen, which reads as a language that could
   // not be worked out rather than one that simply was not stored.
-  picker.value = me.user?.language || activeLanguage();
+  picker.value = waiting || me.user?.language || activeLanguage();
 }
 
 // ------------------------------------------------------------- guided tour
@@ -13808,6 +14199,14 @@ const TOUR_STEPS = [
       'A personal token lets a script book time as you, connects the Android app that scans '
       + 'its code, and an AI assistant at the address the card names under the list. It carries '
       + 'exactly the rights your role has when it is used, and is shown once, when it is created.'),
+  },
+  {
+    target: '#shortcuts-card',
+    view: 'settings',
+    title: () => t('tour.keys.title', 'Keyboard shortcuts'),
+    text: () => t('tour.keys.text',
+      'Keys for the places, for booking, the stopwatch, the search and the period, and ? to come '
+      + 'back to this legend. Those of a single key can be switched off here.'),
   },
   {
     target: '#managers-card',
@@ -14716,11 +15115,18 @@ function readOrNothing(path) {
 
 /** Takes whoever pressed a tile to the card that keeps its figure, on its own tab. */
 function openTheCardOn(view, selector) {
-  switchView(view);
+  bringIntoView(view, $(selector)?.closest('.card'), 'start');
+}
 
-  const card = $(selector)?.closest('.card');
-  openTheTabOf(card);
-  card?.scrollIntoView({ block: 'start' });
+/**
+ * Shows the view a target is on, the tab it stands on, and the target itself at
+ * block: what every banner's link and every tile does with what it points at.
+ * The banners centre what they point at, the tiles bring a card to the top.
+ */
+function bringIntoView(view, target, block) {
+  switchView(view);
+  openTheTabOf(target);
+  target?.scrollIntoView({ block });
 }
 
 /** Marks a tile whose figure deserves a look ('near') or is wrong ('over'). */
@@ -15438,6 +15844,14 @@ const SETUP_STEPS = {
       // The session survives now: the server ends the other devices and keeps
       // this one, so the wizard carries straight on to its next step instead of
       // dropping the person at a sign-in screen half way through setting up.
+      //
+      // The account read again, though, as My account's form does: this page
+      // holds back every place while it believes the password stands, and the
+      // directory step's way to the Settings screen goes through one of them.
+      // Not refreshAll, which would draw the wizard again from the first step
+      // still to do just before nextSetupStep moves on from it - skipping one.
+      await loadMe();
+
       return {};
     },
   },
@@ -16904,11 +17318,7 @@ async function theInstallerAnswers() {
  * what stops the notice and the control drifting apart.
  */
 function openTheRestartCard() {
-  switchView('admin');
-
-  const card = $('#restart-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('admin', $('#restart-card'), 'center');
 }
 
 /**
@@ -18374,6 +18784,8 @@ const importDialogOpeners = new WeakMap();
 function wireImportDialog(dialog, giveUp) {
   if (!dialog) return;
 
+  dialog.dataset.escape = '';
+
   dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
   pressBeside(dialog, giveUp);
 
@@ -19088,9 +19500,6 @@ async function absenceDocument(scope = 'all') {
   };
 }
 
-/** The most entries one document carries: the most the server lays out in a table. */
-const ENTRIES_IN_A_DOCUMENT = 2000;
-
 /**
  * The entries the filters under Entries show, as a document - every page of
  * them, as the workbook beside it holds, not the page the list is on. The list
@@ -19122,9 +19531,9 @@ async function entriesDocument(scope = 'all') {
     total = entries.length;
   }
 
-  while (scope !== 'page' && entries.length < ENTRIES_IN_A_DOCUMENT) {
+  while (scope !== 'page' && entries.length < ROWS_IN_A_DOCUMENT) {
     params.set('offset', String(entries.length));
-    params.set('limit', String(Math.min(500, ENTRIES_IN_A_DOCUMENT - entries.length)));
+    params.set('limit', String(Math.min(500, ROWS_IN_A_DOCUMENT - entries.length)));
 
     const page = await api(`/timesheets?${params}`);
     const items = page?.items ?? [];
@@ -20243,20 +20652,12 @@ function fillBalanceBounds() {
 
 /** Takes whoever pressed the balance banner's link to the bounds it is about. */
 function openTheBalanceBounds() {
-  switchView('settings');
-
-  const form = $('#form-balance-bounds');
-  openTheTabOf(form);
-  if (form) form.scrollIntoView({ block: 'center' });
+  bringIntoView('settings', $('#form-balance-bounds'), 'center');
 }
 
 /** Takes whoever pressed the banner's link to the clock it is about. */
 function openTheStopwatch() {
-  switchView('timesheets');
-
-  const card = $('#timer-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('timesheets', $('#timer-card'), 'center');
 }
 
 /**
@@ -21913,7 +22314,7 @@ const THEME_RECHECK_MS = 60_000;
  * Applies an appearance and remembers it for the next first paint.
  *
  * The remembering is a cache, not the setting. The setting lives on the account
- * - see setThemeForAccount - and the copy in this browser exists for one reason:
+ * - see wireAppearanceCard - and the copy in this browser exists for one reason:
  * theme.js runs before anything has been asked of the server, and without it the
  * page paints in the wrong colours and corrects itself a moment later. It is
  * cleared on the way out, so the next person starts from the clock.
@@ -21933,50 +22334,70 @@ function setThemePreference(preference) {
 }
 
 /**
- * Chooses an appearance: on the account where there is one, on the page where
- * there is not.
+ * Saves the card the appearance and the language are chosen on, and puts both on
+ * the screen once they are kept.
  *
- * Signed out, the sign-in screen still has to be readable by whoever is looking
- * at it, so the choice holds for the page and is not written anywhere. Signed
- * in, it goes to the account - which is the whole point of moving it off the
- * device, where a shared machine handed the next person the last one's dark
- * mode.
- *
+ * The appearance goes to the account - which is the whole point of moving it off
+ * the device, where a shared machine handed the next person the last one's dark
+ * mode - and holds for the page alone where nobody is signed in to keep it.
  * "auto" is sent as an empty value, because on the account the absence of a
  * choice is what following the clock means.
+ *
+ * The language is sent only where another one was chosen, because a new one is
+ * followed by a reload of every screen, which draws everything in it. It is put
+ * on the screen before that reload, and the answer to the save is worked out
+ * after it, so that the answer is said in the language just chosen: worked out
+ * when the card was sent, it came in the language being left.
  */
-function setThemeForAccount(preference) {
-  setThemePreference(preference);
+function wireAppearanceCard() {
+  const form = $('#appearance-card');
+  if (!form) return;
 
-  if (!me.user) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
 
-  // Quietly: this is a preference, and a notice saying it was saved is a notice
-  // about something the person can already see happened.
-  api('/me/theme', {
-    method: 'PUT',
-    body: JSON.stringify({ theme: preference === 'auto' ? '' : preference }),
-  }).then(() => {
-    me.user.theme = preference === 'auto' ? '' : preference;
-  }).catch(() => {
-    // It holds for this page either way, which is what somebody just asked for.
+    const theme = form.elements.theme.value;
+    const stored = theme === 'auto' ? '' : theme;
+    const language = form.elements.language.value;
+    const another = Boolean(language) && language !== activeLanguage();
+
+    saveForm(form, async () => {
+      if (me.user) {
+        await api('/me/theme', { method: 'PUT', body: JSON.stringify({ theme: stored }) });
+        me.user.theme = stored;
+      }
+
+      if (another) {
+        await api('/me/language', { method: 'PUT', body: JSON.stringify({ language }) });
+        if (me.user) me.user.language = language;
+      }
+    }, null, async () => {
+      setThemePreference(theme);
+
+      // Before the reload, which would otherwise hold the answer back for as long
+      // as a dozen loads take: the language needs only its dictionary.
+      if (another) await applyLanguage(language);
+      toast(t('appearance.saved', 'Appearance and language saved'), 'ok');
+
+      if (another) await refreshAll();
+    });
   });
 }
 
-/** Puts the signed-in account's appearance on the screen. */
+/** Puts the signed-in account's appearance on the screen, and in its picker unless a choice there waits to be saved. */
 function applyAccountTheme() {
   setThemePreference(me.user?.theme || 'auto');
 
   const picker = $('#theme-picker');
-  if (picker) picker.value = me.user?.theme || 'auto';
+  if (picker && !beingEdited(picker.form)) picker.value = me.user?.theme || 'auto';
 }
 
-/** Wires the appearance picker and keeps "automatic" honest as the day passes. */
+/** Puts the appearance this device keeps in its picker, and keeps "automatic" honest as the day passes. */
 function wireTheme() {
   const picker = $('#theme-picker');
   const theme = window.timePulseTheme;
 
   picker.value = theme.stored();
-  picker.addEventListener('change', (e) => setThemeForAccount(e.target.value));
 
   setInterval(() => {
     if (document.documentElement.dataset.themePreference !== 'auto') return;
@@ -22098,11 +22519,14 @@ function wireDock() {
   $('#dock-clock')?.addEventListener('click', pressTheDockClock);
 }
 
-/** DOCK_REST_MS is how long the page has to be still before the dock comes back. */
+/** DOCK_REST_MS is how long the page has to be still, with no finger on it, before the dock comes back. */
 const DOCK_REST_MS = 450;
 
-/** DOCK_GESTURE_MS is how soon after a finger, a wheel or a key a scroll counts as theirs. */
+/** DOCK_GESTURE_MS is how soon after a finger moving, a wheel or a key a scroll counts as theirs. */
 const DOCK_GESTURE_MS = 600;
+
+/** DOCK_PRESS_MS is how long a finger has to rest on the page before the dock gives way to it. */
+const DOCK_PRESS_MS = 500;
 
 /** The keys that scroll a page, which are a scroll somebody started as a finger is. */
 const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
@@ -22121,6 +22545,13 @@ const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'H
  * whose own list is what moves then; and not for somebody whose system asks for
  * less motion, for whom a dock coming and going with every scroll is exactly the
  * motion they asked to be spared - for them it stays.
+ *
+ * And away while a finger rests on the glass - asked for by the maintainer on
+ * 2026-12-07: a finger pressed on the page for DOCK_PRESS_MS makes the dock give
+ * way as a scroll does, and somebody who stops scrolling with the finger down is
+ * reading what they scrolled to, over which the dock came back. It waits for the
+ * finger to be lifted. Not for a finger pressing one of the dock's own places,
+ * which is somebody about to go there.
  */
 function wireDockFading() {
   const dock = $('#dock');
@@ -22128,11 +22559,42 @@ function wireDockFading() {
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let gesture = -Infinity;
+  let held = false;
+  let press = null;
   let rest = null;
 
+  const mayFade = () => !calm.matches && !navigationMenuIsOpen() && dock.checkVisibility();
   const started = () => { gesture = performance.now(); };
 
-  for (const event of ['touchstart', 'touchmove', 'wheel']) {
+  const backAtRest = () => {
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (!held) dock.classList.remove('faded'); }, DOCK_REST_MS);
+  };
+
+  // Captured, so that nothing on the page can keep a lifted finger from being
+  // heard and leave the dock away until the next touch.
+  window.addEventListener('touchstart', (e) => {
+    held = true;
+    clearTimeout(press);
+
+    if (dock.contains(e.target)) return;
+
+    press = setTimeout(() => { if (mayFade()) dock.classList.add('faded'); }, DOCK_PRESS_MS);
+  }, { passive: true, capture: true });
+
+  for (const event of ['touchend', 'touchcancel']) {
+    window.addEventListener(event, (e) => {
+      held = e.touches.length > 0;
+      if (held) return;
+
+      clearTimeout(press);
+      if (dock.classList.contains('faded')) backAtRest();
+    }, { passive: true, capture: true });
+  }
+
+  // A finger that moves, not one that lands: a tap lands and leaves, and counted
+  // as it landed, a tap on the dock faded it under the press after all.
+  for (const event of ['touchmove', 'wheel']) {
     window.addEventListener(event, started, { passive: true });
   }
 
@@ -22142,15 +22604,13 @@ function wireDockFading() {
   });
 
   window.addEventListener('scroll', () => {
-    if (calm.matches || navigationMenuIsOpen() || !dock.checkVisibility()) return;
+    if (!mayFade()) return;
 
     // Faded already means this is the same scroll gliding on.
     if (!dock.classList.contains('faded') && performance.now() - gesture > DOCK_GESTURE_MS) return;
 
     dock.classList.add('faded');
-
-    clearTimeout(rest);
-    rest = setTimeout(() => dock.classList.remove('faded'), DOCK_REST_MS);
+    backAtRest();
   }, { passive: true });
 }
 
@@ -22531,6 +22991,637 @@ function onAHiddenTab(node) {
   return Boolean(node?.closest('[role="tabpanel"]')?.hidden);
 }
 
+// --------------------------------------------------------------- shortcuts
+
+/**
+ * The buttons that turn a screen's period, as earlier, later and today: the
+ * week, the month, the year of leave and the year. At most one row is shown at
+ * a time, because each stands on a screen or a tab of its own.
+ */
+const PERIOD_STEPS = [
+  ['#week-prev', '#week-next', '#week-today'],
+  ['#calendar-prev', '#calendar-next', '#calendar-today'],
+  ['#vacation-prev', '#vacation-next', null],
+  ['#year-prev', '#year-next', null],
+];
+
+/**
+ * The keyboard's shortcuts, asked for by the maintainer on 2026-12-07 with a
+ * legend on My account's Privacy & help. One table for the keys and the legend,
+ * so the legend cannot name a key that does nothing, nor a key act without the
+ * legend naming it.
+ *
+ * A key of its own acts only where nothing else wants it: not in a field
+ * somebody is typing into, not through a window, a menu or the tour, and not on
+ * the sign-in screen. Each action answers whether it did something, and a key
+ * that did nothing keeps what the browser does with it - Firefox's quick find on
+ * /, an arrow scrolling the page.
+ *
+ * Those keys can be switched off on the legend's card, as WCAG 2.1.4 asks of a
+ * shortcut that is a single character: speech input and a screen reader's own
+ * keys press letters nobody meant as a shortcut. Ctrl+S and Escape are no single
+ * character, and stay.
+ *
+ * `press` is what KeyboardEvent.key says, a letter in lower case; `keys` is what
+ * the legend draws; `marks` names the controls that carry a key as
+ * aria-keyshortcuts, so that a screen reader says it beside them; `caps` names
+ * what the key would act on now, each with the key its cap shows - see the key
+ * caps below.
+ */
+const SHORTCUTS = [
+  {
+    press: ['?'], keys: ['?'],
+    what: () => t('keys.legend', 'This legend'),
+    act: showTheShortcuts,
+  },
+  {
+    press: ['0'], keys: ['0'], marks: [['#app-title', '0']],
+    caps: () => [[$('#app-title'), '0']],
+    what: () => t('welcome.goTo', 'Welcome page'),
+    act: () => {
+      switchView('welcome');
+      return true;
+    },
+  },
+  {
+    press: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], places: true,
+    caps: () => offeredPlaces().slice(0, 9).map((tab, i) => [tab, String(i + 1)]),
+    act: (key) => goToPlace(Number(key)),
+  },
+  {
+    press: ['n'], keys: ['N'],
+    caps: () => [[$('#booking-title'), 'N']],
+    what: () => t('ts.book', 'Book time'),
+    act: beginABooking,
+  },
+  {
+    press: ['s'], keys: ['S'], marks: [['#timer-start, #timer-stop, #dock-clock', 'S']],
+    caps: () => $$('#timer-start, #timer-stop, #dock-clock').map((node) => [node, 'S']),
+    what: () => t('keys.clock', 'Open the stopwatch, then start it, or stop it and book'),
+    act: pressTheClockKey,
+  },
+  {
+    press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
+    caps: () => [[searchForTheSlash(), '/']],
+    what: () => t('keys.search', 'Search on this screen'),
+    act: searchThisScreen,
+  },
+  {
+    press: ['ArrowLeft', 'ArrowRight'], keys: ['←', '→'], repeats: true,
+    marks: [
+      [PERIOD_STEPS.map((row) => row[0]).join(', '), 'ArrowLeft'],
+      [PERIOD_STEPS.map((row) => row[1]).join(', '), 'ArrowRight'],
+    ],
+    caps: () => (document.activeElement?.closest('.table-wrap') ? []
+      : [[periodStep(0), '←'], [periodStep(1), '→']]),
+    what: () => t('keys.period', 'The week, month or year before or after'),
+    act: turnThePeriod,
+  },
+  {
+    press: ['t'], keys: ['T'], marks: [['#week-today, #calendar-today', 'T']],
+    caps: () => [[periodStep(2), 'T']],
+    what: () => t('keys.today', 'Back to this week or month'),
+    act: () => pressAPeriodStep(2),
+  },
+  {
+    chord: true, keys: () => [controlKey(), 'S'],
+    // Blue, as the one key that works with Ctrl held.
+    caps: () => [[defaultSubmit(formInHand(document.activeElement)),
+      APPLE_KEYBOARD ? '⌘S' : `${controlKey()}+S`, true]],
+    what: () => t('keys.save', 'Save the form you are in'),
+  },
+  {
+    chord: true, keys: ['Esc'],
+    caps: () => [[closedByEscape(), 'Esc']],
+    what: () => t('keys.close', 'Close a window, a menu or the tour'),
+  },
+  {
+    chord: true, keys: () => [controlKey()],
+    what: () => t('keys.held', 'Held a moment: shows the keys on the controls'),
+  },
+];
+
+/** What the legend and the caps call the key that saves: Ctrl, or ⌘ on an Apple keyboard. */
+function controlKey() {
+  return APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
+}
+
+/** Whether the keyboard is an Apple one, whose Command key saves where Ctrl does on any other. */
+const APPLE_KEYBOARD = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+
+/**
+ * Listens for the shortcuts. Ctrl+S is asked first and wherever the focus is,
+ * because it is for the field somebody is typing into - but not with Shift,
+ * which is Firefox's screenshot. A key of its own acts only where
+ * shortcutsMayAct allows it, and never with Ctrl, Alt or Command held, which
+ * are the browser's: Ctrl+2 is its second tab. A key held down repeats only
+ * where repeating is the point - an arrow turning the period on - and never
+ * Ctrl+S, which held over a booking would book it once for every repeat. Its
+ * repeats are taken all the same, or the browser saves the page on the second.
+ */
+function wireShortcuts() {
+  document.addEventListener('keydown', (e) => {
+    // Answered already, by a row of tabs walking on with an arrow - which would
+    // otherwise turn the period of the tab it walked to as well.
+    if (e.defaultPrevented) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (!e.repeat) saveTheFormInHand(e.target);
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey || !singleKeysOn() || !shortcutsMayAct(e.target)) return;
+
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const shortcut = SHORTCUTS.find((entry) => entry.press?.includes(key));
+
+    if (!shortcut || (e.repeat && !shortcut.repeats)) return;
+    if (shortcut.act(key, e.target)) e.preventDefault();
+  });
+}
+
+/**
+ * Whether a key of its own may act: after a sign-in, with nothing open over the
+ * screen, and not in a field, where the key is what somebody is typing. The tour
+ * shows the screens itself, and a key moving the screen under it would leave
+ * its ring round nothing.
+ */
+function shortcutsMayAct(target) {
+  if (!$('#login-screen').hidden) return false;
+  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen() || rowMenuOpen) return false;
+
+  return !target?.closest?.('input, textarea, select') && !target?.isContentEditable;
+}
+
+/**
+ * Submits the form somebody is in, as its Save button does - validation,
+ * refusals and all - and as Enter in one of its fields already does. A second
+ * press while the first is on its way is the api's to refuse, as a second press
+ * of the button is. Where there is no such form it says so, and saves nothing.
+ *
+ * Ctrl+S is never the browser's here, whose answer is to save the page: a page
+ * a script draws is saved as an empty frame, with nothing of what was typed in
+ * it. The maintainer met that in Firefox on 2026-12-07, in the window that adds
+ * an account, and it was no Firefox matter: a press on the window's heading had
+ * taken the focus out of the fields, and with the focus outside a form the key
+ * was left to whichever browser it was.
+ */
+function saveTheFormInHand(target) {
+  const form = formInHand(target);
+
+  if (form) {
+    form.requestSubmit();
+  } else {
+    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [controlKey()]), 'info');
+  }
+}
+
+/**
+ * The form Ctrl+S saves, from the first of three places that has one: the form
+ * the focus is in; with a window open, the form in that window, wherever in it
+ * the focus is - and never one under it, which the window is there to keep out
+ * of reach; with the focus on nothing, as a press beside the fields leaves it,
+ * the one form on the screen somebody has begun to fill in. Only a form with a
+ * submit button counts, so a filter is not sent off by a key, and two forms
+ * that could each be meant are neither.
+ */
+function formInHand(target) {
+  const over = topmostOverlay();
+  const focused = target?.closest?.('form');
+
+  if (focused && (!over || over.contains(focused))) return defaultSubmit(focused) ? focused : null;
+
+  const onNothing = !target || target === document.body || target === document.documentElement;
+  const candidates = over ? $$('form', over) : (onNothing ? $$('form').filter(beingEdited) : []);
+  const shown = candidates.filter((form) => defaultSubmit(form) && form.checkVisibility());
+
+  return shown.length === 1 ? shown[0] : null;
+}
+
+/** A form's default button, its first submit button - the one Enter in a field presses - or null. */
+function defaultSubmit(form) {
+  return form ? [...form.elements].find((control) => control.type === 'submit') ?? null : null;
+}
+
+/** The places the navigation offers this reader, in its order, which a digit counts in. */
+function offeredPlaces() {
+  return $$('#tabs .tab[data-view]').filter((tab) => !tab.hidden && !(viewingFor && 'ownOnly' in tab.dataset));
+}
+
+function goToPlace(position) {
+  const tab = offeredPlaces()[position - 1];
+  if (!tab) return false;
+
+  switchView(tab.dataset.view);
+
+  return true;
+}
+
+/** Takes whoever pressed ? to the legend. */
+function showTheShortcuts() {
+  const card = $('#shortcuts-card');
+  if (!card || card.hidden) return false;
+
+  switchView('settings');
+  openTheTabOf(card);
+  card.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/**
+ * Puts the focus in the booking's first field, on the way of booking the card
+ * shows. What a draft holds stays, because a booking begun and left is still the
+ * one somebody meant.
+ */
+function beginABooking() {
+  const card = $('#booking-card');
+  if (!card || card.hidden) return false;
+
+  switchView('timesheets');
+  openTheTabOf(card);
+
+  const way = $(card.dataset.way === 'line' ? '#form-quick' : '#form-timesheet');
+  const field = $$('input:not([type="hidden"]), select, textarea', way).find((node) => node.checkVisibility());
+
+  if (field) {
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center' });
+  }
+
+  return true;
+}
+
+/** What the dock's clock does, and for the same reason: see pressTheDockClock. */
+function pressTheClockKey() {
+  const card = $('#timer-card');
+  if (!card || card.hidden || (viewingFor && 'ownOnly' in card.dataset)) return false;
+
+  pressTheDockClock();
+
+  return true;
+}
+
+/**
+ * Puts the focus in the search of the screen on show, opening its tab where it
+ * stands on another. One on show comes first - a table's own search among them -
+ * and a search held back by a right is never one.
+ */
+function searchThisScreen() {
+  const field = searchForTheSlash();
+  if (!field) return false;
+
+  openTheTabOf(field);
+  field.focus({ preventScroll: true });
+  field.select();
+  field.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/** The search searchThisScreen puts the focus in, or null. */
+function searchForTheSlash() {
+  const view = $('.view:not([hidden])');
+  if (!view) return null;
+
+  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
+
+  return fields.find((node) => node.checkVisibility())
+    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])')
+      && !(viewingFor && node.closest('[data-own-only]')))
+    ?? null;
+}
+
+/**
+ * Turns the period of the screen on show. Not from inside a table's box, where
+ * an arrow scrolls a table wider than the screen sideways.
+ */
+function turnThePeriod(key, target) {
+  if (target?.closest?.('.table-wrap')) return false;
+
+  return pressAPeriodStep(key === 'ArrowLeft' ? 0 : 1);
+}
+
+/** Presses the period button of the given column of PERIOD_STEPS that is on show. */
+function pressAPeriodStep(column) {
+  const button = periodStep(column);
+
+  button?.click();
+
+  return Boolean(button);
+}
+
+/** The period button of the given column of PERIOD_STEPS that is on show, or null. */
+function periodStep(column) {
+  return PERIOD_STEPS.map((row) => row[column] && $(row[column]))
+    .find((node) => node?.checkVisibility() && !node.disabled) ?? null;
+}
+
+/** Per account, as the way of booking is, so two people sharing a browser keep their own. */
+function shortcutsKey() {
+  return `timepulse_shortcuts_${me.user?.id ?? 0}`;
+}
+
+/** Whether the keys of their own act, which they do until the account switches them off here. */
+function singleKeysOn() {
+  try {
+    return localStorage.getItem(shortcutsKey()) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Draws the legend from SHORTCUTS, with the places this reader has under their
+ * digits, and marks each control with its key while the keys of their own act -
+ * a key switched off is no shortcut to announce.
+ */
+function drawShortcuts() {
+  const on = singleKeysOn();
+  const places = offeredPlaces().slice(0, 9);
+
+  for (const node of $$('[aria-keyshortcuts]')) node.removeAttribute('aria-keyshortcuts');
+
+  if (on) {
+    markShortcutKeys(document);
+    places.forEach((tab, i) => tab.setAttribute('aria-keyshortcuts', String(i + 1)));
+  }
+
+  const rows = SHORTCUTS.flatMap((shortcut) => (shortcut.places
+    ? places.map((tab, i) => ({ keys: [String(i + 1)], what: tab.textContent.trim() }))
+    : [{
+      keys: typeof shortcut.keys === 'function' ? shortcut.keys() : shortcut.keys,
+      joint: shortcut.chord ? ' + ' : ' ',
+      what: shortcut.what(),
+    }]));
+
+  $('#shortcut-legend')?.replaceChildren(...rows.map(({ keys, joint, what }) => el('div', {},
+    el('dt', {}, ...keys.flatMap((key, i) => [i ? joint : null, el('kbd', { text: key })])),
+    el('dd', { text: what }))));
+
+  const form = $('#shortcuts-card');
+
+  if (form && !beingEdited(form)) {
+    form.elements.singleKeys.checked = on;
+    form.elements.keyCapsAlways.checked = keyCapsAlways();
+  }
+
+  applyKeyCaps();
+}
+
+/**
+ * Marks every control under root that a key of its own acts on, while those keys
+ * act. The legend marks the whole document; a control made after it - a table's
+ * search, grown at its eleventh row - is marked where it is made.
+ */
+function markShortcutKeys(root) {
+  if (!singleKeysOn()) return;
+
+  for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
+    for (const node of $$(selector, root)) node.setAttribute('aria-keyshortcuts', key);
+  }
+}
+
+/** Keeps the legend card's switches when the card is saved, as every setting is kept. */
+function wireShortcutsCard() {
+  const form = $('#shortcuts-card');
+  if (!form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const on = form.elements.singleKeys.checked;
+    const always = form.elements.keyCapsAlways.checked;
+
+    saveForm(form, async () => {
+      if (on) localStorage.removeItem(shortcutsKey());
+      else localStorage.setItem(shortcutsKey(), 'off');
+
+      if (always) localStorage.setItem(keyCapsKey(), 'always');
+      else localStorage.removeItem(keyCapsKey());
+    }, t('keys.saved', 'Keyboard shortcuts saved'), drawShortcuts);
+  });
+}
+
+// ---------------------------------------------------------------- key caps
+
+/**
+ * The keys on the controls - asked for by the maintainer on 2026-12-07 with the
+ * legend, and chosen from pictures of them over the real screens: each key in a
+ * cap at the corner of what it acts on, over everything, while Ctrl is held, and
+ * always for whoever switches that on at the legend.
+ *
+ * Held is Ctrl alone for 0.3 seconds, because a cap that came up on the way to
+ * Ctrl+C would flash at every copy - ⌘ on an Apple keyboard, which saves there.
+ * Let go, the caps stay until the next key or press, because the keys they show
+ * are pressed without it: Ctrl and a digit is the browser's tab, which no
+ * browser leaves to a page.
+ *
+ * A cap stands on what its key would act on now, as the row of SHORTCUTS that
+ * knows says - the search a slash goes to, the form Ctrl+S saves, the window
+ * Escape closes - and only where that can be seen and pressed: nothing under a
+ * window, scrolled away or behind a tab. Where the keys of a single character
+ * are switched off, or would not act, Ctrl+S and Escape are all there is.
+ * "Always" shows none on a screen worked with a finger, which has no keys.
+ *
+ * Drawn for the eye alone: assistive technology hears each key beside its
+ * control from aria-keyshortcuts.
+ */
+const keyCaps = { always: false, shown: false, timer: 0, frame: 0, watching: null };
+
+/**
+ * FINGER_ONLY is a screen worked with a finger, where "always" shows no keys.
+ * Only applyKeyCaps reads it, because it acts on what it reads: in Chromium a
+ * read of an object's matches between a change and its event takes the event
+ * away (measured), so anything else that wants to know asks matchMedia for an
+ * object of its own.
+ */
+const FINGER_ONLY = matchMedia('(hover: none) and (pointer: coarse)');
+
+/** Per account, as the keys of a single character are. */
+function keyCapsKey() {
+  return `timepulse_key_caps_${me.user?.id ?? 0}`;
+}
+
+/** Whether the account asked at the legend for the keys to stand on the controls always. */
+function keyCapsAlways() {
+  try {
+    return localStorage.getItem(keyCapsKey()) === 'always';
+  } catch {
+    return false;
+  }
+}
+
+/** Puts the keys on the controls for good, or takes them away until Ctrl is held. */
+function applyKeyCaps() {
+  keyCaps.always = keyCapsAlways() && !FINGER_ONLY.matches;
+
+  if (keyCaps.always) showKeyCaps();
+  else hideKeyCaps();
+}
+
+function showKeyCaps() {
+  keyCaps.shown = true;
+
+  // Whatever changes on the screen may move what a cap stands on, or put a new
+  // one up; the caps' own drawing is no such change.
+  keyCaps.watching ??= new MutationObserver((records) => {
+    if (!records.every((record) => $('#key-caps')?.contains(record.target))) placeKeyCapsSoon();
+  });
+  keyCaps.watching.observe(document.body, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled'],
+  });
+
+  drawKeyCaps();
+}
+
+function hideKeyCaps() {
+  keyCaps.shown = false;
+  keyCaps.watching?.disconnect();
+  cancelAnimationFrame(keyCaps.frame);
+  keyCaps.frame = 0;
+  $('#key-caps')?.replaceChildren();
+}
+
+/** Takes away the caps a held Ctrl brought up, and one on its way; the ones shown always stay. */
+function letGoOfKeyCaps() {
+  clearTimeout(keyCaps.timer);
+  keyCaps.timer = 0;
+
+  if (!keyCaps.always) hideKeyCaps();
+}
+
+/** Draws the caps again at the next frame, once, however much moved before it. */
+function placeKeyCapsSoon() {
+  if (keyCaps.shown && !keyCaps.frame) keyCaps.frame = requestAnimationFrame(drawKeyCaps);
+}
+
+function drawKeyCaps() {
+  keyCaps.frame = 0;
+
+  const layer = $('#key-caps');
+  if (!layer) return;
+
+  const caps = keyCaps.shown ? keyCapsInSight() : [];
+  const drawn = caps.map(([, key, withControl]) => el('span', {
+    class: withControl ? 'key-cap with-control' : 'key-cap', text: key,
+  }));
+
+  layer.replaceChildren(...drawn);
+  caps.forEach(([node], i) => placeKeyCap(drawn[i], node));
+}
+
+/** What each row of SHORTCUTS would act on now, with its key, where it can be seen. */
+function keyCapsInSight() {
+  if (!me.user || !$('#login-screen').hidden) return [];
+
+  const singles = singleKeysOn() && shortcutsMayAct(document.activeElement);
+
+  return SHORTCUTS.filter((shortcut) => shortcut.caps && (shortcut.chord || singles))
+    .flatMap((shortcut) => shortcut.caps())
+    .filter(([node]) => node && inSight(node));
+}
+
+/** Whether a control can be seen and pressed where it stands, rather than merely exists. */
+function inSight(node) {
+  if (!node.checkVisibility() || node.disabled) return false;
+
+  const r = node.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+
+  return Boolean(hit) && (hit === node || node.contains(hit));
+}
+
+/**
+ * What Escape closes first, for its cap: the window on top, where Escape closes
+ * it, or the tour. Each window whose Escape closes it says so with data-escape,
+ * set where that Escape is listened for; a restart being waited out, or the
+ * first run's setup, closes with nothing.
+ */
+function closedByEscape() {
+  const over = topmostOverlay();
+  if (over) return 'escape' in over.dataset ? over.firstElementChild : null;
+
+  return tour.active ? $('#tour-bubble') : null;
+}
+
+/**
+ * Puts a cap on its control's top right corner - a field's inside its far end,
+ * where the corner would stand on the label above it, and a heading's just
+ * after its words, where the corner would stand on their last letters - and
+ * never past the window's edge.
+ */
+function placeKeyCap(cap, node) {
+  const { offsetWidth: width, offsetHeight: height } = cap;
+  let left;
+  let top;
+
+  if (node.matches('h1, h2, h3, h4, h5, h6')) {
+    // The words rather than the box, which may run on past them.
+    const words = document.createRange();
+    words.selectNodeContents(node);
+    const r = words.getBoundingClientRect();
+    left = r.right + 6;
+    top = r.top + (r.height - height) / 2;
+  } else if (node.matches('input, select, textarea')) {
+    const r = node.getBoundingClientRect();
+    left = r.right - width - 8;
+    top = r.top + (r.height - height) / 2;
+  } else {
+    const r = node.getBoundingClientRect();
+    left = r.right - width / 2 - 6;
+    top = r.top - height / 2 + 2;
+  }
+
+  cap.style.left = `${Math.round(Math.min(Math.max(left, 2), innerWidth - width - 2))}px`;
+  cap.style.top = `${Math.round(Math.min(Math.max(top, 2), innerHeight - height - 2))}px`;
+}
+
+/**
+ * Listens for Ctrl held alone, and for whatever moves what the caps stand on.
+ * In the capture phase, so that a key or a press some control keeps to itself
+ * takes the caps away as well.
+ */
+function wireKeyCaps() {
+  const hold = APPLE_KEYBOARD ? 'Meta' : 'Control';
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== hold || e.shiftKey || e.altKey) {
+      letGoOfKeyCaps();
+    } else if (!e.repeat && !keyCaps.shown && !keyCaps.timer) {
+      keyCaps.timer = setTimeout(() => {
+        keyCaps.timer = 0;
+        showKeyCaps();
+      }, 300);
+    }
+  }, true);
+
+  // Let go before the caps came up, it was no hold.
+  document.addEventListener('keyup', (e) => {
+    if (e.key !== hold) return;
+
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, true);
+
+  document.addEventListener('pointerdown', letGoOfKeyCaps, true);
+  window.addEventListener('blur', letGoOfKeyCaps);
+
+  // Ctrl and the wheel is the browser's zoom, and no hold.
+  document.addEventListener('wheel', () => {
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, { capture: true, passive: true });
+
+  for (const type of ['scroll', 'resize']) window.addEventListener(type, placeKeyCapsSoon, { capture: true, passive: true });
+  for (const type of ['focusin', 'focusout', 'transitionend', 'animationend']) document.addEventListener(type, placeKeyCapsSoon, true);
+
+  FINGER_ONLY.addEventListener('change', applyKeyCaps);
+}
+
 // --------------------------------------------------------------- bootstrap
 
 // viewTheReaderMayHave answers with the screen asked for, or the welcome screen
@@ -22556,6 +23647,10 @@ function onAHiddenTab(node) {
 // The permission comes off the tab, so there is one declaration of who may have
 // a screen rather than two that can disagree.
 function viewTheReaderMayHave(name) {
+  // While the initial password stands My account is the one screen there is:
+  // every other is filled from what the server refuses until it is replaced.
+  if (initialPasswordPending()) return 'settings';
+
   const tab = $(`.tab[data-view="${name}"]`);
   const needs = tab?.dataset.perm;
 
@@ -22566,6 +23661,9 @@ function viewTheReaderMayHave(name) {
 
 function switchView(name) {
   name = viewTheReaderMayHave(name);
+
+  // In the top layer, where the screen it belonged to going away would leave it.
+  closeRowMenu();
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
@@ -23447,9 +24545,14 @@ async function init() {
     });
   }
 
-  // Appearance is a device setting and needs no session, so the picker works on
-  // the sign-in screen too.
+  // The appearance this device keeps, which holds until an account's is put on
+  // the screen.
   wireTheme();
+  wireAppearanceCard();
+  wireShortcuts();
+  wireShortcutsCard();
+  wireRowMenus();
+  wireKeyCaps();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,
@@ -23548,10 +24651,6 @@ async function init() {
     wireAccessForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
-    $('#language-picker').addEventListener('change', (e) => mutate(
-      () => api('/me/language', { method: 'PUT', body: JSON.stringify({ language: e.target.value }) }),
-      null,
-      refreshAll));
 
     resetBookingDate();
   } catch (err) {

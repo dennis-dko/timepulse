@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
@@ -91,7 +92,14 @@ func (s *StatementService) Statement(ctx context.Context, userID uint, from, to 
 	statement := &Statement{From: from, To: to, Lines: []StatementLine{}, Totals: []StatementTotal{}}
 
 	for id, hours := range perProject {
+		// A project gone from under its entries, which nothing refuses on SQLite
+		// or MySQL, has no rate and no billable flag left to charge by - and the
+		// rest of the period is still the statement.
 		project, err := s.projects.GetByID(ctx, id)
+		if apperror.KindOf(err) == apperror.KindNotFound {
+			continue
+		}
+
 		if err != nil {
 			return nil, err
 		}
@@ -101,7 +109,7 @@ func (s *StatementService) Statement(ctx context.Context, userID uint, from, to 
 		}
 
 		line := StatementLine{
-			ProjectID: id, Name: project.Name, Hours: settled(hours),
+			ProjectID: id, Name: project.Name, Hours: model.SettledHours(hours),
 			Currency: project.Currency, HourlyRate: project.HourlyRate,
 		}
 
@@ -137,7 +145,7 @@ func totalsPerCurrency(lines []StatementLine) []StatementTotal {
 			at = len(totals) - 1
 		}
 
-		totals[at].Hours = settled(totals[at].Hours + line.Hours)
+		totals[at].Hours = model.SettledHours(totals[at].Hours + line.Hours)
 		totals[at].Amount += *line.Amount
 	}
 

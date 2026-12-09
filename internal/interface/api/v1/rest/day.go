@@ -72,10 +72,14 @@ func (h *MeHandler) Days(c *gofr.Context) (any, error) {
 
 	days = service.DaysSeenBy(days, account, principal)
 
+	total := service.TotalOf(days)
+
 	answer := DaysResponse{
-		From: Date{Time: model.CalendarDay(from)},
-		To:   Date{Time: model.CalendarDay(to)},
-		Days: make([]DayResponse, 0, len(days)),
+		From:        Date{Time: model.CalendarDay(from)},
+		To:          Date{Time: model.CalendarDay(to)},
+		TotalBooked: total.Booked,
+		TotalTarget: total.Target,
+		Days:        make([]DayResponse, 0, len(days)),
 	}
 
 	for _, day := range days {
@@ -84,9 +88,6 @@ func (h *MeHandler) Days(c *gofr.Context) (any, error) {
 			Absence: day.Absence, Holiday: day.Holiday, Counts: day.Counts,
 			HolidaySubstitute: day.HolidaySubstitute,
 		})
-
-		answer.TotalBooked += day.Booked
-		answer.TotalTarget += day.Target
 	}
 
 	return answer, nil

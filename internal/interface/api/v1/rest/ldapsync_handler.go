@@ -105,8 +105,14 @@ func (h *LDAPSyncHandler) Run(c *gofr.Context) (any, error) {
 	// instead of it. A run that removed accounts and then failed still removed
 	// them, irreversibly, and the caller's log line is the only place that says
 	// which - so on the failure path it matters more than on the success one.
+	// What it changed about somebody's access goes beside it, for the same
+	// reason the scheduled run writes both.
 	for _, removed := range report.Removals() {
 		c.Logger.Warn(removed)
+	}
+
+	for _, changed := range report.AccessChanges() {
+		c.Logger.Warn(changed)
 	}
 
 	if err != nil {

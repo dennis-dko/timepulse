@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -88,6 +89,49 @@ func TestAManagerBooksForTheAccountAssignedToThemAndItSaysSo(t *testing.T) {
 
 	if p.visible("#timer-card") {
 		t.Error("the stopwatch, which is always one's own, is on screen while looking after Bea")
+	}
+
+	// The keys count the places on screen, and the week - always one's own - is
+	// not among them while Bea's time is; nor is there a stopwatch for s.
+	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
+
+	var keys struct {
+		Places []string `json:"places"`
+		Names  []string `json:"names"`
+		Legend []string `json:"legend"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const places = [...document.querySelectorAll('#tabs .tab[data-view]')].filter((tab) => tab.checkVisibility());
+
+		return {
+			places: places.map((tab) => tab.dataset.view),
+			names: places.map((tab) => tab.textContent.trim()),
+			legend: [...document.querySelectorAll('#shortcut-legend > div')]
+				.filter((row) => /^[1-9]$/.test(row.querySelector('kbd').textContent))
+				.map((row) => row.querySelector('dd').textContent.trim()),
+		};
+	})())`, &keys)
+
+	if slices.Contains(keys.Places, "week") || len(keys.Places) < 2 {
+		t.Fatalf("looking after Bea, the places on screen are %v", keys.Places)
+	}
+
+	if !slices.Equal(keys.Legend, keys.Names) {
+		t.Errorf("looking after Bea, the legend gives the digits to %v, want the places on screen, %v",
+			keys.Legend, keys.Names)
+	}
+
+	p.pressOnThePage("2")
+
+	if view := p.shownView(); view != keys.Places[1] {
+		t.Errorf("2 opened %q while looking after Bea, want the second place on screen, %q", view, keys.Places[1])
+	}
+
+	p.pressOnThePage("s")
+
+	if view := p.shownView(); view != keys.Places[1] {
+		t.Errorf("s led to %q while looking after Bea, who has no stopwatch of the manager's", view)
 	}
 
 	p.run("book for Bea", p.click(`.tab[data-view="timesheets"]`),

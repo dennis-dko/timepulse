@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -183,7 +184,7 @@ func InstallerSettings() Installer {
 	cfg := gofrConfig()
 
 	return Installer{
-		HTTPPort:   valueOr(cfg, "HTTP_PORT", "8000"),
+		HTTPPort:   strconv.Itoa(ServedPort(cfg)),
 		SetupToken: strings.TrimSpace(cfg.Get("SETUP_TOKEN")),
 		Prefill: Datasource{
 			Dialect: strings.TrimSpace(cfg.Get("DB_DIALECT")),
@@ -194,14 +195,6 @@ func InstallerSettings() Installer {
 			SSLMode: strings.TrimSpace(cfg.Get("DB_SSL_MODE")),
 		},
 	}
-}
-
-func valueOr(cfg Provider, key, fallback string) string {
-	if value := strings.TrimSpace(cfg.Get(key)); value != "" {
-		return value
-	}
-
-	return fallback
 }
 
 // gofrConfig reads the .env layering the way GoFr will, with a logger that
@@ -341,17 +334,68 @@ func ProbeDatasource(ctx context.Context, ds Datasource) error {
 	return db.Close()
 }
 
-// openAndProbe opens the connection and runs a trivial query, and hands the
-// connection back open for whoever has more to ask of it.
-func openAndProbe(ctx context.Context, ds Datasource) (*sql.DB, error) {
+// openDatabase opens the connection with the driver GoFr will use, after making
+// a SQLite file that is not there yet readable only by the user the process
+// runs as.
+//
+// On SQLite the file is the installation - every account, every password hash,
+// every recorded hour - and the driver makes a new one 0644, and its -wal and
+// -shm after it, so anybody with an account on the machine could copy it while
+// the file naming a server's password is written 0600. An empty file is a
+// database the driver opens as new, and the two beside it take its mode - both
+// measured with modernc.org/sqlite v1.63.0. Made before the driver opens it
+// rather than tightened afterwards, because whoever opens a file in between
+// keeps reading it however its mode changes later.
+func openDatabase(ds Datasource) (*sql.DB, error) {
 	driver, dsn, err := driverDSN(ds)
 	if err != nil {
 		return nil, err
 	}
 
+	// O_EXCL, so a file already there - an installation in use - is never
+	// touched. A name holding ? or # may be cut there by the driver, which would
+	// then open another file than this one names, so that one is left to the
+	// driver; so is any failure to make the file, which the driver meets in
+	// turn and reports in the words it always has.
+	if driver == "sqlite" && !strings.ContainsAny(ds.Name, "?#") {
+		if made, err := os.OpenFile(sqliteFile(ds), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
+			_ = made.Close()
+		}
+	}
+
+	// lib/pq reads the connection string only when it connects, and refuses one
+	// it cannot read in words that quote the piece after the space it split a
+	// value at - most often a piece of the password, a passphrase being the
+	// careful choice - which a start writes to its log and the restart card
+	// shows. Read first with the same parser and refused quoting nothing;
+	// Misreading says which values do not survive. Its refusals of the PG*
+	// environment variables quote no value and go on to the driver, which names
+	// the variable, as Misreading lets them.
+	if driver == "postgres" {
+		if _, err := pq.NewConfig(dsn); err != nil && !strings.HasPrefix(err.Error(), "pq: environment variable") {
+			return nil, errUnreadablePostgres
+		}
+	}
+
 	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the connection: %w", err)
+	}
+
+	return db, nil
+}
+
+// errUnreadablePostgres is a PostgreSQL connection string lib/pq cannot read at
+// all, said without the driver's own words, which quote part of it.
+var errUnreadablePostgres = errors.New("cannot reach the database: PostgreSQL cannot read the " +
+	"connection string GoFr writes from these values")
+
+// openAndProbe opens the connection and runs a trivial query, and hands the
+// connection back open for whoever has more to ask of it.
+func openAndProbe(ctx context.Context, ds Datasource) (*sql.DB, error) {
+	db, err := openDatabase(ds)
+	if err != nil {
+		return nil, err
 	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, testTimeout)
@@ -383,14 +427,9 @@ const testTimeout = 8 * time.Second
 // already holds. It pings before handing the connection over, so an unreachable
 // database is said at once rather than at the first statement.
 func OpenDatasource(ctx context.Context, ds Datasource) (*sql.DB, error) {
-	driver, dsn, err := driverDSN(ds)
+	db, err := openDatabase(ds)
 	if err != nil {
 		return nil, err
-	}
-
-	db, err := sql.Open(driver, dsn)
-	if err != nil {
-		return nil, fmt.Errorf("cannot open the connection: %w", err)
 	}
 
 	pingCtx, cancel := context.WithTimeout(ctx, testTimeout)
@@ -429,8 +468,13 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 			sslMode = "disable"
 		}
 
-		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
-			ds.Host, port, ds.User, ds.Password, ds.Name, sslMode), nil
+		// connect_timeout, which GoFr's string does not carry, because it is the
+		// only bound lib/pq puts on connecting: its Driver has no OpenConnector, so
+		// database/sql connects through it without the probe's context, and the
+		// handshake has no deadline but this one. Without it a server that takes
+		// the connection and never answers held the probe for as long as it liked.
+		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
+			ds.Host, port, ds.User, ds.Password, ds.Name, sslMode, int(testTimeout/time.Second)), nil
 	case "mysql":
 		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
 			ds.User, ds.Password, ds.Host, port, ds.Name)

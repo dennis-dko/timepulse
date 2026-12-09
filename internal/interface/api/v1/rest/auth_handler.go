@@ -101,7 +101,7 @@ func (h *AuthHandler) Login(c *gofr.Context) (any, error) {
 
 		// Said rather than left vague: only a password that matched is ever told
 		// how its account stands - see AuthService.refuseOutOfUse.
-		if outOfUse(err) {
+		if service.OutOfUse(err) {
 			return nil, toHTTPError(err)
 		}
 
@@ -127,16 +127,6 @@ func (h *AuthHandler) Login(c *gofr.Context) (any, error) {
 	}
 
 	return completeSignIn(c, h.sessions, h.maintenance, result, h.timezone.resolve(c))
-}
-
-// outOfUse reports whether a sign-in was refused because an administrator took
-// the account out of use: the one refusal said to the person, because it only
-// ever reaches somebody who has just proved who they are, and leaves them
-// otherwise not knowing why their password stopped working.
-func outOfUse(err error) bool {
-	detail, coded := apperror.Detail(err)
-
-	return coded && (detail.Code == "accountDeactivated" || detail.Code == "accountLocked")
 }
 
 // mistypedCredentials is mistypedSecondFactor for a password sign-in, where the

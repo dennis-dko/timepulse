@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
-	"github.com/dennis-dko/timepulse/test/harness"
 )
 
 // The bar is one line where it fits and two where it does not, and nothing on
@@ -481,39 +480,19 @@ func TestTheSignInScreenIsUsableOnAShortWindow(t *testing.T) {
 //
 // The built-in administrator's own tabs, which are the four it has: it does not record
 // time, so the calendar, the entries and the projects are not on its screen at all.
-// Deliberately still the plain sign-in rather than readyWorker - what this checks is
-// that clicking a tab shows its panel, and it should stay the cheapest case in the
-// suite rather than growing a password change and a second account.
+// readyAdmin rather than the plain sign-in since 2026-12-07: on the documented
+// password every place but My account is held back until it is replaced, so these
+// tabs are not there before. Still not readyWorker - what this checks is that
+// clicking a tab shows its panel, and a second account would only make it dearer.
 func TestTabsSwitchTheVisiblePanel(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 
-	p.signIn(harness.AdminEmail, harness.AdminPassword)
-	p.waitGone("#login-screen")
-
-	// Out of the way: it is an overlay, so nothing behind it can be clicked.
-	p.settleWizard()
-
-	// And so is the walk through, which was the actual fault here.
-	//
-	// It opens by itself on a first sign-in - startTour runs whenever the account
-	// has not seen it, and a fresh installation's built-in administrator has not.
-	// Its bubble is a modal, so the tab clicks below landed on it instead, and no
-	// amount of waiting afterwards helps: the click never reached the tab.
-	//
-	// Intermittent because it is a race rather than a rule. The tour opens after
-	// the /me it waits on, so whether it is up when the first tab is clicked
-	// depends on which arrives first - which is why this failed on two unrelated
-	// pull requests and passed on the two beside them.
-	p.settleWelcome()
-
-	// And the load has to be finished, not merely far enough along to have drawn
-	// the tabs. Signing in ends by choosing which screen to open on and putting
-	// the reader back where a reload took them from - both of which switch the
-	// view. A tab clicked before that lands, and is then switched away from, and
-	// the wait below spends forty-five seconds on a panel that was up for a
-	// moment. It reported the click as never having worked.
+	// Which also puts away the wizard and the walk through, overlays a tab click
+	// lands on instead, and waits for the load to finish: signing in ends by
+	// switching the view, and a tab clicked before that is switched away from.
+	p.readyAdmin()
 	p.settled()
 
 	// Settings and My account behind the account's round mark, the other two on
