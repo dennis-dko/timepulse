@@ -156,7 +156,7 @@ func (s *TimesheetApplicationService) CopyWeek(
 		outcome.Hours += entry.DurationHours
 	}
 
-	outcome.Copied, outcome.Kept, outcome.Hours = len(copies), len(kept), settled(outcome.Hours)
+	outcome.Copied, outcome.Kept, outcome.Hours = len(copies), len(kept), model.SettledHours(outcome.Hours)
 
 	return &outcome, nil
 }

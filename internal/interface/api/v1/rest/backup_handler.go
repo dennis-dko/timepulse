@@ -69,13 +69,22 @@ func (h *BackupHandler) State(c *gofr.Context) (any, error) {
 
 // Make handles POST /api/v1/settings/backups: a backup now, kept with the others
 // and answered like one of them, so the card can download it.
+//
+// A backup kept whose oldest could not be removed is answered as made, because
+// it is, and the folder that would not let the oldest go is written to the log
+// at ERROR - where the scheduled backup writes the same failure every night it
+// meets it.
 func (h *BackupHandler) Make(c *gofr.Context) (any, error) {
 	if _, err := h.authz.RequireInstallationAdmin(c); err != nil {
 		return nil, err
 	}
 
 	made, err := h.backups.Make(c)
-	if err != nil {
+
+	switch {
+	case err != nil && made.Name != "":
+		c.Logger.Errorf("made a backup by hand, and then: %v", err)
+	case err != nil:
 		return nil, toHTTPError(err)
 	}
 

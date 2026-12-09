@@ -262,6 +262,58 @@ func TestNothingIsPushedToAnAccountThatNoLongerReadsItsOwnTime(t *testing.T) {
 	}
 }
 
+// An account taken out of use is pushed nothing, and that is no failure of the
+// run. The refusal is how every way of acting as the account stops at once, and
+// the run reported it as one: an error line every minute, for every account
+// out of use whose browser was still subscribed, from the moment an
+// administrator - or the directory - took it out of use.
+func TestAnAccountOutOfUseIsPushedNothingAndThatIsNoFailure(t *testing.T) {
+	ctx := t.Context()
+	users := memory.NewUserRepository()
+
+	gone, err := users.Save(ctx, &model.User{Name: "Gone", Email: "gone@example.com", Language: "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent := &pushed{}
+	timers := pushTimers{}
+	push := service.NewPushService(newStubSettings(), memory.NewPushSubscriptionRepository(),
+		service.NewAuthService(users, memory.NewRoleRepository(users)), timers, pushNotices{}).
+		WithSender(sent.send)
+
+	if err := push.SetEnabled(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := push.Subscribe(ctx, gone.ID, aBrowser); err != nil {
+		t.Fatal(err)
+	}
+
+	started := time.Date(2026, 11, 10, 7, 15, 0, 0, time.UTC)
+	timers[gone.ID] = &model.RunningTimer{UserID: gone.ID, StartedAt: started}
+
+	for _, outOfUse := range []*model.User{
+		{ID: gone.ID, DeactivatedAt: &started},
+		{ID: gone.ID, DeactivatedAt: &started, LockedUntil: ptrTo(time.Now().Add(30 * 24 * time.Hour))},
+	} {
+		if err := users.SetAccess(ctx, outOfUse); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := push.PushDue(ctx, started.Add(time.Duration(model.DefaultTimerAlertHours)*time.Hour)); err != nil {
+			t.Errorf("an account taken out of use made the run fail: %v", err)
+		}
+	}
+
+	if len(sent.sent) != 0 {
+		t.Errorf("pushed %v to an account taken out of use", sent.sent)
+	}
+}
+
+// ptrTo is a pointer to a copy of value.
+func ptrTo[T any](value T) *T { return &value }
+
 // A browser its push service no longer knows is forgotten, rather than tried at
 // every reminder for ever.
 func TestABrowserItsPushServiceNoLongerKnowsIsForgotten(t *testing.T) {

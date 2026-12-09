@@ -270,7 +270,7 @@ func namedPaths(doc string, tops map[string]bool) []string {
 			continue
 		}
 
-		// The document cites seven of these as `file.go:N`, so the line number
+		// The document cites its exceptions as `file.go:N`, so the line number
 		// comes off before the suffix decides anything. Without this the citations
 		// - the sharpest claims in the file - are the ones this reads past.
 		if colon := strings.LastIndex(token, ":"); colon > 0 {

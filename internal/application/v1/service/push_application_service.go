@@ -287,9 +287,14 @@ func (s *PushService) pushTo(ctx context.Context, keys webpush.Keys, id uint, me
 
 // dueFor is what falls due for one account in the minute ending at end, in its
 // own language: nothing for an account whose role no longer reads its own time,
-// as the page's banners are not shown to one.
+// as the page's banners are not shown to one, and nothing for one taken out of
+// use, which is refused everything else it could do.
 func (s *PushService) dueFor(ctx context.Context, userID uint, end time.Time, instanceZone string) ([]webpush.Message, error) {
 	principal, err := s.principals.PrincipalByID(ctx, userID)
+	if OutOfUse(err) {
+		return nil, nil
+	}
+
 	if err != nil {
 		return nil, err
 	}

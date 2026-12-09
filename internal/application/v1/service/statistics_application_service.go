@@ -158,9 +158,13 @@ func (s *StatisticsService) Own(
 		}
 	}
 
+	// Every sum settled before it leaves, the total and the days and projects as
+	// much as the activities: they went out as 7.999999999999999 while these two
+	// were settled, into the API, an assistant's answer and a workbook's cells.
+	stats.TotalHours = model.SettledHours(stats.TotalHours)
 	stats.Days = everyDayInRange(from, to, perDay)
 	stats.Tags = tagTotals(perTag)
-	stats.UntaggedHours = settled(stats.UntaggedHours)
+	stats.UntaggedHours = model.SettledHours(stats.UntaggedHours)
 
 	projects, err := s.projectTotals(ctx, perProject, withoutProject)
 	if err != nil {
@@ -177,7 +181,7 @@ func (s *StatisticsService) Own(
 func tagTotals(perTag map[string]float64) []TagTotal {
 	totals := make([]TagTotal, 0, len(perTag))
 	for tag, hours := range perTag {
-		totals = append(totals, TagTotal{Tag: tag, Hours: settled(hours)})
+		totals = append(totals, TagTotal{Tag: tag, Hours: model.SettledHours(hours)})
 	}
 
 	slices.SortFunc(totals, func(a, b TagTotal) int {
@@ -205,7 +209,7 @@ func everyDayInRange(from, to time.Time, totals map[string]float64) []DayTotal {
 	last := startOfDay(to)
 
 	for !day.After(last) {
-		days = append(days, DayTotal{Date: day, Hours: totals[day.Format(dayKey)]})
+		days = append(days, DayTotal{Date: day, Hours: model.SettledHours(totals[day.Format(dayKey)])})
 		day = day.AddDate(0, 0, 1)
 	}
 
@@ -224,13 +228,17 @@ func (s *StatisticsService) projectTotals(
 		name := ""
 
 		// A project that has since been deleted leaves entries behind that still
-		// count; they are shown without a name rather than dropped.
-		if project, err := s.projects.GetByID(ctx, id); err == nil && project != nil {
+		// count; they are shown without a name rather than dropped. Only that: a
+		// project the database did not answer for is not one nobody can name.
+		switch project, err := s.projects.GetByID(ctx, id); {
+		case err == nil:
 			name = project.Name
+		case apperror.KindOf(err) != apperror.KindNotFound:
+			return nil, err
 		}
 
 		projectID := id
-		totals = append(totals, ProjectTotal{ProjectID: &projectID, Name: name, Hours: hours})
+		totals = append(totals, ProjectTotal{ProjectID: &projectID, Name: name, Hours: model.SettledHours(hours)})
 	}
 
 	// Most hours first, which is the order somebody reads a chart in.
@@ -239,7 +247,7 @@ func (s *StatisticsService) projectTotals(
 	// Last on purpose: it is a bucket rather than a project, and it belongs at the
 	// end of the list however large it is.
 	if withoutProject > 0 {
-		totals = append(totals, ProjectTotal{Hours: withoutProject})
+		totals = append(totals, ProjectTotal{Hours: model.SettledHours(withoutProject)})
 	}
 
 	return totals, nil

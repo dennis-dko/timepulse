@@ -144,7 +144,7 @@ func (s *TimesheetDomainService) GenerateOwnTimeReport(
 		total += ts.DurationHours
 	}
 
-	return total, nil
+	return model.SettledHours(total), nil
 }
 
 // GenerateProjectTimeReport totals the hours booked on a project, per user,
@@ -200,5 +200,23 @@ func (s *TimesheetDomainService) GenerateProjectTimeReport(
 		report[ts.UserID] += ts.DurationHours
 	}
 
+	for userID, hours := range report {
+		report[userID] = model.SettledHours(hours)
+	}
+
 	return report, nil
+}
+
+// ReportTotal is what a project report comes to across the people in it,
+// settled as each of their totals is. A report holds its reader alone while
+// authentication is on and everybody while it is off, and there the settled
+// hours added again - in a map's order, which changes from one ask to the next -
+// are a sum of doubles like any other.
+func ReportTotal(perUser map[uint]float64) float64 {
+	var total float64
+	for _, hours := range perUser {
+		total += hours
+	}
+
+	return model.SettledHours(total)
 }

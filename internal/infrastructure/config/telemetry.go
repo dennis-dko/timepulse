@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -28,12 +27,7 @@ import (
 // moment ago. The caller reports it and carries on with the configuration file's
 // values.
 func StoredTelemetry(ctx context.Context, ds Datasource) (model.Telemetry, error) {
-	driver, dsn, err := driverDSN(ds)
-	if err != nil {
-		return model.Telemetry{}, err
-	}
-
-	db, err := sql.Open(driver, dsn)
+	db, err := openDatabase(ds)
 	if err != nil {
 		return model.Telemetry{}, err
 	}

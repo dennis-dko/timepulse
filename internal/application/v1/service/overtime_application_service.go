@@ -64,6 +64,28 @@ type Day struct {
 	Counts bool
 }
 
+// DaysTotal is what a run of days comes to: the hours booked on them and the
+// hours they asked for.
+type DaysTotal struct {
+	Booked float64
+	Target float64
+}
+
+// TotalOf adds a run of days up, settled as the balance's totals are. Each day
+// is settled already, and two settled days added again are a sum of doubles like
+// any other: a tenth on one and a fifth on the next came to 0.30000000000000004
+// while the handler added them itself.
+func TotalOf(days []Day) DaysTotal {
+	var total DaysTotal
+
+	for _, day := range days {
+		total.Booked += day.Booked
+		total.Target += day.Target
+	}
+
+	return DaysTotal{Booked: model.SettledHours(total.Booked), Target: model.SettledHours(total.Target)}
+}
+
 // SeenBy is the balance as viewer may see it. See DaysSeenBy.
 func (b *OvertimeBalance) SeenBy(viewer *Principal) *OvertimeBalance {
 	if !reasonsHiddenFrom(viewer, b.UserID) {
@@ -352,7 +374,7 @@ func (s *OvertimeService) Balance(
 		Days:               make([]OvertimeDay, 0, len(candidates)),
 	}
 
-	// Settled, every figure that is a sum or a difference: see settled.
+	// Settled, every figure that is a sum or a difference: see model.SettledHours.
 	for day := range candidates {
 		booked := bookedPerDay[day]
 
@@ -363,9 +385,9 @@ func (s *OvertimeService) Balance(
 
 		balance.Days = append(balance.Days, OvertimeDay{
 			Date:    day,
-			Booked:  settled(booked),
+			Booked:  model.SettledHours(booked),
 			Target:  target,
-			Balance: settled(booked - target),
+			Balance: model.SettledHours(booked - target),
 			Absence: rules.absent[day].Kind,
 			Holiday: rules.holidays[day].Name,
 
@@ -384,9 +406,9 @@ func (s *OvertimeService) Balance(
 		balance.TotalBalance += day.Balance
 	}
 
-	balance.TotalBooked = settled(balance.TotalBooked)
-	balance.TotalTarget = settled(balance.TotalTarget)
-	balance.TotalBalance = settled(balance.TotalBalance)
+	balance.TotalBooked = model.SettledHours(balance.TotalBooked)
+	balance.TotalTarget = model.SettledHours(balance.TotalTarget)
+	balance.TotalBalance = model.SettledHours(balance.TotalBalance)
 
 	return balance, nil
 }
@@ -458,7 +480,7 @@ func (s *OvertimeService) Days(ctx context.Context, userID uint, from, to time.T
 
 		days = append(days, Day{
 			Date:    d,
-			Booked:  settled(booked[d]),
+			Booked:  model.SettledHours(booked[d]),
 			Target:  target,
 			Absence: rules.absent[d].Kind,
 			Holiday: rules.holidays[d].Name,

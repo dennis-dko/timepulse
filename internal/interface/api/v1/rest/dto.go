@@ -3,6 +3,7 @@ package rest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -170,10 +171,35 @@ func parseUint(raw, field string) (uint, error) {
 // rather than letting it surface as an unexplained 500.
 func bind(c *gofr.Context, target any) error {
 	if err := c.Bind(target); err != nil {
-		return apperror.Invalidf("request body is not valid JSON: %v", err).WithCode("bodyNotJSON")
+		return bodyNotJSON(err)
 	}
 
 	return nil
+}
+
+// bindOptional decodes a body a route may go without: an empty one leaves
+// target as it is, and one that is there and does not bind is refused as bind
+// refuses it. Starting the clock used to drop whatever bind said, so a payload
+// a client got wrong - its project id sent as a string - started a clock
+// without the project it named, while stopping refused the same mistake.
+//
+// Empty is what json.Unmarshal finds after reading no byte, which is asked of
+// the body GoFr binds rather than of a Content-Length: in a tool's call the
+// request in the context is the outer one, whose length is the message the
+// tool came in.
+func bindOptional(c *gofr.Context, target any) error {
+	err := c.Bind(target)
+
+	var syntax *json.SyntaxError
+	if err == nil || errors.As(err, &syntax) && syntax.Offset == 0 {
+		return nil
+	}
+
+	return bodyNotJSON(err)
+}
+
+func bodyNotJSON(err error) error {
+	return apperror.Invalidf("request body is not valid JSON: %v", err).WithCode("bodyNotJSON")
 }
 
 // listResponse is the envelope for collection endpoints. GoFr wraps it again

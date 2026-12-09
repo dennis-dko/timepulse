@@ -167,3 +167,36 @@ func TestTheFormLimitsAreTheOnesTheServerEnforces(t *testing.T) {
 		})
 	}
 }
+
+// The shortest password the forms take is the shortest the server hashes. The
+// longest was held to bcrypt's limit above while the shortest was the same
+// number written in three places nothing compared - both forms' minlength and
+// the account form's reset in app.js - so raising the server's would have left
+// them taking a password the server then refused, which is the drift the test
+// above was written against, in the other direction.
+func TestThePasswordFormsAskForTheLengthTheServerDoes(t *testing.T) {
+	html := asset(t, "/")
+	want := strconv.Itoa(security.MinPasswordLength)
+
+	for _, field := range []string{"password", "newPassword"} {
+		match := regexp.MustCompile(`name="` + field + `"[^>]*minlength="(\d+)"`).FindStringSubmatch(html)
+		if match == nil {
+			t.Errorf("the %s field sets no minlength, so the form takes what the server refuses", field)
+
+			continue
+		}
+
+		if match[1] != want {
+			t.Errorf("the %s field asks for %s characters and the server for %s", field, match[1], want)
+		}
+	}
+
+	match := regexp.MustCompile(`const MIN_PASSWORD_LENGTH = (\d+);`).FindStringSubmatch(asset(t, "/app.js"))
+	if match == nil {
+		t.Fatal("app.js no longer declares MIN_PASSWORD_LENGTH, so this test reads nothing there")
+	}
+
+	if match[1] != want {
+		t.Errorf("app.js asks for %s characters and the server for %s", match[1], want)
+	}
+}

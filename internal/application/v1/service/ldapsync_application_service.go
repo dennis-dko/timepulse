@@ -22,90 +22,6 @@ type DirectoryLister interface {
 	ListUsers(ctx context.Context) ([]ExternalUser, error)
 }
 
-// SyncCandidate is one local account the directory no longer knows.
-type SyncCandidate struct {
-	UserID uint
-	Name   string
-	Email  string
-
-	// Timesheets is how many recorded entries would be destroyed with the
-	// account. It is reported so nobody deletes a year of work unaware.
-	Timesheets int
-}
-
-// SyncAccount is one local account whose standing a run changes, or would.
-type SyncAccount struct {
-	UserID uint
-	Name   string
-	Email  string
-}
-
-// SyncReport is the outcome of a synchronisation run, or of a preview.
-type SyncReport struct {
-	// DirectoryUsers is how many accounts the directory returned.
-	DirectoryUsers int
-
-	// LocalExternal is how many local accounts came from the directory.
-	LocalExternal int
-
-	// Candidates are the accounts missing upstream.
-	Candidates []SyncCandidate
-
-	// Deleted is what was actually removed; empty for a preview.
-	Deleted []SyncCandidate
-
-	// Created lists accounts added because the directory has them and this
-	// installation did not.
-	Created []string
-
-	// SwitchedOff are the accounts in use here that Active Directory has
-	// switched off - its disabled flag, or an expiry passed - and SwitchedOn
-	// those a run took out of use that it has switched on again. A run takes the
-	// first out of use and puts the second back; a preview says it would.
-	SwitchedOff []SyncAccount
-	SwitchedOn  []SyncAccount
-
-	// Aborted explains why nothing was deleted, when a guard stopped the run:
-	// the sentence, for a log. AbortCode and AbortValues say the same for a
-	// screen, which puts it in the reader's language as it does any refusal -
-	// the sentence alone reached a German administrator in English.
-	Aborted     string
-	AbortCode   string
-	AbortValues []any
-
-	// DryRun reports whether this was a preview.
-	DryRun bool
-}
-
-// Removals are the lines a caller writes for what a run deleted: one for each
-// account, naming it and how much went with it.
-//
-// Worded here because a caller's log is the only record of a deletion that
-// cannot be undone, and there are two callers. Each made the sentence for
-// itself - "(3 time entries)" from the schedule, "and its 3 time entry/entries"
-// from the button - for the same event, in the one place somebody searches to
-// find out what a run did. Empty for a run that never had a report, so a
-// caller that logs first and reads the error afterwards need not ask.
-func (r *SyncReport) Removals() []string {
-	if r == nil {
-		return nil
-	}
-
-	lines := make([]string, 0, len(r.Deleted))
-
-	for _, removed := range r.Deleted {
-		entries := "time entries"
-		if removed.Timesheets == 1 {
-			entries = "time entry"
-		}
-
-		lines = append(lines, fmt.Sprintf("directory sync removed %q with %d %s",
-			removed.Email, removed.Timesheets, entries))
-	}
-
-	return lines
-}
-
 // LDAPSyncService reconciles the local accounts with the directory.
 //
 // The directory is only ever read. Everything this service changes happens in
@@ -408,6 +324,16 @@ func (s *LDAPSyncService) run(
 		return report.Candidates[i].Email < report.Candidates[j].Email
 	})
 
+	// A run's report names what it changed, as Deleted names whom it removed,
+	// and the plan is a preview's to show. So a run takes the plan out here,
+	// before the guards, and applyDirectoryAccess names each account as it
+	// changes it: a refused run, or one that stopped first, changed nobody.
+	planned := accessPlan{off: report.SwitchedOff, on: report.SwitchedOn}
+
+	if !dryRun {
+		report.SwitchedOff, report.SwitchedOn = nil, nil
+	}
+
 	// An empty directory answer is almost always a broken filter, a wrong
 	// base DN or an outage - not everybody leaving at once.
 	//
@@ -448,7 +374,7 @@ func (s *LDAPSyncService) run(
 		return report, nil
 	}
 
-	if err := s.applyDirectoryAccess(ctx, report, now); err != nil {
+	if err := s.applyDirectoryAccess(ctx, report, planned, now); err != nil {
 		return report, stoppedPartWay(report, err)
 	}
 
@@ -546,45 +472,48 @@ func planDirectoryAccess(report *SyncReport, user *model.User, entry ExternalUse
 	}
 }
 
+// accessPlan is what planDirectoryAccess noted for a run, kept apart from the
+// report, which names only what the run changed.
+type accessPlan struct{ off, on []SyncAccount }
+
 // applyDirectoryAccess takes out of use the accounts the directory switched off,
 // and puts back those it switched on again, as planDirectoryAccess noted them -
 // marked as the directory's doing, so that a run puts back only what a run took
-// out of use.
+// out of use. Each is named in the report, and counted, once its change is made.
 //
 // The sessions of an account switched off end here, as they do on the
 // administrator's route: they would be refused while it is out of use anyway,
 // but one outliving its return - the directory's or an administrator's - would
 // let somebody back in without signing in again. After the change rather than
 // before it, so that no session can be opened in between.
-func (s *LDAPSyncService) applyDirectoryAccess(ctx context.Context, report *SyncReport, now time.Time) error {
-	for _, account := range report.SwitchedOff {
+func (s *LDAPSyncService) applyDirectoryAccess(
+	ctx context.Context, report *SyncReport, planned accessPlan, now time.Time,
+) error {
+	for _, account := range planned.off {
 		if err := s.users.SetAccess(ctx, &model.User{
 			ID: account.UserID, DeactivatedAt: &now, DeactivatedByDirectory: true,
 		}); err != nil {
 			return fmt.Errorf("take account %d out of use: %w", account.UserID, err)
 		}
 
+		report.SwitchedOff = append(report.SwitchedOff, account)
+		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOff")
+
 		if err := s.sessions.DeleteForUser(ctx, account.UserID); err != nil {
 			return fmt.Errorf("end the sessions of account %d, switched off: %w", account.UserID, err)
 		}
-
-		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOff")
 	}
 
-	for _, account := range report.SwitchedOn {
+	for _, account := range planned.on {
 		if err := s.users.SetAccess(ctx, &model.User{ID: account.UserID}); err != nil {
 			return fmt.Errorf("put account %d back in use: %w", account.UserID, err)
 		}
 
+		report.SwitchedOn = append(report.SwitchedOn, account)
 		s.count(ctx, MetricDirectoryAccounts, "action", "switchedOn")
 	}
 
 	return nil
-}
-
-// abort records why a guard stopped the run, once for a log and once for a screen.
-func (r *SyncReport) abort(reason *apperror.Error) {
-	r.Aborted, r.AbortCode, r.AbortValues = reason.Error(), reason.Code, reason.Values
 }
 
 // exceedsRatio reports why the run is refused when it would remove more of the

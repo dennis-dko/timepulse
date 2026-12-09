@@ -97,6 +97,15 @@ func (s *AuthService) refuseOutOfUse(ctx context.Context, user *model.User) erro
 	}
 }
 
+// OutOfUse reports whether err is refuseOutOfUse's refusal: the account has been
+// taken out of use, which is how it stands rather than a failure of whoever
+// asked - a sign-in tells the person so, and a reminder has nothing to say.
+func OutOfUse(err error) bool {
+	detail, coded := apperror.Detail(err)
+
+	return coded && (detail.Code == "accountDeactivated" || detail.Code == "accountLocked")
+}
+
 // NewAuthService keeps nothing between calls: every answer is read from the
 // accounts and roles as they stand, which is what refuses a withdrawn right on
 // the very next request.

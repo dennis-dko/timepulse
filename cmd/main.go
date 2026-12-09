@@ -497,13 +497,13 @@ func main() {
 	// place before there is anything to configure.
 	makeSQLiteWait()
 
-	// The build's own version, where GoFr will look for it. GoFr puts APP_VERSION
-	// into the body of /.well-known/health, and the only place that variable was
-	// ever set is configs/.env, which ships "0.0.1" and is baked into the image -
-	// so every release answered a monitoring check with 0.0.1 while its footer
-	// correctly said v1.2.3. Exported rather than passed, because GoFr reads it
-	// from its configuration and lets the real environment win over the file, the
-	// same lever ApplyDatasource uses.
+	// The build's own version, where GoFr will look for it. GoFr labels its
+	// app_info metric with APP_VERSION, which is where monitoring reads the
+	// running build from; set in configs/.env instead, as it once was, it was a
+	// constant, and every release reported 0.0.1 while its footer said the
+	// version that had been built. Exported rather than passed, because GoFr
+	// reads it from its configuration and lets the real environment win over the
+	// file, the same lever ApplyDatasource uses.
 	if err := os.Setenv("APP_VERSION", version); err != nil {
 		die(restoreOutput, "cannot publish the build version: %v", err)
 	}
@@ -770,15 +770,10 @@ func main() {
 	// there is always a way in even on a brand new database.
 	prepare := func(ctx *gofr.Context) error {
 		// The backup the installer was given, first: the key and the zone below are
-		// then asked of the installation as it was restored. A restore that fails
-		// takes the saved connection with it, so the next start serves the installer
-		// again instead of an empty installation on the database the backup was for.
+		// then asked of the installation as it was restored.
 		if backupToRestore != nil {
 			if err := restoreBackup(ctx, db, cfg.Dialect, *backupToRestore, secrets); err != nil {
-				_ = os.Remove(appconfig.DatasourceFile)
-
-				return fmt.Errorf("the backup was not restored, and the installer is served again "+
-					"at the next start: %w", err)
+				return restoreFailed(err, os.Remove)
 			}
 
 			backupToRestore = nil
@@ -1229,19 +1224,7 @@ func main() {
 		}
 	})
 
-	// Backups on the plan saved on their card, asked every minute rather than
-	// handed to the scheduler: the scheduler takes its jobs once, at the start,
-	// and a schedule saved on the card has to apply without a restart.
-	app.AddCronJob("* * * * *", "backup", func(ctx *gofr.Context) {
-		made, err := backups.RunDue(ctx, time.Now())
-
-		switch {
-		case err != nil:
-			ctx.Logger.Errorf("the scheduled backup was not made: %v", err)
-		case made:
-			ctx.Logger.Infof("made the scheduled backup")
-		}
-	})
+	app.AddCronJob("* * * * *", "backup", scheduledBackup(backups, time.Now))
 
 	// Directory reconciliation. Off unless a schedule is configured, because a
 	// run deletes accounts the directory no longer holds together with their

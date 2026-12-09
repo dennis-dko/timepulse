@@ -225,6 +225,8 @@ func Serve(ctx context.Context, cfg Config) (Result, error) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// Its listener is closed first whatever it answers; an error says only that a
+	// connection outlived the five seconds, which the application need not wait for.
 	_ = httpServer.Shutdown(shutdownCtx)
 
 	result := Result{

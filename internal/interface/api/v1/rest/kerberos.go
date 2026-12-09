@@ -109,7 +109,7 @@ func (h *AuthHandler) KerberosLogin(c *gofr.Context) (any, error) {
 		}
 
 		// And an account out of use, which the ticket has just proved is theirs.
-		if outOfUse(err) {
+		if service.OutOfUse(err) {
 			return nil, toHTTPError(err)
 		}
 

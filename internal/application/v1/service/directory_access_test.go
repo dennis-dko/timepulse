@@ -2,11 +2,13 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
+	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/memory"
 )
 
 // switchedOffByTheDirectory takes an account out of use as a run does for an
@@ -90,6 +92,118 @@ func TestARunTakesOutOfUseWhatTheDirectorySwitchedOff(t *testing.T) {
 
 	if len(report.Deleted) != 0 {
 		t.Errorf("the run deleted %+v, where switching off deletes nobody", report.Deleted)
+	}
+}
+
+// A run names only what it changed, as it names in Deleted only whom it
+// removed: the lists were the plan, made before the guards and before anything
+// was applied, so a run a guard refused - and one that stopped part-way - named
+// accounts it never touched, under a description promising it took them out of
+// use and ended their sessions.
+func TestARunNamesOnlyTheAccessItChanged(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("refused by a guard", func(t *testing.T) {
+		f := newSyncFixture(t, 0.1)
+		off := externalUser(t, f.fixture, "off@example.com")
+		externalUser(t, f.fixture, "gone@example.com")
+
+		f.directory.users = []service.ExternalUser{
+			{Email: "off@example.com", Disabled: true},
+			{Email: "somebody@example.com"},
+		}
+
+		report, err := f.sync.Sync(ctx)
+		if err != nil {
+			t.Fatalf("sync: %v", err)
+		}
+
+		if report.Aborted == "" {
+			t.Fatalf("the run removing half the accounts was not refused: %+v", report)
+		}
+
+		if access, _ := standing(t, f.fixture, off); access != model.AccessActive || named(report.SwitchedOff, off) {
+			t.Errorf("a refused run names %+v as taken out of use, and the account stands %q",
+				report.SwitchedOff, access)
+		}
+	})
+
+	t.Run("stopped part-way", func(t *testing.T) {
+		f := newSyncFixture(t, 1)
+		off := externalUser(t, f.fixture, "off@example.com")
+		back := externalUser(t, f.fixture, "back@example.com")
+
+		switchedOffByTheDirectory(t, f.fixture, back)
+
+		f.directory.users = []service.ExternalUser{
+			{Email: "off@example.com", Disabled: true},
+			{Email: "back@example.com"},
+		}
+
+		run := service.NewLDAPSyncService(f.directory, f.userRepo, f.roleRepo, f.timesheetRepo, f.purger,
+			sessionsThatStick{f.sessionRepo}, f.runs, 1, model.RoleUser)
+
+		report, err := run.Sync(ctx)
+		if err == nil {
+			t.Fatal("a run whose sessions could not be ended reported success")
+		}
+
+		if access, _ := standing(t, f.fixture, off); access != model.AccessDeactivated || !named(report.SwitchedOff, off) {
+			t.Errorf("the account taken out of use before the run stopped stands %q and is named %v",
+				access, named(report.SwitchedOff, off))
+		}
+
+		if access, _ := standing(t, f.fixture, back); access != model.AccessDeactivated || named(report.SwitchedOn, back) {
+			t.Errorf("the run stopped before it reached the account to put back, which stands %q, "+
+				"and names %+v as put back", access, report.SwitchedOn)
+		}
+	})
+}
+
+// sessionsThatStick refuse to end anybody's sessions: the database lost between
+// taking an account out of use and ending what it had open.
+type sessionsThatStick struct{ *memory.SessionRepository }
+
+func (sessionsThatStick) DeleteForUser(context.Context, uint) error {
+	return errors.New("the database went away")
+}
+
+// What a run changed about somebody's access is said the same way whoever
+// started it, and a preview, which changed nothing, says nothing.
+func TestARunSaysWhatItSwitchedInOneWay(t *testing.T) {
+	report := &service.SyncReport{
+		SwitchedOff: []service.SyncAccount{{UserID: 4, Email: "off@example.com"}},
+		SwitchedOn:  []service.SyncAccount{{UserID: 5, Email: "back@example.com"}},
+	}
+
+	want := []string{
+		`directory sync took "off@example.com" out of use: switched off in the directory`,
+		`directory sync put "back@example.com" back in use: switched on in the directory again`,
+	}
+
+	got := report.AccessChanges()
+
+	if len(got) != len(want) {
+		t.Fatalf("a run that switched %d accounts says %d line(s): %q", len(want), len(got), got)
+	}
+
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("line %d is %q, want %q", i+1, got[i], want[i])
+		}
+	}
+
+	var none *service.SyncReport
+
+	if lines := none.AccessChanges(); len(lines) != 0 {
+		t.Errorf("a run with no report says it switched somebody: %q", lines)
+	}
+
+	preview := *report
+	preview.DryRun = true
+
+	if lines := preview.AccessChanges(); len(lines) != 0 {
+		t.Errorf("a preview says it switched somebody: %q", lines)
 	}
 }
 
