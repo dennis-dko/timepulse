@@ -1830,6 +1830,20 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   white-space: nowrap;
 }
 
+/* On a telephone each placeholder stands over what it does. Side by side, the
+   link's syntax and the German descriptions needed 261 pixels of a legend 216
+   wide at 320 pixels, in the CI runner's fonts, and the window scrolled
+   sideways; a placeholder broken to make room would no longer be one. */
+@media (max-width: 480px) {
+  .markup-table,
+  .markup-table tbody,
+  .markup-table tr,
+  .markup-table td { display: block; }
+
+  .markup-table td { padding: 0; }
+  .markup-table tr + tr { margin-top: 6px; }
+}
+
 /* The sentence on a line of its own, so that the fold under it stands the
    button space from the sentence's line rather than from its letters. Inline,
    its box was as tall as its letters, which is the face's to decide: in the CI
