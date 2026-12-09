@@ -18,10 +18,9 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None today: the last was decided on 2026-12-09. The table stays for the next.
-
 | | Question |
 | --- | --- |
+| D20 | Four German button labels are longer than a whole row on a telephone, and since #555 they fold into two even lines at their full size instead of shrinking: "Benachrichtigungen in diesem Browser erlauben", "Alle Werte auf die Konfigurationsdatei zurücksetzen", "Alles auf die Konfigurationsdatei zurücksetzen" and, at 320 pixels, "Alles über mich herunterladen". Standing on one line would need 8.4 to 11.3 pixels for the three longest, measured in Chrome. Shorter wording would let them stand on one line at their size - "Benachrichtigungen erlauben" under the card's own heading, for one - or they stay as they are and fold. Which? |
 
 ## Measurements reading cannot make
 
