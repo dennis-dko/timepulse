@@ -185,7 +185,7 @@
   "change.openid": "Anmeldeanbieter geändert",
   "change.operational": "Betrieb und Grenzen geändert",
   "change.push": "Push-Benachrichtigungen {1}geschaltet",
-  "change.restart": "Anwendung neu gestartet",
+  "change.restart": "Neustart angefordert",
   "change.roleCreated": "Rolle {0} angelegt",
   "change.roleDeleted": "Rolle {0} gelöscht",
   "change.roleUpdated": "Rolle {0} geändert",
