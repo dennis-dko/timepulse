@@ -19,7 +19,7 @@
 * **Commit Messages:** Explain **why**, not *what*.
   * **Subject:** a conventional prefix and one plain sentence (`fix: ...`, `feat: ...`, `docs: ...`, `refactor: ...`). This repository uses those prefixes throughout its history; keep them.
   * **Body:** prose explaining the problem, what had to survive the change, and **what was verified rather than assumed** ("measured on the rendered page rather than guessed at", "the importer never sends one - checked, not assumed"). Not a changelog. A commit that fixes a bug says which test failed against the unfixed code.
-  * Keep the `Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>` trailer.
+  * End with the `Co-Authored-By:` trailer naming the model that did the work, as the session's attribution instruction spells it - `Claude Opus 5.5 <noreply@anthropic.com>`, for one. `main` carries several spellings, each true of its own commit, and that is the rule rather than drift from it: one spelling for every commit would credit some of them to a model that did not write them.
 * **Line endings are decided by `.gitattributes`, not by anyone's `core.autocrlf`.** Load-bearing here, not cosmetic, and the file says why for each rule:
   * `*.sh`, `*.ldif`, `*.conf`, `*.template`, `Dockerfile*`, `*.yml`/`*.yaml` are pinned to LF because they are read by Linux inside a container, where a stray carriage return is not whitespace — a shell script fails as `bad interpreter: /bin/sh^M`, and an LDIF imports as empty, which looks exactly like a wrong base DN.
   * `*.env` and the two `.env*.example` files are read by GoFr's parser rather than by a shell, so `LOG_LEVEL=INFO` would become `INFO\r`.
