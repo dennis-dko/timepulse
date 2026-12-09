@@ -30,8 +30,11 @@ const (
 	// half-hour entries are different installations to support.
 	MetricHoursBooked = "timepulse_timesheet_hours_booked"
 
-	// MetricSignInFailures counts refused sign-ins, labelled "reason" with a
-	// fixed handful of values.
+	// MetricSignInFailures counts refused sign-ins with a password or a ticket,
+	// labelled "reason" with a fixed handful of values - the two ways in that end
+	// in what somebody typed or in a directory's answer. A passkey and a token
+	// cannot be guessed, and a provider refuses for itself, so those sign-ins are
+	// not counted here.
 	MetricSignInFailures = "timepulse_signin_failures_total"
 
 	// MetricDirectoryAccounts counts what a synchronisation did, labelled

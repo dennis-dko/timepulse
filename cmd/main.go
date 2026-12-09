@@ -1319,7 +1319,7 @@ func registerBusinessMetrics(app *gofr.App) {
 		0.25, 0.5, 1, 2, 4, 6, 8, 10, 12, 24)
 
 	m.NewCounter(appservice.MetricSignInFailures,
-		"Refused sign-ins, by reason.")
+		"Refused sign-ins with a password or a Kerberos ticket, by reason.")
 	m.NewCounter(appservice.MetricDirectoryAccounts,
 		"Accounts the directory synchronisation created or deleted.")
 	m.NewCounter(appservice.MetricDirectoryRuns,
