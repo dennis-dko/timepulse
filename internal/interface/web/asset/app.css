@@ -1253,9 +1253,7 @@ button.danger:not(.link) {
    letter without an empty line kept free for it - which it was under the
    button, and which put the fold 44 pixels under the button the eye measures
    from. On a telephone a long one goes under the button rather than squeezing
-   it. */
-#form-quick .form-actions { flex-wrap: wrap; }
-
+   it, as the row of a form's buttons wraps. */
 .quick-preview { flex: 1 1 12em; margin: 0; min-width: 0; }
 
 /* What keeps a line from being booked, in the text's own colour and weight: it
@@ -1872,8 +1870,12 @@ tbody tr.clickable:focus-visible {
   outline-offset: -2px;
 }
 
-/* Submit and cancel on one line, cancel reading as secondary. */
-.form-actions { align-items: center; display: flex; gap: var(--button-space); }
+/* Submit and cancel on one line, cancel reading as secondary - and what does not
+   fit on the next, as in every other row of buttons. Held on one line, the three
+   buttons of a correction squeezed "Save as template" onto three lines on a
+   telephone and pushed "cancel editing" past the window, which then scrolled
+   sideways under it. */
+.form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--button-space); }
 
 /* A file input, out of sight. The browser draws its own control - a button and a
    line saying no file has been chosen - in its own language rather than the
