@@ -430,7 +430,7 @@ func dial(ctx context.Context, config model.LDAPConfig) (*ldap.Conn, error) {
 		return nil, fmt.Errorf("cannot reach %s: %w", address, err)
 	}
 
-	var link net.Conn = raw
+	link := raw
 
 	if config.UseTLS {
 		secured := tls.Client(raw, tlsConfig)
