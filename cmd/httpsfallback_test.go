@@ -55,7 +55,7 @@ func TestHTTPSThatCannotStartSaysSoInTheLineTheGuidesQuote(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			logger := &lineLogger{Logger: logging.NewMockLogger(logging.ERROR)}
 
-			if stop := startTLS(logger, "8000", c.cfg); stop != nil {
+			if stop := startTLS(logger, 8000, c.cfg); stop != nil {
 				_ = stop(context.Background())
 
 				t.Fatal("HTTPS that could not start was reported as started")

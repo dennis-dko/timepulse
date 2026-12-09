@@ -47,6 +47,10 @@ func PortInUse(ctx context.Context) error {
 
 // ServedPort is the port GoFr serves the application on, read the way GoFr reads
 // HTTP_PORT: a value that is missing, unreadable or not positive is its default.
+//
+// Everything that needs the port asks this rather than reading HTTP_PORT. A
+// reading of its own disagrees with GoFr on every value GoFr discards, and then
+// the installer listens, or the HTTPS front end proxies, where nothing is served.
 func ServedPort(p Provider) int {
 	return portOr(p.Get("HTTP_PORT"), defaultHTTPPort)
 }

@@ -184,7 +184,7 @@ func InstallerSettings() Installer {
 	cfg := gofrConfig()
 
 	return Installer{
-		HTTPPort:   valueOr(cfg, "HTTP_PORT", "8000"),
+		HTTPPort:   strconv.Itoa(ServedPort(cfg)),
 		SetupToken: strings.TrimSpace(cfg.Get("SETUP_TOKEN")),
 		Prefill: Datasource{
 			Dialect: strings.TrimSpace(cfg.Get("DB_DIALECT")),
@@ -195,14 +195,6 @@ func InstallerSettings() Installer {
 			SSLMode: strings.TrimSpace(cfg.Get("DB_SSL_MODE")),
 		},
 	}
-}
-
-func valueOr(cfg Provider, key, fallback string) string {
-	if value := strings.TrimSpace(cfg.Get(key)); value != "" {
-		return value
-	}
-
-	return fallback
 }
 
 // gofrConfig reads the .env layering the way GoFr will, with a logger that

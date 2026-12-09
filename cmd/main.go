@@ -1239,7 +1239,7 @@ func main() {
 	// review path it fed: an entry has no state any more, and there is nobody to
 	// submit it to.
 
-	if stop := startTLS(app.Logger(), app.Config.GetOrDefault("HTTP_PORT", "8000"), cfg); stop != nil {
+	if stop := startTLS(app.Logger(), appconfig.ServedPort(app.Config), cfg); stop != nil {
 		httpsFrontEnd.Store(true)
 
 		defer func() {
@@ -1336,7 +1336,7 @@ const tlsShutdownGrace = 10 * time.Second
 // fatal: the process carries on over plain HTTP, and every way it can fail -
 // no way to a certificate among them, which tlsserver.Start refuses itself - is
 // reported in the one line the guides quote.
-func startTLS(logger logging.Logger, backendPort string, cfg appconfig.Config) func(context.Context) error {
+func startTLS(logger logging.Logger, backendPort int, cfg appconfig.Config) func(context.Context) error {
 	if !cfg.TLSEnabled {
 		logger.Warn(
 			"TLS_ENABLED is false: traffic is served over plain HTTP. " +
@@ -1351,7 +1351,7 @@ func startTLS(logger logging.Logger, backendPort string, cfg appconfig.Config) f
 		CacheDir:  cfg.TLSCacheDir,
 		HTTPSPort: cfg.TLSPort,
 		HTTPPort:  cfg.HTTPPort,
-		Backend:   "127.0.0.1:" + backendPort,
+		Backend:   fmt.Sprintf("127.0.0.1:%d", backendPort),
 		Staging:   cfg.TLSStaging,
 		CertFile:  cfg.TLSCertFile,
 		KeyFile:   cfg.TLSKeyFile,
