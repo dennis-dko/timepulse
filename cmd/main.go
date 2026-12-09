@@ -954,18 +954,12 @@ func main() {
 	//
 	// A second listener for the same signals GoFr handles. signal.Notify supports
 	// that, and the alternative is reaching into how GoFr shuts down.
-	//
-	// It ends a scheduled directory run as well, for the same kind of reason: GoFr
-	// gives a job a context nothing cancels. See scheduledSync.
-	stopping, stopped := context.WithCancel(context.Background())
-
 	go func() {
 		signals := make(chan os.Signal, 1)
 		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 
 		<-signals
 		hub.Close()
-		stopped()
 	}()
 
 	// Outermost, because everything after it is written for traffic that arrived
@@ -1236,7 +1230,7 @@ func main() {
 	if cfg.LDAPSyncSchedule != "" {
 		app.Logger().Infof("directory reconciliation scheduled at %q", cfg.LDAPSyncSchedule)
 
-		app.AddCronJob(cfg.LDAPSyncSchedule, "ldap-sync", scheduledSync(stopping, ldapSync, app.Metrics()))
+		app.AddCronJob(cfg.LDAPSyncSchedule, "ldap-sync", scheduledSync(ldapSync, app.Metrics()))
 	}
 
 	// The nightly sweep that moved stale open entries to submitted is gone with the
