@@ -29,7 +29,7 @@ import (
 func PortInUse(ctx context.Context) error {
 	p := gofrConfig()
 
-	served := portOr(p.Get("HTTP_PORT"), defaultHTTPPort)
+	served := ServedPort(p)
 	if answers(ctx, served) {
 		return fmt.Errorf("port %d, where the application is served, is already in use", served)
 	}
@@ -43,6 +43,12 @@ func PortInUse(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// ServedPort is the port GoFr serves the application on, read the way GoFr reads
+// HTTP_PORT: a value that is missing, unreadable or not positive is its default.
+func ServedPort(p Provider) int {
+	return portOr(p.Get("HTTP_PORT"), defaultHTTPPort)
 }
 
 // defaultHTTPPort and defaultMetricPort are GoFr's own defaults, which it
