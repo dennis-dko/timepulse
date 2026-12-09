@@ -480,8 +480,11 @@ those browsers out, and tells the ones that stored it to forget it:
 openssl req -x509 -newkey rsa:2048 -nodes -days 825   -keyout privkey.pem -out fullchain.pem   -subj "/CN=timepulse.intern"   -addext "subjectAltName=DNS:timepulse.intern"
 ```
 
-A certificate that cannot be read stops the start rather than being discovered by
-the first visitor. One renewed in place is served within a minute, without a
+A certificate that cannot be read is found at the start rather than by the first
+visitor, and it stops HTTPS, not the process: the log says
+`could not start HTTPS: cannot read the certificate and key …; continuing without HTTPS`,
+and the installation carries on over plain HTTP, as it does for a port it cannot
+bind. One renewed in place is served within a minute, without a
 restart: the files are looked at again from the next connection, and a pair that
 does not load yet - a certificate written before its key - leaves the one in hand
 in service until it does, saying so if it stays that way. `TLS_ENABLED` with
@@ -680,6 +683,14 @@ holds an installation is started on as it is. The compose files here create the
 database themselves, through the official image's `POSTGRES_DB` and
 `MYSQL_DATABASE` — which is the same act, done by the container instead of by
 you.
+
+**How long it waits for the database.** The start's own check gives up after
+eight seconds, whatever the server does. The connections GoFr opens afterwards
+carry no such bound unless `DB_CONNECT_TIMEOUT` sets one, in whole seconds, and
+it ships unset: a database that takes connections and then stops answering
+holds every request that needs a new one - on PostgreSQL for as long as the
+server stays silent, because lib/pq takes no deadline from the request. Set it
+where the database is reached over a network that can drop it.
 
 ## First start
 
@@ -1532,6 +1543,18 @@ A restore refuses a database that already holds an account. It is one
 transaction, so a backup that fails part of the way leaves the database as the
 migrations made it - and the connection the installer saved is removed again, so
 the next start serves the installer and it can be tried once more.
+
+That needs the process to see the failure. A restore killed without a word -
+SIGKILL, the kernel out of memory, the power going - leaves the connection
+where it was, and the next start comes up as a new installation on that
+database, with the built-in administrator in it and nothing of the backup. To
+try again, drop and recreate the database, which now holds an account a restore
+refuses; remove `configs/datasource.json` where the installer wrote one that
+outlived the process - under Compose the connection comes from `.env`, so there
+is none - and start so that the installer is served, as in step 1. A Ctrl+C, or
+a stop that leaves the process time to end, is a failure like any other: it
+stops the restore, which is rolled back and said. Docker leaves ten seconds
+before it kills.
 
 ### Backing up from outside
 
