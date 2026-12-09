@@ -71,6 +71,18 @@ type RestartHandler struct {
 	// misses that gap reports success without anything having happened. A value
 	// that is different afterwards is the only honest signal.
 	startedAt time.Time
+
+	// directory is the directory synchronisation; see WithDirectorySync.
+	directory runHolder
+
+	// replace replaces the process: restart.Now, or in a test a stand-in, where
+	// replacing the process would replace the test.
+	replace func() error
+}
+
+// runHolder is as much of the directory synchronisation as a restart asks of it.
+type runHolder interface {
+	HoldOff() (release func(), held bool)
 }
 
 // NewRestartHandler creates the handler.
@@ -90,7 +102,26 @@ func NewRestartHandler(
 		liveLogLevel: liveLogLevel,
 		fromFile:     fromFile,
 		startedAt:    time.Now(),
+		replace:      restart.Now,
 	}
+}
+
+// WithDirectorySync attaches the directory synchronisation, whose runs a restart
+// must not cut off.
+func (h *RestartHandler) WithDirectorySync(runs runHolder) *RestartHandler {
+	h.directory = runs
+
+	return h
+}
+
+// holdTheDirectory holds the directory's runs off for a restart, or reports one
+// under way. With no synchronisation attached there is nothing to hold.
+func (h *RestartHandler) holdTheDirectory() (release func(), held bool) {
+	if h.directory == nil {
+		return func() {}, true
+	}
+
+	return h.directory.HoldOff()
 }
 
 // WithMigrationChain attaches what this binary's migrations say about a
@@ -504,6 +535,15 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 			WithCode("restartUnsupported"))
 	}
 
+	// Last, because only a restart that goes ahead may hold the directory's runs
+	// off: from here until the process is gone none starts, and one under way
+	// is not cut off - see HoldOff for what a run cut off leaves behind.
+	release, held := h.holdTheDirectory()
+	if !held {
+		return nil, toHTTPError(apperror.Conflictf("a directory synchronisation is under way; nothing was " +
+			"restarted - restart once it has finished").WithCode("restartDuringSync"))
+	}
+
 	logger := c.Logger
 
 	go func() {
@@ -515,7 +555,8 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 		// was running - so this is a message rather than an exit: the
 		// installation is still up, and whoever pressed the button needs to know
 		// their change has not been applied.
-		if err := restart.Now(); err != nil {
+		if err := h.replace(); err != nil {
+			release()
 			logger.Errorf("the restart failed and the application is still running the "+
 				"settings it started with: %v", err)
 		}

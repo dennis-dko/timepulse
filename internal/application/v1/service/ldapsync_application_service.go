@@ -214,6 +214,22 @@ func (s *LDAPSyncService) Runs(ctx context.Context, limit int) ([]*model.Directo
 	return s.runs.Latest(ctx, limit)
 }
 
+// HoldOff keeps every run that changes anything from starting until release is
+// called, for whatever is about to replace the process, and holds nothing while
+// a run is under way.
+//
+// A run's purges stay done, each in its own transaction, while the lines naming
+// the accounts and the record of the run are written only once it returns - so
+// a process replaced under a run leaves people's hours deleted and named
+// nowhere. A preview changes nothing and is not held off.
+func (s *LDAPSyncService) HoldOff() (release func(), held bool) {
+	if !s.running.TryLock() {
+		return nil, false
+	}
+
+	return sync.OnceFunc(s.running.Unlock), true
+}
+
 // run is the body Sync, SyncAsConfirmed and Preview share; dryRun decides
 // whether the deletions are carried out or only reported, and approve, when
 // given, is a last guard that may refuse the run once its candidates are known.
