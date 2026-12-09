@@ -187,8 +187,10 @@ func (h *WorkbookHandler) Import(c *gofr.Context) (any, error) {
 	}
 
 	// With enforcement off there is no caller to restrict, which is the same
-	// reading every other handler takes. With it on, the answer is now always no:
-	// booking time in another person's name was the last thing the manager could do.
+	// reading every other handler takes. With it on, every row has to be the
+	// importer's own. A manager books for an account assigned to them through the
+	// form, one entry at a time and as that account; the import was left as it was
+	// when managers came back, so no team right carries it.
 	mayWriteAll := !h.authz.Enabled()
 
 	plan, err := h.workbook.Plan(c, rows, problems, principal.User, mayWriteAll, sent.choice)
