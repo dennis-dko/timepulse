@@ -51,6 +51,11 @@ func (r *UserRepository) PurgeUser(ctx context.Context, userID uint) error {
 			{"running timers", "DELETE FROM running_timers WHERE user_id = ?"},
 			// Before the entries, which the history points at.
 			{"entry revisions", "DELETE FROM timesheet_revisions WHERE user_id = ?"},
+			// And the history of an entry moved here from another account, which the
+			// correction that moved it kept under the account it came from: the entry
+			// goes below, and what points at it has to go first.
+			{"history of entries moved here", "DELETE FROM timesheet_revisions WHERE timesheet_id IN " +
+				"(SELECT id FROM timesheets WHERE user_id = ?)"},
 			{"time entries", "DELETE FROM timesheets WHERE user_id = ?"},
 			// Only private projects go. A shared project has no owner and belongs
 			// to the installation, not to the person who happened to create it.
