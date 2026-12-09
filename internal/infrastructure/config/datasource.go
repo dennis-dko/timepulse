@@ -468,8 +468,13 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 			sslMode = "disable"
 		}
 
-		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
-			ds.Host, port, ds.User, ds.Password, ds.Name, sslMode), nil
+		// connect_timeout, which GoFr's string does not carry, because it is the
+		// only bound lib/pq puts on connecting: its Driver has no OpenConnector, so
+		// database/sql connects through it without the probe's context, and the
+		// handshake has no deadline but this one. Without it a server that takes
+		// the connection and never answers held the probe for as long as it liked.
+		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
+			ds.Host, port, ds.User, ds.Password, ds.Name, sslMode, int(testTimeout/time.Second)), nil
 	case "mysql":
 		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
 			ds.User, ds.Password, ds.Host, port, ds.Name)
