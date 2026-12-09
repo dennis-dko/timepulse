@@ -684,6 +684,14 @@ database themselves, through the official image's `POSTGRES_DB` and
 `MYSQL_DATABASE` — which is the same act, done by the container instead of by
 you.
 
+**How long it waits for the database.** The start's own check gives up after
+eight seconds, whatever the server does. The connections GoFr opens afterwards
+carry no such bound unless `DB_CONNECT_TIMEOUT` sets one, in whole seconds, and
+it ships unset: a database that takes connections and then stops answering
+holds every request that needs a new one - on PostgreSQL for as long as the
+server stays silent, because lib/pq takes no deadline from the request. Set it
+where the database is reached over a network that can drop it.
+
 ## First start
 
 ```text
