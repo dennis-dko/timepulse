@@ -343,7 +343,7 @@ func ProbeDatasource(ctx context.Context, ds Datasource) error {
 // -shm after it, so anybody with an account on the machine could copy it while
 // the file naming a server's password is written 0600. An empty file is a
 // database the driver opens as new, and the two beside it take its mode - both
-// measured with modernc.org/sqlite v1.63.0. Made before the driver opens it
+// measured with modernc.org/sqlite v1.64.0. Made before the driver opens it
 // rather than tightened afterwards, because whoever opens a file in between
 // keeps reading it however its mode changes later.
 func openDatabase(ds Datasource) (*sql.DB, error) {

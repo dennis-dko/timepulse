@@ -349,7 +349,7 @@ func TestTheDirectoryHoldingThePasswordIsNotOpenToOthers(t *testing.T) {
 //
 // On SQLite the file is the installation - every account, every password hash,
 // every recorded hour - and the driver made it 0644: measured with
-// modernc.org/sqlite v1.63.0 under the usual umask of 022, its -wal and -shm
+// modernc.org/sqlite v1.64.0 under the usual umask of 022, its -wal and -shm
 // alike, so anybody with an account on the machine could copy the whole of it
 // while the configuration beside it was kept from them. The probe every start
 // makes before GoFr opens the database is what brings a new file into being.
