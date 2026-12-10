@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/timepulse/internal/application/v1/common"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
@@ -41,6 +42,10 @@ type LDAPRequest struct {
 	// empty for manual only. Unlike the rest of this payload it applies at the
 	// next start.
 	SyncSchedule string `json:"syncSchedule"`
+
+	// Version is what the card was filled with, sent back with a save; see
+	// SettingsHandler.saving.
+	Version string `json:"version"`
 }
 
 // LDAPResponse is the stored configuration without the password.
@@ -77,9 +82,23 @@ func (h *SettingsHandler) SaveLDAP(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	config, err := h.bindLDAP(c)
+	// Held from before the binding, which keeps the stored password where none is
+	// sent: kept from a read before the lock, it could be one replaced since.
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	config, version, err := h.bindLDAP(c)
 	if err != nil {
 		return nil, err
+	}
+
+	current, err := h.settings.LDAP(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(version, ldapVersion(current)); err != nil {
+		return nil, toHTTPError(err)
 	}
 
 	if err := h.requireAdminForSchedule(c, config); err != nil {
@@ -104,7 +123,7 @@ func (h *SettingsHandler) TestLDAP(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	config, err := h.bindLDAP(c)
+	config, _, err := h.bindLDAP(c)
 	if err != nil {
 		return nil, err
 	}
@@ -134,13 +153,13 @@ func (h *SettingsHandler) TestLDAP(c *gofr.Context) (any, error) {
 
 // bindLDAP reads the payload, keeping the stored password when the client
 // sends none back.
-func (h *SettingsHandler) bindLDAP(c *gofr.Context) (model.LDAPConfig, error) {
+func (h *SettingsHandler) bindLDAP(c *gofr.Context) (config model.LDAPConfig, version string, err error) {
 	var req LDAPRequest
 	if err := bind(c, &req); err != nil {
-		return model.LDAPConfig{}, toHTTPError(err)
+		return model.LDAPConfig{}, "", toHTTPError(err)
 	}
 
-	config := model.LDAPConfig{
+	config = model.LDAPConfig{
 		Enabled:        req.Enabled,
 		Host:           req.Host,
 		Port:           req.Port,
@@ -161,13 +180,13 @@ func (h *SettingsHandler) bindLDAP(c *gofr.Context) (model.LDAPConfig, error) {
 	if config.BindPassword == "" {
 		stored, err := h.settings.LDAP(c)
 		if err != nil {
-			return model.LDAPConfig{}, toHTTPError(err)
+			return model.LDAPConfig{}, "", toHTTPError(err)
 		}
 
 		config.BindPassword = stored.BindPassword
 	}
 
-	return config, nil
+	return config, req.Version, nil
 }
 
 // requireAdminForSchedule keeps the automatic directory run with the account that
@@ -224,6 +243,7 @@ func newLDAPResponse(c model.LDAPConfig) LDAPResponse {
 			IDAttribute:    c.IDAttribute,
 			DefaultRole:    c.DefaultRole,
 			SyncSchedule:   c.SyncSchedule,
+			Version:        ldapVersion(c),
 		},
 		HasPassword: c.BindPassword != "",
 	}
@@ -236,4 +256,13 @@ func (h *SettingsHandler) ldapResponse(config model.LDAPConfig) LDAPResponse {
 	resp.FileSyncSchedule = h.fileSchedule
 
 	return resp
+}
+
+// ldapVersion is the directory card's version: the password in it only as
+// whether there is one, as the card is shown it.
+func ldapVersion(config model.LDAPConfig) string {
+	shown := config
+	shown.BindPassword = ""
+
+	return common.Version(shown, config.BindPassword != "")
 }

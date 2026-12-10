@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/timepulse/internal/application/v1/common"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
 )
@@ -32,6 +33,10 @@ type TelemetryResponse struct {
 	// the trace exporter at start-up, so nothing but the log level can take
 	// effect sooner.
 	RestartRequired bool `json:"restartRequired"`
+
+	// Version is what the card sends back with a save; see SettingsHandler.saving.
+	// Of what is configured alone, which is all the card changes.
+	Version string `json:"version"`
 }
 
 // ActiveTelemetry is the telemetry in force in this process, on the wire.
@@ -73,6 +78,7 @@ func (h *SettingsHandler) Telemetry(c *gofr.Context) (any, error) {
 
 	return TelemetryResponse{
 		Configured: configured,
+		Version:    common.Version(configured),
 		Active:     h.active(),
 		File:       newActiveTelemetry(h.fileTelemetry),
 	}, nil
@@ -90,12 +96,29 @@ func (h *SettingsHandler) SaveTelemetry(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	var req model.Telemetry
+	var req struct {
+		model.Telemetry
+
+		Version string `json:"version"`
+	}
+
 	if err := bind(c, &req); err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	if err := h.settings.SaveTelemetry(c, req); err != nil {
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.settings.Telemetry(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.Version, common.Version(current)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := h.settings.SaveTelemetry(c, req.Telemetry); err != nil {
 		return nil, toHTTPError(err)
 	}
 
@@ -122,6 +145,7 @@ func (h *SettingsHandler) SaveTelemetry(c *gofr.Context) (any, error) {
 
 	return TelemetryResponse{
 		Configured: stored,
+		Version:    common.Version(stored),
 		Active:     h.active(),
 		File:       newActiveTelemetry(h.fileTelemetry),
 

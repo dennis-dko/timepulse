@@ -1639,10 +1639,13 @@
           "settings"
         ],
         "summary": "Set the operational limits",
-        "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only.",
+        "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1744,10 +1747,13 @@
           "settings"
         ],
         "summary": "Set the logging, metrics and tracing settings; applied on the next restart",
-        "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only.",
+        "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1784,9 +1790,13 @@
           "settings"
         ],
         "summary": "Save the LDAP configuration; takes effect immediately",
+        "description": "An empty bindPassword keeps the stored one. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1809,10 +1819,13 @@
           "settings"
         ],
         "summary": "Configure the provider people sign in through",
-        "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in.",
+        "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "The stored provider, as GET answers"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -3217,7 +3230,7 @@
           "settings"
         ],
         "summary": "Turn maintenance mode on or off",
-        "description": "While it is on, everything but signing in and the settings themselves is refused, so an administrator cannot lock themselves out of turning it off again.",
+        "description": "While it is on, everything but signing in and the settings themselves is refused, so an administrator cannot lock themselves out of turning it off again. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3231,6 +3244,10 @@
                   "message": {
                     "type": "string",
                     "description": "Shown on the sign-in screen."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the card was read with, from GET /maintenance."
                   }
                 }
               }
@@ -3240,6 +3257,9 @@
         "responses": {
           "200": {
             "description": "The state as it now stands"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -3634,7 +3654,7 @@
           "settings"
         ],
         "summary": "Save when backups are made",
-        "description": "A five-field cron expression read in the installation’s timezone - empty makes no backup on its own - and how many backups are kept. A schedule the scheduler could not read is refused rather than stored. Answers with the whole card. Recorded in the administration log.",
+        "description": "A five-field cron expression read in the installation’s timezone - empty makes no backup on its own - and how many backups are kept. A schedule the scheduler could not read is refused rather than stored. Answers with the whole card. Recorded in the administration log. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3707,6 +3727,9 @@
           },
           "400": {
             "description": "A schedule that would never run, or a number outside 1 to 365"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
