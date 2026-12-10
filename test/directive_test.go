@@ -100,9 +100,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "VisibleTo(",
 		},
 		{
-			reference: "timesheet_application_service.go:366",
+			reference: "timesheet_application_service.go:388",
 			resolved:  "internal/application/v1/service/timesheet_application_service.go",
-			line:      366,
+			line:      388,
 			contains:  "VisibleTo(",
 		},
 	}

@@ -522,9 +522,12 @@ func (s *WorkbookService) Apply(ctx context.Context, plan *ImportPlan) (int, err
 		})
 	}
 
-	// One transaction, so a connection lost half way through leaves the database
-	// as it was rather than describing a file nobody has.
-	if err := s.timesheets.SaveMany(ctx, entries); err != nil {
+	// The plan was checked against the days as they stood when it was made, in a
+	// step of its own, and a booking can have landed on one of them since. So the
+	// daily limit is asked again under the gate the bookings take, for every day
+	// of every account the file writes, and the file is written whole or not at
+	// all.
+	if err := s.writeWithinTheDailyLimit(ctx, entries); err != nil {
 		return 0, err
 	}
 
@@ -536,6 +539,41 @@ func (s *WorkbookService) Apply(ctx context.Context, plan *ImportPlan) (int, err
 	}
 
 	return len(entries), nil
+}
+
+// writeWithinTheDailyLimit writes entries in one transaction once every day
+// they land on still has room for them, holding the accounts' booking gates
+// from the check to the write.
+func (s *WorkbookService) writeWithinTheDailyLimit(ctx context.Context, entries []*model.Timesheet) error {
+	type accountDay struct {
+		userID uint
+		day    time.Time
+	}
+
+	hours := map[accountDay]float64{}
+	accounts := make([]uint, 0, len(entries))
+
+	for _, entry := range entries {
+		hours[accountDay{entry.UserID, model.CalendarDay(entry.Date)}] += entry.DurationHours
+		accounts = append(accounts, entry.UserID)
+	}
+
+	leave, err := s.entries.bookings.enterAll(ctx, accounts)
+	if err != nil {
+		return err
+	}
+
+	defer leave()
+
+	for at, total := range hours {
+		if err := s.entries.checkDailyBudget(ctx, at.userID, at.day, total, 0); err != nil {
+			return err
+		}
+	}
+
+	// One transaction, so a connection lost half way through leaves the database
+	// as it was rather than describing a file nobody has.
+	return s.timesheets.SaveMany(ctx, entries)
 }
 
 // descriptionOrNil keeps an empty description out of the column, so a row with

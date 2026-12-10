@@ -62,6 +62,14 @@ func (s *TimesheetApplicationService) CopyWeek(
 		return nil, err
 	}
 
+	// From the week read to the copies written; see bookings.
+	leave, err := s.bookings.enter(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	from, to = model.CalendarDay(from), model.CalendarDay(to)
 
 	source, err := s.weekOf(ctx, userID, from)
