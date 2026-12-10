@@ -8,7 +8,8 @@ import (
 
 // accountGates lets one operation at a time through for each account, and any
 // number at once for different accounts. Each use says what it keeps apart and
-// why; see TimerService.clocks and TimesheetApplicationService.bookings.
+// why; see TimerService.clocks, TimesheetApplicationService.bookings and
+// ProjectApplicationService.owners.
 //
 // In the process rather than in the database, as the directory run's, the
 // backup's and the install's locks are: one process serves an installation.

@@ -37,6 +37,13 @@ type ProjectApplicationService struct {
 	// timers is only for the deletion path: a project somebody is timing against
 	// cannot be removed. See DeleteProject.
 	timers repository.TimerRepository
+
+	// owners lets one creation or change of an owner's projects through at a
+	// time, from the projects as they stand to the write. Two creations of one
+	// name at once each found it free without the other and both were written,
+	// and a change read before another had landed wrote back what that one had
+	// just changed.
+	owners accountGates
 }
 
 // NewProjectApplicationService needs the time entries and the running clocks
@@ -102,6 +109,13 @@ func (s *ProjectApplicationService) CreateProject(
 	if err := validateProject(cmd.Name, status, cmd.Description, startDate, cmd.EndDate); err != nil {
 		return nil, err
 	}
+
+	leave, err := s.owners.enter(ctx, ownerKey(cmd.OwnerID))
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
 
 	if err := s.requireAFreeName(ctx, cmd.OwnerID, cmd.Name, 0); err != nil {
 		return nil, err
@@ -239,6 +253,17 @@ func (s *ProjectApplicationService) requireAFreeName(ctx context.Context, ownerI
 	return nil
 }
 
+// ownerKey is the gate an owner's projects pass through: the owner's id, and
+// zero for a project nobody owns, which is every project while enforcement is
+// switched off.
+func ownerKey(ownerID *uint) uint {
+	if ownerID == nil {
+		return 0
+	}
+
+	return *ownerID
+}
+
 // UpdateProject processes the command to update a project
 func (s *ProjectApplicationService) UpdateProject(
 	ctx context.Context,
@@ -254,6 +279,21 @@ func (s *ProjectApplicationService) UpdateProject(
 	}
 
 	if err := domainservice.RequireVisible(existingProject, cmd.ActorID); err != nil {
+		return nil, err
+	}
+
+	leave, err := s.owners.enter(ctx, ownerKey(existingProject.OwnerID))
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
+	// Read again inside the gate, because what is written is this copy with the
+	// command's fields on it: one read before a change that landed while this
+	// waited would write that change back.
+	existingProject, err = s.projectRepository.GetByID(ctx, cmd.ID)
+	if err != nil {
 		return nil, err
 	}
 
