@@ -56,12 +56,11 @@ func (s *UserDomainService) AssignRoleToUser(
 
 	user.RoleID = role.ID
 
-	updatedUser, err := s.userRepository.Update(ctx, user)
-	if err != nil {
+	if err := s.userRepository.SetRole(ctx, user); err != nil {
 		return nil, err
 	}
 
-	return updatedUser, nil
+	return s.userRepository.GetByID(ctx, userID)
 }
 
 // SetAccess decides whether an account may be used: in use, deactivated until

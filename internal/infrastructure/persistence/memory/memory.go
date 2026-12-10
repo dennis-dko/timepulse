@@ -86,6 +86,20 @@ func (s *store[T]) update(id uint, item *T) (*T, error) {
 	return &out, nil
 }
 
+// change applies apply to the stored item while holding the lock, so two
+// changes at once each keep the other's.
+func (s *store[T]) change(id uint, apply func(*T) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	item, ok := s.items[id]
+	if !ok {
+		return apperror.NotFound(s.entity, strconv.FormatUint(uint64(id), 10))
+	}
+
+	return apply(item)
+}
+
 func (s *store[T]) delete(id uint) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

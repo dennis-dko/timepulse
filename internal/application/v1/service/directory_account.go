@@ -196,7 +196,11 @@ func (s *SessionService) reconcileExternal(
 		return existing, nil
 	}
 
-	return s.users.Update(ctx, existing)
+	if err := s.users.SetDirectoryEntry(ctx, existing); err != nil {
+		return nil, err
+	}
+
+	return s.users.GetByID(ctx, existing.ID)
 }
 
 // reachesOthers reports whether the account holds a right beyond its own work;

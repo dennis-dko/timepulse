@@ -120,117 +120,145 @@ func (r *UserRepository) GetAll(_ context.Context) ([]*model.User, error) {
 	return users, nil
 }
 
-func (r *UserRepository) Update(_ context.Context, user *model.User) (*model.User, error) {
-	current, err := r.store.get(user.ID)
-	if err != nil {
-		return nil, err
+// SetIdentity changes the stored account under the store's lock, as every
+// writer below does, rather than storing back a changed copy. A copy read
+// before another writer's change puts that change back, which is what the SQL
+// repository's one-statement writers prevent - and the tests driving the
+// services through this store would pass while that one lost it.
+func (r *UserRepository) SetIdentity(_ context.Context, user *model.User) error {
+	return r.store.change(user.ID, func(current *model.User) error {
+		if r.emailTakenBy(user.ID, user.Email) {
+			return emailTaken(user.Email)
+		}
+
+		current.Name, current.Email = user.Name, user.Email
+
+		return nil
+	})
+}
+
+func (r *UserRepository) SetRole(_ context.Context, user *model.User) error {
+	return r.store.change(user.ID, func(current *model.User) error {
+		current.RoleID = user.RoleID
+
+		return nil
+	})
+}
+
+func (r *UserRepository) SetPassword(_ context.Context, id uint, hash string, mustChange bool) error {
+	return r.store.change(id, func(current *model.User) error {
+		current.PasswordHash, current.MustChangePassword = hash, mustChange
+
+		return nil
+	})
+}
+
+func (r *UserRepository) SetWorkingTimes(_ context.Context, user *model.User) error {
+	return r.store.change(user.ID, func(current *model.User) error {
+		current.DailyTargetHours, current.MaxDailyHours = user.DailyTargetHours, user.MaxDailyHours
+		current.EveryDayCountsFrom = copyOf(user.EveryDayCountsFrom)
+
+		return nil
+	})
+}
+
+func (r *UserRepository) SetDirectoryEntry(_ context.Context, user *model.User) error {
+	return r.store.change(user.ID, func(current *model.User) error {
+		if r.emailTakenBy(user.ID, user.Email) {
+			return emailTaken(user.Email)
+		}
+
+		current.Name, current.Email = user.Name, user.Email
+		current.IsExternal, current.ExternalID = user.IsExternal, user.ExternalID
+		current.PasswordHash, current.MustChangePassword = user.PasswordHash, user.MustChangePassword
+
+		return nil
+	})
+}
+
+func (r *UserRepository) RestoreSystemUser(_ context.Context, id uint) error {
+	return r.store.change(id, func(current *model.User) error {
+		current.IsSystem, current.IsExternal, current.ExternalID = true, false, ""
+
+		return nil
+	})
+}
+
+// emailTakenBy reports whether an account other than id has the address, which
+// the SQL column's UNIQUE refuses. The caller holds the store's lock.
+func (r *UserRepository) emailTakenBy(id uint, email string) bool {
+	for otherID, other := range r.store.items {
+		if otherID != id && other.Email == email {
+			return true
+		}
 	}
 
-	// Whether the account may be used is SetAccess's alone, as in SQL: an update
-	// carrying a row read before a deactivation must not undo it.
-	next := *user
-	next.DeactivatedAt, next.LockedUntil = copyOf(current.DeactivatedAt), copyOf(current.LockedUntil)
-	next.DeactivatedByDirectory = current.DeactivatedByDirectory
+	return false
+}
 
-	updated, err := r.store.update(user.ID, &next)
-	if err != nil {
-		return nil, err
-	}
-
-	return r.withRoleName(updated), nil
+func emailTaken(email string) error {
+	return apperror.Conflictf("a user with email %q already exists", email).WithCode("emailTaken", email)
 }
 
 func (r *UserRepository) SetAccess(_ context.Context, user *model.User) error {
-	current, err := r.store.get(user.ID)
-	if err != nil {
-		return err
-	}
+	return r.store.change(user.ID, func(current *model.User) error {
+		current.DeactivatedAt, current.LockedUntil = copyOf(user.DeactivatedAt), copyOf(user.LockedUntil)
+		current.DeactivatedByDirectory = user.DeactivatedByDirectory
 
-	current.DeactivatedAt, current.LockedUntil = copyOf(user.DeactivatedAt), copyOf(user.LockedUntil)
-	current.DeactivatedByDirectory = user.DeactivatedByDirectory
-
-	_, err = r.store.update(user.ID, current)
-
-	return err
+		return nil
+	})
 }
 
-// SetPreference writes one field, which in memory means changing it on the stored
-// record rather than replacing the record.
-//
-// The distinction matters here as much as in SQL: the tests that drive the services
-// through this store are the ones that would otherwise pass while the real
-// repository loses a concurrent change.
 func (r *UserRepository) SetPreference(
 	_ context.Context,
 	id uint,
 	field repository.Preference,
 	value string,
 ) error {
-	current, err := r.store.get(id)
-	if err != nil {
-		return err
-	}
+	return r.store.change(id, func(current *model.User) error {
+		switch field {
+		case repository.PreferenceTourSeen:
+			current.TourSeen = value == "true"
+		case repository.PreferenceLanguage:
+			current.Language = value
+		case repository.PreferenceTimezone:
+			current.Timezone = value
+		case repository.PreferenceTheme:
+			current.Theme = value
+		case repository.PreferenceHolidayPlace:
+			current.HolidayPlace = value
+		case repository.PreferenceDashboard:
+			current.Dashboard = model.DashboardOf(value)
+		default:
+			return fmt.Errorf("unknown user preference %d", field)
+		}
 
-	switch field {
-	case repository.PreferenceTourSeen:
-		current.TourSeen = value == "true"
-	case repository.PreferenceLanguage:
-		current.Language = value
-	case repository.PreferenceTimezone:
-		current.Timezone = value
-	case repository.PreferenceTheme:
-		current.Theme = value
-	case repository.PreferenceHolidayPlace:
-		current.HolidayPlace = value
-	case repository.PreferenceDashboard:
-		current.Dashboard = model.DashboardOf(value)
-	default:
-		return fmt.Errorf("unknown user preference %d", field)
-	}
-
-	_, err = r.store.update(id, current)
-
-	return err
+		return nil
+	})
 }
 
-// SetTOTP writes the second factor's two fields, leaving the rest as they are.
 func (r *UserRepository) SetTOTP(_ context.Context, id uint, secret string, enabled bool) error {
-	current, err := r.store.get(id)
-	if err != nil {
-		return err
-	}
+	return r.store.change(id, func(current *model.User) error {
+		current.TOTPSecret, current.TOTPEnabled = secret, enabled
 
-	current.TOTPSecret, current.TOTPEnabled = secret, enabled
-
-	_, err = r.store.update(id, current)
-
-	return err
+		return nil
+	})
 }
 
 func (r *UserRepository) SetBalanceLimits(_ context.Context, id uint, upper, lower *float64) error {
-	current, err := r.store.get(id)
-	if err != nil {
-		return err
-	}
+	return r.store.change(id, func(current *model.User) error {
+		current.BalanceUpperLimit, current.BalanceLowerLimit = copyOf(upper), copyOf(lower)
 
-	current.BalanceUpperLimit, current.BalanceLowerLimit = copyOf(upper), copyOf(lower)
-
-	_, err = r.store.update(id, current)
-
-	return err
+		return nil
+	})
 }
 
 func (r *UserRepository) SetReminders(_ context.Context, id uint, skipUnbooked bool, timerAlertHours *int) error {
-	current, err := r.store.get(id)
-	if err != nil {
-		return err
-	}
+	return r.store.change(id, func(current *model.User) error {
+		current.SkipUnbookedReminder, current.TimerAlertHours = skipUnbooked, copyOf(timerAlertHours)
 
-	current.SkipUnbookedReminder, current.TimerAlertHours = skipUnbooked, copyOf(timerAlertHours)
-
-	_, err = r.store.update(id, current)
-
-	return err
+		return nil
+	})
 }
 
 // copyOf is a pointer to a copy, so a caller changing the value it passed in later

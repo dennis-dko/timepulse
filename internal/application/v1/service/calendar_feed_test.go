@@ -33,8 +33,7 @@ func newFeedFixture(t *testing.T) *feedFixture {
 		t.Fatalf("read the account: %v", err)
 	}
 
-	user.MustChangePassword = false
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetPassword(context.Background(), user.ID, user.PasswordHash, false); err != nil {
 		t.Fatalf("choose a password: %v", err)
 	}
 
@@ -212,7 +211,11 @@ func TestAFeedReadsNothingTheOwnerCouldNotReadThemselves(t *testing.T) {
 
 		apply(user)
 
-		if _, err := f.userRepo.Update(ctx, user); err != nil {
+		if err := f.userRepo.SetRole(ctx, user); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+
+		if err := f.userRepo.SetPassword(ctx, user.ID, user.PasswordHash, user.MustChangePassword); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
 	}

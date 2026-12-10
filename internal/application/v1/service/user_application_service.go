@@ -265,7 +265,19 @@ func (s *UserApplicationService) UpdateUser(
 		return nil, err
 	}
 
-	updatedUser, err := s.userRepository.Update(ctx, existingUser)
+	if cmd.Name != nil || cmd.Email != nil {
+		if err := s.userRepository.SetIdentity(ctx, existingUser); err != nil {
+			return nil, err
+		}
+	}
+
+	if cmd.Role != nil {
+		if err := s.userRepository.SetRole(ctx, existingUser); err != nil {
+			return nil, err
+		}
+	}
+
+	updatedUser, err := s.userRepository.GetByID(ctx, existingUser.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +327,11 @@ func (s *UserApplicationService) UpdateWorkingTimes(
 		return nil, err
 	}
 
-	updated, err := s.userRepository.Update(ctx, user)
+	if err := s.userRepository.SetWorkingTimes(ctx, user); err != nil {
+		return nil, err
+	}
+
+	updated, err := s.userRepository.GetByID(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}

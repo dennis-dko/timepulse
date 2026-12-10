@@ -101,7 +101,7 @@ func externalUser(t *testing.T, f *fixture, email string) uint {
 
 	user.IsExternal = true
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("mark external: %v", err)
 	}
 

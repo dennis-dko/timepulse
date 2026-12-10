@@ -155,31 +155,52 @@ func (r *UserRepository) GetAll(ctx context.Context) ([]*model.User, error) {
 	return users, nil
 }
 
-func (r *UserRepository) Update(ctx context.Context, user *model.User) (*model.User, error) {
-	secret, err := r.secrets.Seal(user.TOTPSecret)
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
+func (r *UserRepository) SetIdentity(ctx context.Context, user *model.User) error {
+	return r.set(ctx, user.Email, user.ID,
+		"UPDATE users SET name = ?, email = ? WHERE id = ?", user.Name, user.Email)
+}
 
-	found, err := r.update(ctx, "users",
-		"UPDATE users SET name = ?, email = ?, role_id = ?, password_hash = ?, "+
-			"must_change_password = ?, daily_target_hours = ?, max_daily_hours = ?, "+
-			"totp_secret = ?, totp_enabled = ?, language = ?, is_external = ?, "+
-			"external_id = ?, timezone = ?, tour_seen = ?, every_day_counts_from = ? WHERE id = ?",
-		user.ID,
-		user.Name, user.Email, user.RoleID, user.PasswordHash, user.MustChangePassword,
-		user.DailyTargetHours, user.MaxDailyHours,
-		secret, user.TOTPEnabled, user.Language, user.IsExternal,
-		user.ExternalID, user.Timezone, user.TourSeen, nullableDay(user.EveryDayCountsFrom), user.ID)
+func (r *UserRepository) SetRole(ctx context.Context, user *model.User) error {
+	return r.set(ctx, "", user.ID, "UPDATE users SET role_id = ? WHERE id = ?", user.RoleID)
+}
+
+func (r *UserRepository) SetPassword(ctx context.Context, id uint, hash string, mustChange bool) error {
+	return r.set(ctx, "", id,
+		"UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?", hash, mustChange)
+}
+
+func (r *UserRepository) SetWorkingTimes(ctx context.Context, user *model.User) error {
+	return r.set(ctx, "", user.ID,
+		"UPDATE users SET daily_target_hours = ?, max_daily_hours = ?, every_day_counts_from = ? WHERE id = ?",
+		user.DailyTargetHours, user.MaxDailyHours, nullableDay(user.EveryDayCountsFrom))
+}
+
+func (r *UserRepository) SetDirectoryEntry(ctx context.Context, user *model.User) error {
+	return r.set(ctx, user.Email, user.ID,
+		"UPDATE users SET name = ?, email = ?, is_external = ?, external_id = ?, "+
+			"password_hash = ?, must_change_password = ? WHERE id = ?",
+		user.Name, user.Email, user.IsExternal, user.ExternalID, user.PasswordHash, user.MustChangePassword)
+}
+
+func (r *UserRepository) RestoreSystemUser(ctx context.Context, id uint) error {
+	return r.set(ctx, "", id,
+		"UPDATE users SET is_system = ?, is_external = ?, external_id = '' WHERE id = ?", true, false)
+}
+
+// set runs one writer's statement, whose last placeholder is the account's id.
+// email is the address the statement writes, if it writes one, for naming it
+// when another account has it already.
+func (r *UserRepository) set(ctx context.Context, email string, id uint, query string, args ...any) error {
+	found, err := r.update(ctx, "users", query, id, append(args, id)...)
 	if err != nil {
-		return nil, translateUserErr(err, user.Email)
+		return translateUserErr(err, email)
 	}
 
 	if !found {
-		return nil, apperror.NotFound("user", strconv.FormatUint(uint64(user.ID), 10))
+		return apperror.NotFound("user", strconv.FormatUint(uint64(id), 10))
 	}
 
-	return r.GetByID(ctx, user.ID)
+	return nil
 }
 
 func (r *UserRepository) SetBalanceLimits(ctx context.Context, id uint, upper, lower *float64) error {

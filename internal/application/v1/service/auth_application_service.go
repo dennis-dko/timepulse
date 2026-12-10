@@ -207,13 +207,7 @@ func (s *AuthService) repairSystemUser(ctx context.Context, user *model.User) er
 		return nil
 	}
 
-	user.IsSystem = true
-	user.IsExternal = false
-	user.ExternalID = ""
-
-	_, err := s.users.Update(ctx, user)
-
-	return err
+	return s.users.RestoreSystemUser(ctx, user.ID)
 }
 
 // SystemUserOpensWithInitialPassword reports whether the built-in administrator
@@ -250,14 +244,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID uint, current, 
 		return passwordError(err)
 	}
 
-	user.PasswordHash = hash
-	user.MustChangePassword = false
-
-	if _, err := s.users.Update(ctx, user); err != nil {
-		return err
-	}
-
-	return nil
+	return s.users.SetPassword(ctx, user.ID, hash, false)
 }
 
 // SetPassword gives an account a password without asking for the one it had.
@@ -300,14 +287,7 @@ func (s *AuthService) SetPassword(ctx context.Context, userID uint, next string)
 		return passwordError(err)
 	}
 
-	user.PasswordHash = hash
-	user.MustChangePassword = true
-
-	if _, err := s.users.Update(ctx, user); err != nil {
-		return err
-	}
-
-	return nil
+	return s.users.SetPassword(ctx, user.ID, hash, true)
 }
 
 func normalizeEmail(email string) string {
