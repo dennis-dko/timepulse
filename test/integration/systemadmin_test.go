@@ -517,7 +517,10 @@ func TestOnlyTheBuiltInAdministratorSchedulesTheDirectoryRun(t *testing.T) {
 	}
 
 	// And the built-in administrator can do what the other was refused, so this is
-	// not simply a broken endpoint.
+	// not simply a broken endpoint. Without the version the card was read with,
+	// which the combined role's save above has replaced: what this asks is who may
+	// set a schedule, not whether the card changed since it was read.
+	delete(stored, "version")
 	admin.must(admin.api(http.MethodPut, "/settings/ldap", stored), http.StatusOK)
 
 	// Saving the connection again without touching the schedule still works: the

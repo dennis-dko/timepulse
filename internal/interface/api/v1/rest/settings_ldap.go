@@ -92,6 +92,13 @@ func (h *SettingsHandler) SaveLDAP(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
+	// What the caller may do before whether the card has changed: a schedule
+	// nobody but the built-in administrator may set is refused as that, whatever
+	// version it was sent with.
+	if err := h.requireAdminForSchedule(c, config); err != nil {
+		return nil, err
+	}
+
 	current, err := h.settings.LDAP(c)
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -99,10 +106,6 @@ func (h *SettingsHandler) SaveLDAP(c *gofr.Context) (any, error) {
 
 	if err := common.RequireUnchanged(version, ldapVersion(current)); err != nil {
 		return nil, toHTTPError(err)
-	}
-
-	if err := h.requireAdminForSchedule(c, config); err != nil {
-		return nil, err
 	}
 
 	if err := h.settings.SaveLDAP(c, config); err != nil {
