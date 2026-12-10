@@ -8905,8 +8905,11 @@ async function bookUnlessATwin(body) {
  * named field: what somebody typed comes back after a reload with the version it
  * was typed against, and is asked about rather than saved over what the reload
  * fetched.
+ *
+ * field names the version in the form, the change and the answer alike: version,
+ * but for the branding, whose answer's version is the application's.
  */
-async function putOpened(form, path, body) {
+async function putOpened(form, path, body, field = 'version') {
   const send = (sent) => api(path, { method: 'PUT', body: JSON.stringify(sent) });
 
   let answer;
@@ -8925,12 +8928,12 @@ async function putOpened(form, path, body) {
 
     if (!overwrite) throw Object.assign(new Error('a newer version kept'), { declined: true });
 
-    const { version: _, ...unconditional } = body;
+    const { [field]: _, ...unconditional } = body;
 
     answer = await send(unconditional);
   }
 
-  if (form?.elements.version && answer?.version) form.elements.version.value = answer.version;
+  if (form?.elements[field] && answer?.[field]) form.elements[field].value = answer[field];
 
   return answer;
 }
@@ -11307,6 +11310,8 @@ async function loadAdmin() {
   // Skipped as one block. Filling half of it would leave the boxes showing one
   // thing and the draft holding another, which is worse than either.
   if (!beingEdited(form)) {
+    form.elements.brandingVersion.value = branding.brandingVersion ?? '';
+
     // The two that are the same in every language. A logo, an address and a link
     // do not translate - translating a link would be translating where it goes.
     for (const field of ['companyName', 'companyUrl']) {
@@ -11403,6 +11408,7 @@ async function loadAdmin() {
     for (const field of ['dialect', 'name', 'host', 'port', 'user', 'sslMode']) {
       dsForm.elements[field].value = source[field] ?? '';
     }
+    dsForm.elements.version.value = ds.version ?? '';
   }
 
   showRunningConnection(dsForm, ds);
@@ -11996,8 +12002,7 @@ function wireAdmin() {
     // the one place the logo is drawn is redrawn by loadBranding like everything
     // else on the page.
     saveForm(e.target, async () => {
-      const saved = await api('/settings/branding',
-        { method: 'PUT', body: JSON.stringify(body) });
+      const saved = await putOpened(e.target, '/settings/branding', body, 'brandingVersion');
 
       // The copy the language chooser fills its boxes from, brought up to date
       // from what was just sent rather than from the load that follows: between
@@ -12048,7 +12053,7 @@ function wireAdmin() {
     const body = datasourcePayload(e.target);
 
     saveForm(e.target,
-      () => saveDatasourceAskingAboutEmpty(body),
+      () => saveDatasourceAskingAboutEmpty(e.target, body),
       null,
       // loadAdmin ends with loadRestart, so the card follows - and announceSave
       // reads what that just worked out, rather than promising a restart on
@@ -12104,12 +12109,9 @@ function wireAdmin() {
  * than only said. A missing file is named, because a mistyped name looks exactly
  * like one to be made. Declined, nothing is saved and nothing more is said.
  */
-async function saveDatasourceAskingAboutEmpty(body) {
-  const send = (extra) => api('/settings/datasource',
-    { method: 'PUT', body: JSON.stringify({ ...body, ...extra }) });
-
+async function saveDatasourceAskingAboutEmpty(form, body) {
   try {
-    return await send({});
+    return await putOpened(form, '/settings/datasource', body);
   } catch (err) {
     const code = err.refusal?.code;
     if (code !== 'datasourceEmpty' && code !== 'datasourceFileMissing') throw err;
@@ -12129,7 +12131,12 @@ async function saveDatasourceAskingAboutEmpty(body) {
 
     if (!yes) throw Object.assign(new Error('an empty database not saved'), { declined: true });
 
-    return send({ confirmEmpty: true });
+    // Without the version, which the first send was asked about already: sent
+    // again, a save the reader chose to make over somebody else's would be
+    // refused for it a second time.
+    const { version: _, ...asked } = body;
+
+    return putOpened(form, '/settings/datasource', { ...asked, confirmEmpty: true });
   }
 }
 

@@ -1537,7 +1537,7 @@
         ],
         "summary": "What the installation adds to its name, its logo and footer",
         "security": [],
-        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called TimePulse; title is what follows it after a bar (TimePulse | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing.",
+        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called TimePulse; title is what follows it after a bar (TimePulse | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing. brandingVersion is the version the branding card sends back with a save (see PUT /settings/branding).",
         "responses": {
           "200": {
             "description": "Branding"
@@ -1551,12 +1551,16 @@
           "settings"
         ],
         "summary": "Save branding",
+        "description": "Sent with the `brandingVersion` GET /branding answered, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. Under its own name because that answer's `version` is the application's, so a client sending the answer back sends the right one.",
         "responses": {
           "200": {
             "description": "Saved"
           },
           "403": {
             "description": "Built-in administrator only"
+          },
+          "409": {
+            "description": "The card changed since the `brandingVersion` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1718,13 +1722,13 @@
           "settings"
         ],
         "summary": "Save the database connection; applied on the next restart",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`) or tables that are not TimePulse's (`datasourceForeign`) are refused, because that start could not use them; an empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`) or tables that are not TimePulse's (`datasourceForeign`) are refused, because that start could not use them; an empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. It is asked about before the database is, so the questions below come only for a save that is not over somebody else's.",
         "responses": {
           "200": {
             "description": "Saved"
           },
           "409": {
-            "description": "The database does not answer (`datasourceUnreachable`, with what the driver said under \"detail\"), holds what the next start could not use (`datasourceNewerSchema`, `datasourceForeign`), or is empty and was not confirmed (`datasourceEmpty`, `datasourceFileMissing`); nothing was saved"
+            "description": "The database does not answer (`datasourceUnreachable`, with what the driver said under \"detail\"), holds what the next start could not use (`datasourceNewerSchema`, `datasourceForeign`), or is empty and was not confirmed (`datasourceEmpty`, `datasourceFileMissing`); nothing was saved, or the card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }

@@ -2505,6 +2505,7 @@
       </form>
 
       <form method="post" id="form-branding" class="card form" data-tab="appearance">
+        <input type="hidden" name="brandingVersion">
         <h2 data-i18n="admin.branding">Appearance</h2>
         <p class="muted" data-i18n="admin.brandingHint">Title, banner, logo and footer of this installation.</p>
         <div class="grid">
@@ -2673,6 +2674,7 @@
       </form>
 
       <form method="post" id="form-datasource" class="card form" data-tab="data">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.database">Database connection</h2>
         <p class="muted" id="datasource-active"></p>
         <p class="muted" data-i18n="admin.databaseHint">The connection is saved and used the next time the application starts. Switching it while running would not be safe.</p>

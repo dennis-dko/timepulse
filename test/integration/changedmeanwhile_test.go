@@ -15,27 +15,29 @@ type versioned struct {
 
 // changeTwice reads a version at read, saves a change with it at write, and
 // then a second change with the version the first replaced: refused as
-// changedMeanwhile, and made when sent again with no version.
-func changeTwice(t *testing.T, as *client, read, write string, first, second map[string]any) {
+// changedMeanwhile, and made when sent again with no version. field is what
+// the version is called, in the answer and in the change.
+func changeTwice(t *testing.T, as *client, read, write, field string, first, second map[string]any) {
 	t.Helper()
 
-	var opened versioned
+	var opened map[string]any
 	as.must(as.api(http.MethodGet, read, nil), http.StatusOK).Data(t, &opened)
 
-	if opened.Version == "" {
-		t.Fatalf("GET %s carries no version", read)
+	version, _ := opened[field].(string)
+	if version == "" {
+		t.Fatalf("GET %s carries no %s", read, field)
 	}
 
-	first["version"] = opened.Version
+	first[field] = version
 
-	var changed versioned
+	var changed map[string]any
 	as.must(as.api(http.MethodPut, write, first), http.StatusOK).Data(t, &changed)
 
-	if changed.Version == "" || changed.Version == opened.Version {
-		t.Errorf("PUT %s answered version %q after a change of %q", write, changed.Version, opened.Version)
+	if now, _ := changed[field].(string); now == "" || now == version {
+		t.Errorf("PUT %s answered %s %q after a change of %q", write, field, now, version)
 	}
 
-	second["version"] = opened.Version
+	second[field] = version
 
 	if stale := as.api(http.MethodPut, write, second); stale.Status != http.StatusConflict ||
 		codeOf(stale) != "changedMeanwhile" {
@@ -43,7 +45,7 @@ func changeTwice(t *testing.T, as *client, read, write string, first, second map
 			write, stale.Status, codeOf(stale))
 	}
 
-	delete(second, "version")
+	delete(second, field)
 	as.must(as.api(http.MethodPut, write, second), http.StatusOK)
 }
 
@@ -63,7 +65,7 @@ func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 	}), http.StatusCreated, http.StatusOK).Data(t, &entry)
 
 	at := path("/timesheets/", entry.ID)
-	changeTwice(t, worker, at, at, map[string]any{"description": "First"}, map[string]any{"durationHours": 3})
+	changeTwice(t, worker, at, at, "version", map[string]any{"description": "First"}, map[string]any{"durationHours": 3})
 
 	var project versioned
 	worker.must(worker.api(http.MethodPost, "/projects", map[string]any{
@@ -71,7 +73,7 @@ func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 	}), http.StatusCreated, http.StatusOK).Data(t, &project)
 
 	at = path("/projects/", project.ID)
-	changeTwice(t, worker, at, at, map[string]any{"name": "Versioned, renamed"}, map[string]any{"budgetHours": 10})
+	changeTwice(t, worker, at, at, "version", map[string]any{"name": "Versioned, renamed"}, map[string]any{"budgetHours": 10})
 
 	var account versioned
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
@@ -79,7 +81,7 @@ func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 	}), http.StatusCreated, http.StatusOK).Data(t, &account)
 
 	at = path("/users/", account.ID)
-	changeTwice(t, admin, at, at, map[string]any{"name": "Ida B."}, map[string]any{"email": "ida.b@example.com"})
+	changeTwice(t, admin, at, at, "version", map[string]any{"name": "Ida B."}, map[string]any{"email": "ida.b@example.com"})
 
 	var role versioned
 	admin.must(admin.api(http.MethodPost, "/roles", map[string]any{
@@ -87,7 +89,7 @@ func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 	}), http.StatusCreated, http.StatusOK).Data(t, &role)
 
 	at = path("/roles/", role.ID)
-	changeTwice(t, admin, at, at, map[string]any{"description": "First"}, map[string]any{"description": "Second"})
+	changeTwice(t, admin, at, at, "version", map[string]any{"description": "First"}, map[string]any{"description": "Second"})
 }
 
 // The same for the settings cards that hold more than one value, each read
@@ -118,6 +120,32 @@ func TestASaveOfAnOlderVersionOfACardIsRefusedOverHTTP(t *testing.T) {
 		{"/settings/backups", "/settings/backups/plan",
 			map[string]any{"schedule": "", "keep": 7}, map[string]any{"schedule": "", "keep": 8}},
 	} {
-		changeTwice(t, admin, card.read, card.write, card.first, card.second)
+		changeTwice(t, admin, card.read, card.write, "version", card.first, card.second)
 	}
+
+	// The branding, whose answer keeps its version under a name of its own: the
+	// answer's version is the application's.
+	changeTwice(t, admin, "/branding", "/settings/branding", "brandingVersion",
+		map[string]any{"title": "First"}, map[string]any{"title": "Second"})
+
+	// The database connection, saved as it runs, so nothing is probed: the
+	// card's version goes from nothing stored to what was stored.
+	var shown struct {
+		Running map[string]any `json:"running"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/settings/datasource", nil), http.StatusOK).Data(t, &shown)
+
+	asItRuns := func() map[string]any {
+		connection := map[string]any{}
+		for key, value := range shown.Running {
+			connection[key] = value
+		}
+
+		connection["password"] = ""
+
+		return connection
+	}
+
+	changeTwice(t, admin, "/settings/datasource", "/settings/datasource", "version", asItRuns(), asItRuns())
 }

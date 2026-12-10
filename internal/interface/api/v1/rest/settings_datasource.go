@@ -5,6 +5,7 @@ import (
 
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/timepulse/internal/application/v1/common"
 	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
@@ -30,6 +31,11 @@ type DatasourceSave struct {
 	// next start, and is kept only with this set - the maintainer chose on
 	// 2026-12-03 for that to be confirmed rather than only said.
 	ConfirmEmpty bool `json:"confirmEmpty"`
+
+	// Version is what the card was filled with; see SettingsHandler.saving. It is
+	// asked about before the database is: a save over somebody else's is refused
+	// before anything is said about what the connection holds.
+	Version string `json:"version"`
 }
 
 // DatasourceResponse reports the stored connection without its password.
@@ -62,6 +68,10 @@ type DatasourceResponse struct {
 	// start-up, and swapping it under running requests is not safe, so a changed
 	// one waits. See databasePending.
 	RestartRequired bool `json:"restartRequired"`
+
+	// Version is what the card sends back with a save: of the stored connection
+	// as shown, the password only as whether there is one.
+	Version string `json:"version"`
 }
 
 // Datasource handles GET /api/v1/settings/datasource.
@@ -85,6 +95,8 @@ func (h *SettingsHandler) Datasource(c *gofr.Context) (any, error) {
 		},
 		RunningHasPassword: h.running.Password != "",
 	}
+
+	resp.Version = datasourceVersion(stored, ok)
 
 	if ok {
 		resp.DatasourceRequest = DatasourceRequest{
@@ -113,6 +125,14 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 
 	var req DatasourceSave
 	if err := bind(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	if err := common.RequireUnchanged(req.Version,
+		datasourceVersion(appconfig.LoadDatasource(appconfig.DatasourceFile))); err != nil {
 		return nil, toHTTPError(err)
 	}
 
@@ -186,6 +206,7 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 	saved := map[string]any{
 		"status":          "saved",
 		"restartRequired": len(databasePending(h.running, stored)) > 0,
+		"version":         datasourceVersion(stored, true),
 	}
 
 	// What the database holds, where it was read - so that an earlier version's
@@ -352,4 +373,16 @@ func sameAccount(a, b appconfig.Datasource) bool {
 		strings.EqualFold(strings.TrimSpace(a.Host), strings.TrimSpace(b.Host)) &&
 		appconfig.DefaultPortFor(a.Dialect, a.Port) == appconfig.DefaultPortFor(b.Dialect, b.Port) &&
 		a.User == b.User
+}
+
+// datasourceVersion is the connection card's version: the stored connection as
+// the card shows it, the password only as whether there is one, or that none is
+// stored.
+func datasourceVersion(stored appconfig.Datasource, ok bool) string {
+	if !ok {
+		return common.Version(false)
+	}
+
+	return common.Version(true, stored.Dialect, stored.Name, stored.Host, stored.Port, stored.User,
+		sslModeInForce(stored.Dialect, stored.SSLMode), stored.Password != "")
 }

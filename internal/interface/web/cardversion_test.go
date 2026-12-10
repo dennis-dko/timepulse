@@ -15,10 +15,6 @@ var notVersioned = map[string]string{
 	"form-holidays":        "one place, and the choice made last is the one meant",
 	"form-sync-schedule":   "saves the whole directory, with the version its connection card was filled with",
 	"form-changes-filters": "filters the administration log and saves nothing",
-	"form-branding": "not done yet: the version in its answer is the application's, which the page and " +
-		"the update card read, so a card version there needs a name of its own",
-	"form-datasource": "not done yet: its save already asks a question of its own when the database is " +
-		"empty or missing, and this one has to be fitted into that exchange rather than beside it",
 }
 
 // Every form on the Settings screen says which version it was filled with, or
@@ -49,7 +45,8 @@ func TestEverySettingsFormSaysWhichVersionItWasFilledWith(t *testing.T) {
 		id, body := form[1], form[2]
 		seen[id] = true
 
-		versioned := strings.Contains(body, `<input type="hidden" name="version">`)
+		versioned := strings.Contains(body, `<input type="hidden" name="version">`) ||
+			strings.Contains(body, `<input type="hidden" name="brandingVersion">`)
 		_, named := notVersioned[id]
 
 		switch {
