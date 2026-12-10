@@ -40,6 +40,14 @@ type TimesheetApplicationService struct {
 	maxDailyHours float64
 	limits        *LimitsProvider
 
+	// bookings keeps what writes an account's entries to one at a time, from
+	// the rules read to the entry written. The daily limit and the refusal of
+	// a twin are answered from the day's entries as they stood when read, so
+	// two bookings at once each passed against a day without the other: two
+	// six-hour bookings stood on a day limited to ten, and two copies of last
+	// week put every entry in twice.
+	bookings accountGates
+
 	metrics
 }
 
@@ -73,6 +81,13 @@ func (s *TimesheetApplicationService) CreateTimesheet(
 	if err := s.requireUserAndProject(ctx, cmd.UserID, cmd.ProjectID); err != nil {
 		return nil, err
 	}
+
+	leave, err := s.bookings.enter(ctx, cmd.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
 
 	if err := s.checkDailyBudget(ctx, cmd.UserID, cmd.Date, cmd.DurationHours, 0); err != nil {
 		return nil, err
@@ -271,6 +286,13 @@ func (s *TimesheetApplicationService) UpdateTimesheet(
 	if err != nil {
 		return nil, err
 	}
+
+	leave, err := s.bookings.enter(ctx, existingTimesheet.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
 
 	err = s.checkDailyBudget(ctx, existingTimesheet.UserID, existingTimesheet.Date,
 		existingTimesheet.DurationHours, existingTimesheet.ID)
