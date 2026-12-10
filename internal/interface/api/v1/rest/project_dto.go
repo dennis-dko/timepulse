@@ -26,6 +26,10 @@ type ProjectResponse struct {
 	Billable   bool     `json:"billable"`
 	HourlyRate *float64 `json:"hourlyRate"`
 	Currency   string   `json:"currency"`
+
+	// Version is what a change sends back to be refused, as changedMeanwhile, if
+	// the project has changed since it was read.
+	Version string `json:"version"`
 }
 
 // CreateProjectRequest is the payload for creating a project.
@@ -62,6 +66,11 @@ type UpdateProjectRequest struct {
 	Billable   *bool    `json:"billable"`
 	HourlyRate *float64 `json:"hourlyRate"`
 	Currency   *string  `json:"currency"`
+
+	// Version, as the project was read, makes the change conditional; see
+	// ProjectResponse.Version. Left out, the change is made whatever the project
+	// says now.
+	Version string `json:"version"`
 }
 
 func newProjectResponse(r *common.ProjectResult) ProjectResponse {
@@ -77,6 +86,7 @@ func newProjectResponse(r *common.ProjectResult) ProjectResponse {
 		Billable:    r.Billable,
 		HourlyRate:  r.HourlyRate,
 		Currency:    r.Currency,
+		Version:     r.Version,
 	}
 
 	if r.EndDate != nil {

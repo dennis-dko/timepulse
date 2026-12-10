@@ -163,10 +163,11 @@ func (h *UserHandler) Update(c *gofr.Context) (any, error) {
 	// about, who sets them through their own working-times route; sending them here
 	// was one of three ways into figures a single right was meant to guard.
 	result, err := h.users.UpdateUser(c, command.UpdateUserCommand{
-		ID:    id,
-		Name:  req.Name,
-		Email: req.Email,
-		Role:  req.Role,
+		ID:      id,
+		Name:    req.Name,
+		Email:   req.Email,
+		Role:    req.Role,
+		Version: req.Version,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)

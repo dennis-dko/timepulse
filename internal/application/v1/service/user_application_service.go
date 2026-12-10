@@ -46,6 +46,11 @@ type UserApplicationService struct {
 
 	// passkeys says whose accounts hold a passkey; nil leaves HasPasskeys false.
 	passkeys repository.PasskeyRepository
+
+	// edits lets one change of an account's name and address through at a time,
+	// from the account as it stands to the write, so two changes sent with the
+	// same version cannot both pass the check before either has written.
+	edits accountGates
 }
 
 // WithPasskeys lets the account list say who holds a passkey, which is what the
@@ -204,8 +209,19 @@ func (s *UserApplicationService) UpdateUser(
 		return nil, apperror.InvalidFields("id")
 	}
 
+	leave, err := s.edits.enter(ctx, cmd.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	existingUser, err := s.userRepository.GetByID(ctx, cmd.ID)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := common.RequireUnchanged(cmd.Version, common.AccountVersion(existingUser)); err != nil {
 		return nil, err
 	}
 

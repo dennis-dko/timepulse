@@ -789,13 +789,13 @@
           "timesheets"
         ],
         "summary": "Update an entry",
-        "description": "Changes an entry of your own, or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy. Anybody else’s answers 404, exactly as an id nobody holds does, so the answer does not say which ids are real - on every method, not only here. Naming in `userId` an account you may not book for, which would hand the entry over, is refused. A project given here goes through the same checks as booking onto it: it must exist, be one you may see, and still accept hours. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. A `projectId` of 0 takes the entry off its project, and an empty `description` empties it.",
+        "description": "Changes an entry of your own, or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy. Anybody else’s answers 404, exactly as an id nobody holds does, so the answer does not say which ids are real - on every method, not only here. Naming in `userId` an account you may not book for, which would hand the entry over, is refused. A project given here goes through the same checks as booking onto it: it must exist, be one you may see, and still accept hours. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. A `projectId` of 0 takes the entry off its project, and an empty `description` empties it. Sent with the `version` the entry was read with, the change is made only if the entry still says that; otherwise nothing is written and the answer is 409 changedMeanwhile, so a form opened on an older version does not write over a newer one. Left out, the change is made whatever the entry says now.",
         "responses": {
           "200": {
             "description": "Updated"
           },
           "409": {
-            "description": "The day would go over its ceiling, or the project no longer accepts hours"
+            "description": "The day would go over its ceiling, or the project no longer accepts hours, or the entry changed since the `version` sent was read or became another account's since you were allowed to change it (changedMeanwhile)"
           }
         }
       },
@@ -833,7 +833,7 @@
             "description": "Moved"
           },
           "409": {
-            "description": "The entry is already on that project, or the project is closed for booking"
+            "description": "The entry is already on that project, or the project is closed for booking, or the entry became another account's since you were allowed to move it (changedMeanwhile)"
           }
         },
         "description": "Moves an entry of your own - or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy - onto another project of its owner's. Any other entry, and a project that is not its owner's, answers 404. Needs `timesheets:transfer`."
@@ -929,13 +929,13 @@
           "projects"
         ],
         "summary": "Update a project",
-        "description": "Changes a project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. An empty `endDate` takes the end date off, an empty `description` empties it, a `budgetHours` of 0 takes the budget off, an `hourlyRate` of 0 takes the rate off, and an empty `currency` is EUR again. A rate below 0 or above 100000 is refused (invalidFields hourlyRate), and a currency that is not three letters (invalidFields currency). A `status` that moves the project into the archive or out of it needs `projects:archive`, as the archive route does (missingPermission); one sent as it already is changes nothing.",
+        "description": "Changes a project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. An empty `endDate` takes the end date off, an empty `description` empties it, a `budgetHours` of 0 takes the budget off, an `hourlyRate` of 0 takes the rate off, and an empty `currency` is EUR again. A rate below 0 or above 100000 is refused (invalidFields hourlyRate), and a currency that is not three letters (invalidFields currency). A `status` that moves the project into the archive or out of it needs `projects:archive`, as the archive route does (missingPermission); one sent as it already is changes nothing. Sent with the `version` the project was read with, the change is made only if the project still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the project says now.",
         "responses": {
           "200": {
             "description": "Updated"
           },
           "409": {
-            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`)"
+            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`), or the project changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       },
@@ -1200,9 +1200,13 @@
           "users"
         ],
         "summary": "Update a user",
+        "description": "Sent with the `version` the account was read with, a change of its name or address is made only if neither has changed since; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the account says now.",
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "409": {
+            "description": "The address is another account's (emailTaken), or the name or address changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       },
@@ -1479,10 +1483,10 @@
             "description": "Updated"
           },
           "409": {
-            "description": "System roles cannot be renamed or weakened"
+            "description": "System roles cannot be renamed or weakened, or the role changed since the `version` sent was read (changedMeanwhile)"
           }
         },
-        "description": "A system role may be described differently and nothing else: not renamed, and its permissions not changed in either direction. That role belongs to the built-in administrator, which configures the installation and records no time — a right added here would hand it a working day from the screen that administers roles. Somebody who should both work here and administer is given the user-admin role instead."
+        "description": "A system role may be described differently and nothing else: not renamed, and its permissions not changed in either direction. That role belongs to the built-in administrator, which configures the installation and records no time — a right added here would hand it a working day from the screen that administers roles. Somebody who should both work here and administer is given the user-admin role instead. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now."
       },
       "delete": {
         "tags": [

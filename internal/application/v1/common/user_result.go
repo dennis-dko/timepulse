@@ -74,6 +74,9 @@ type UserResult struct {
 	Access                 model.Access
 	LockedUntil            *time.Time
 	DeactivatedByDirectory bool
+
+	// Version is what the account form sends back; see Version.
+	Version string
 }
 
 func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
@@ -108,6 +111,7 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 			LockedUntil:        userModel.LockedUntil,
 
 			DeactivatedByDirectory: userModel.DeactivatedByDirectory,
+			Version:                AccountVersion(userModel),
 		})
 	}
 

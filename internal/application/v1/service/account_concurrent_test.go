@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dennis-dko/timepulse/internal/application/v1/command"
+	"github.com/dennis-dko/timepulse/internal/application/v1/query"
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
@@ -177,5 +179,82 @@ func TestARoleDeletedWhileAnAccountIsMovedToItLeavesNoAccountWithoutOne(t *testi
 
 	if _, err := f.roleRepo.GetByID(ctx, user.RoleID); err != nil {
 		t.Errorf("the account points at role %d, which is gone: %v", user.RoleID, err)
+	}
+}
+
+// A change of an account's name or address made to an older version of it is
+// refused; sent with no version, it is made.
+func TestAChangeMadeToAnOlderVersionOfTheAccountIsRefused(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	opened, err := f.users.GetUser(ctx, query.GetUserQuery{ID: f.userID})
+	if err != nil {
+		t.Fatalf("open the account: %v", err)
+	}
+
+	name := "Dennis K."
+	if _, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{
+		ID: f.userID, Name: &name, Version: opened.Result.Version,
+	}); err != nil {
+		t.Fatalf("the first change: %v", err)
+	}
+
+	email := "dk@example.com"
+	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{
+		ID: f.userID, Email: &email, Version: opened.Result.Version,
+	})
+	if !hasCode(err, "changedMeanwhile") {
+		t.Fatalf("a change of the version the first one replaced answered %v, want changedMeanwhile", err)
+	}
+
+	if _, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: f.userID, Email: &email}); err != nil {
+		t.Fatalf("the same change sent with no version: %v", err)
+	}
+}
+
+// Two changes at once of one version of an account: one is made and the other
+// refused.
+func TestTwoChangesAtOnceOfOneVersionOfAnAccountMakeOne(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	opened, err := f.users.GetUser(ctx, query.GetUserQuery{ID: f.userID})
+	if err != nil {
+		t.Fatalf("open the account: %v", err)
+	}
+
+	users := service.NewUserApplicationService(holdAccountReadsOf(f), f.roleRepo, f.timesheetRepo,
+		&memoryPurger{users: f.userRepo, timesheets: f.timesheetRepo})
+
+	var turn atomic.Int32
+
+	answers := atOnce(func() error {
+		name := "First"
+		if turn.Add(1) == 2 {
+			name = "Second"
+		}
+
+		_, err := users.UpdateUser(ctx, command.UpdateUserCommand{
+			ID: f.userID, Name: &name, Version: opened.Result.Version,
+		})
+
+		return err
+	})
+
+	refused := 0
+
+	for _, err := range answers {
+		switch {
+		case err == nil:
+		case hasCode(err, "changedMeanwhile"):
+			refused++
+		default:
+			t.Errorf("a change failed for another reason: %v", err)
+		}
+	}
+
+	if refused != 1 {
+		t.Errorf("two changes of one version at once: %d refused, want one", refused)
 	}
 }

@@ -30,6 +30,9 @@ type TimesheetResult struct {
 	// as they are now; a manager erased since keeps the id and an empty name.
 	RecordedBy *ActedBy
 	UpdatedBy  *ActedBy
+
+	// Version is what a correction sends back; see Version.
+	Version string
 }
 
 // ActedBy is an account that did something in somebody else's name.
@@ -64,6 +67,7 @@ func NewTimesheetResultFromModel(timesheetModels ...*model.Timesheet) []*Timeshe
 			UpdatedAt:     timesheetModel.UpdatedAt,
 			RecordedBy:    actedBy(timesheetModel.RecordedBy),
 			UpdatedBy:     actedBy(timesheetModel.UpdatedBy),
+			Version:       TimesheetVersion(timesheetModel),
 		}
 		if timesheetModel.Description != nil {
 			timesheetData.Description = timesheetModel.Description

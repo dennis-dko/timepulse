@@ -211,6 +211,7 @@ func (h *ProjectHandler) Update(c *gofr.Context) (any, error) {
 		HourlyRate:  req.HourlyRate,
 		Currency:    req.Currency,
 		MayArchive:  principal.Can(model.PermProjectArchive),
+		Version:     req.Version,
 	}
 
 	if req.StartDate != nil {

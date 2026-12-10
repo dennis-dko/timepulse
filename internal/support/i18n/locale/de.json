@@ -336,6 +336,7 @@
   "err.cannotDeleteSelf": "Das Konto, mit dem du angemeldet bist, kann nicht gelöscht werden.",
   "err.cannotRemoveOwnSecondFactor": "Den eigenen zweiten Faktor schaltest du unter „Mein Konto“ ab — dort wird nach einem Code gefragt.",
   "err.cannotResetOwnPassword": "Das eigene Passwort wird unter „Mein Konto“ geändert — dort wird nach dem aktuellen gefragt.",
+  "err.changedMeanwhile": "Das hat inzwischen jemand anders geändert. Lade neu, um die aktuelle Fassung zu sehen.",
   "err.chartNotAPicture": "Das Diagramm konnte nicht gelesen werden. Bitte die Auswertung erneut anzeigen und dann exportieren.",
   "err.chartTooManyPixels": "Das Diagramm darf höchstens {0} Megapixel haben. Die Dateigröße sagt darüber nichts – ein Bild kann klein ankommen und trotzdem sehr viele Bildpunkte enthalten.",
   "err.credentialUnreadable": "Der Anmeldeschlüssel konnte nicht gelesen werden.",

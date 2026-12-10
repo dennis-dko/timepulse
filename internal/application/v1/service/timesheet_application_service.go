@@ -11,6 +11,7 @@ import (
 	"github.com/dennis-dko/timepulse/internal/application/v1/query"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
+	domainservice "github.com/dennis-dko/timepulse/internal/domain/service"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
 
@@ -22,6 +23,7 @@ type TimesheetService interface {
 	GetTimesheet(ctx context.Context, q query.GetTimesheetQuery) (*query.GetTimesheetQueryResult, error)
 	ListTimesheets(ctx context.Context, q query.ListTimesheetsQuery) (*query.ListTimesheetsQueryResult, error)
 	UpdateTimesheet(ctx context.Context, cmd command.UpdateTimesheetCommand) (*command.UpdateTimesheetCommandResult, error)
+	TransferTimesheet(ctx context.Context, cmd command.TransferTimesheetCommand) (*model.Timesheet, error)
 	DeleteTimesheet(ctx context.Context, cmd command.DeleteTimesheetCommand) error
 	CopyWeek(ctx context.Context, userID uint, from, to time.Time) (*WeekCopy, error)
 	Revisions(ctx context.Context, id uint) (*EntryHistory, error)
@@ -221,8 +223,18 @@ func (s *TimesheetApplicationService) UpdateTimesheet(
 		return nil, apperror.InvalidFields("id")
 	}
 
-	existingTimesheet, err := s.timesheetRepository.GetByID(ctx, cmd.ID)
+	leave, existingTimesheet, err := s.enterEntry(ctx, cmd.ID, cmd.UserID)
 	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
+	if cmd.Owner != 0 && existingTimesheet.UserID != cmd.Owner {
+		return nil, common.ChangedMeanwhile()
+	}
+
+	if err := common.RequireUnchanged(cmd.Version, common.TimesheetVersion(existingTimesheet)); err != nil {
 		return nil, err
 	}
 
@@ -287,13 +299,6 @@ func (s *TimesheetApplicationService) UpdateTimesheet(
 		return nil, err
 	}
 
-	leave, err := s.bookings.enter(ctx, existingTimesheet.UserID)
-	if err != nil {
-		return nil, err
-	}
-
-	defer leave()
-
 	err = s.checkDailyBudget(ctx, existingTimesheet.UserID, existingTimesheet.Date,
 		existingTimesheet.DurationHours, existingTimesheet.ID)
 	if err != nil {
@@ -310,6 +315,68 @@ func (s *TimesheetApplicationService) UpdateTimesheet(
 	result := common.NewTimesheetResultFromModel(updatedTimesheet)[0]
 
 	return &command.UpdateTimesheetCommandResult{Result: result}, s.nameWhoActed(ctx, result)
+}
+
+// TransferTimesheet moves an entry to another project, behind the same gate as
+// a correction. The move reads the entry and writes it back whole, so beside a
+// correction doing the same, whichever wrote second put the other's change back.
+func (s *TimesheetApplicationService) TransferTimesheet(
+	ctx context.Context,
+	cmd command.TransferTimesheetCommand,
+) (*model.Timesheet, error) {
+	leave, entry, err := s.enterEntry(ctx, cmd.ID, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
+	if cmd.Owner != 0 && entry.UserID != cmd.Owner {
+		return nil, common.ChangedMeanwhile()
+	}
+
+	return domainservice.NewTimesheetDomainService(s.timesheetRepository, s.projectRepository).
+		TransferTimesheetToProject(ctx, cmd.ID, cmd.ProjectID, cmd.ActorID)
+}
+
+// enterEntry holds the booking gate of the account an entry belongs to, and of
+// the one it is being moved to if any, and reads the entry inside them. What a
+// change writes is this copy with the change on it, so a copy read before
+// another change landed would write that change back. An entry that became
+// another account's while this waited is refused as changedMeanwhile: its gate
+// is not the one held.
+func (s *TimesheetApplicationService) enterEntry(
+	ctx context.Context,
+	id uint,
+	movingTo *uint,
+) (leave func(), entry *model.Timesheet, err error) {
+	first, err := s.timesheetRepository.GetByID(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	accounts := []uint{first.UserID}
+	if movingTo != nil {
+		accounts = append(accounts, *movingTo)
+	}
+
+	leave, err = s.bookings.enterAll(ctx, accounts)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	entry, err = s.timesheetRepository.GetByID(ctx, id)
+	if err == nil && entry.UserID != first.UserID {
+		err = common.ChangedMeanwhile()
+	}
+
+	if err != nil {
+		leave()
+
+		return nil, nil, err
+	}
+
+	return leave, entry, nil
 }
 
 // DeleteTimesheet processes the command to delete a time entry

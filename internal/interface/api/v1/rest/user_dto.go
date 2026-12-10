@@ -98,6 +98,10 @@ type UserResponse struct {
 	// Directory switched it off, and comes back when the directory switches it
 	// on again - where one an administrator deactivated waits for them.
 	DeactivatedByDirectory bool `json:"deactivatedByDirectory"`
+
+	// Version is what the account form sends back to be refused, as
+	// changedMeanwhile, if the name or the address has changed since.
+	Version string `json:"version"`
 }
 
 // lockedUntilOf is the last day of a lock ending at end, read in location, and
@@ -135,6 +139,11 @@ type UpdateUserRequest struct {
 
 	DailyTargetHours *float64 `json:"dailyTargetHours"`
 	MaxDailyHours    *float64 `json:"maxDailyHours"`
+
+	// Version, as the account was read, makes the change of its name and address
+	// conditional: refused as changedMeanwhile if either has changed since. Left
+	// out, the change is made whatever the account says now.
+	Version string `json:"version"`
 }
 
 // AssignRoleRequest moves a user to another role.
@@ -246,6 +255,7 @@ func newUserResponse(r *common.UserResult, instanceTimezone string) UserResponse
 		LockedUntil: lockedUntilOf(r.Access, r.LockedUntil,
 			model.EffectiveTimezone(r.Timezone, instanceTimezone)),
 		DeactivatedByDirectory: r.DeactivatedByDirectory,
+		Version:                r.Version,
 	}
 }
 
@@ -306,6 +316,7 @@ func newUserResponseFromModel(u *model.User, instanceTimezone string) UserRespon
 		LockedUntil:        lockedUntilOf(access, u.LockedUntil, u.TimezoneOf(instanceTimezone)),
 
 		DeactivatedByDirectory: u.DeactivatedByDirectory,
+		Version:                common.AccountVersion(u),
 	}
 }
 
@@ -331,6 +342,9 @@ type RoleResponse struct {
 	// be edited like any other role and cannot be removed, because they are what
 	// every new account and every synchronised one is assigned.
 	IsDefault bool `json:"isDefault"`
+
+	// Version is what the role form sends back; see RoleRequest.Version.
+	Version string `json:"version"`
 }
 
 // RoleRequest creates or updates a role.
@@ -338,6 +352,11 @@ type RoleRequest struct {
 	Name        *string  `json:"name"`
 	Description *string  `json:"description"`
 	Permissions []string `json:"permissions"`
+
+	// Version, as the role was read, makes a change conditional: refused as
+	// changedMeanwhile if the role has changed since. Left out, the change is made
+	// whatever the role says now.
+	Version string `json:"version"`
 }
 
 func newRoleResponse(r *model.Role) RoleResponse {
@@ -353,6 +372,7 @@ func newRoleResponse(r *model.Role) RoleResponse {
 		IsSystem:    r.IsSystem,
 		IsDefault:   r.IsDefault(),
 		Permissions: permissions,
+		Version:     common.RoleVersion(r),
 	}
 }
 

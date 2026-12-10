@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/command"
+	"github.com/dennis-dko/timepulse/internal/application/v1/query"
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
@@ -215,5 +216,93 @@ func TestTwoChangesOfAProjectAtOnceKeepBoth(t *testing.T) {
 
 	if project.BudgetHours == nil || *project.BudgetHours != budget {
 		t.Errorf("the budget is %v, want %v", project.BudgetHours, budget)
+	}
+}
+
+// A change made to an older version of a project is refused, and the project
+// keeps what the newer one says; sent with no version, it is made.
+func TestAChangeMadeToAnOlderVersionOfTheProjectIsRefused(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	opened, err := f.projects.GetProject(ctx, query.GetProjectQuery{ID: f.projectID, ViewerID: f.userID})
+	if err != nil {
+		t.Fatalf("open the project: %v", err)
+	}
+
+	name := "Relaunch"
+	if _, err := f.projects.UpdateProject(ctx, command.UpdateProjectCommand{
+		ID: f.projectID, ActorID: f.userID, Name: &name, Version: opened.Result.Version,
+	}); err != nil {
+		t.Fatalf("the first change: %v", err)
+	}
+
+	budget := 12.0
+	_, err = f.projects.UpdateProject(ctx, command.UpdateProjectCommand{
+		ID: f.projectID, ActorID: f.userID, BudgetHours: &budget, Version: opened.Result.Version,
+	})
+	if !hasCode(err, "changedMeanwhile") {
+		t.Fatalf("a change of the version the first one replaced answered %v, want changedMeanwhile", err)
+	}
+
+	kept, err := f.projectRepo.GetByID(ctx, f.projectID)
+	if err != nil {
+		t.Fatalf("read the project: %v", err)
+	}
+
+	if kept.Name != name || kept.BudgetHours != nil {
+		t.Errorf("after the refusal the project is %q with budget %v, want %q with none", kept.Name, kept.BudgetHours, name)
+	}
+
+	if _, err := f.projects.UpdateProject(ctx, command.UpdateProjectCommand{
+		ID: f.projectID, ActorID: f.userID, BudgetHours: &budget,
+	}); err != nil {
+		t.Fatalf("the same change sent with no version: %v", err)
+	}
+}
+
+// Two changes at once of one version of a project: one is made and the other
+// refused.
+func TestTwoChangesAtOnceOfOneVersionOfAProjectMakeOne(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	opened, err := f.projects.GetProject(ctx, query.GetProjectQuery{ID: f.projectID, ViewerID: f.userID})
+	if err != nil {
+		t.Fatalf("open the project: %v", err)
+	}
+
+	held := &heldProjectCopies{heldProjectReads{ProjectRepository: f.projectRepo, both: make(chan struct{})}}
+	projects := service.NewProjectApplicationService(held, f.timesheetRepo, memory.NewTimerRepository())
+
+	var turn atomic.Int32
+
+	answers := atOnce(func() error {
+		budget := 10.0
+		if turn.Add(1) == 2 {
+			budget = 20
+		}
+
+		_, err := projects.UpdateProject(ctx, command.UpdateProjectCommand{
+			ID: f.projectID, ActorID: f.userID, BudgetHours: &budget, Version: opened.Result.Version,
+		})
+
+		return err
+	})
+
+	refused := 0
+
+	for _, err := range answers {
+		switch {
+		case err == nil:
+		case hasCode(err, "changedMeanwhile"):
+			refused++
+		default:
+			t.Errorf("a change failed for another reason: %v", err)
+		}
+	}
+
+	if refused != 1 {
+		t.Errorf("two changes of one version at once: %d refused, want one", refused)
 	}
 }

@@ -305,6 +305,8 @@ func (h *TimesheetHandler) Update(c *gofr.Context) (any, error) {
 		ProjectID:     req.ProjectID,
 		DurationHours: req.DurationHours,
 		Description:   req.Description,
+		Owner:         existing.Result.UserID,
+		Version:       req.Version,
 	}
 
 	if req.Date != nil {
@@ -350,7 +352,7 @@ func (h *TimesheetHandler) Delete(c *gofr.Context) (any, error) {
 }
 
 // Transfer handles POST /api/v1/timesheets/{id}/transfer, moving an entry to
-// another project via the domain service.
+// another project.
 func (h *TimesheetHandler) Transfer(c *gofr.Context) (any, error) {
 	principal, err := h.authz.Require(c, model.PermTimesheetTransfer)
 	if err != nil {
@@ -391,7 +393,9 @@ func (h *TimesheetHandler) Transfer(c *gofr.Context) (any, error) {
 
 	// Who is asking, so a transfer onto somebody else's private category is
 	// refused rather than performed.
-	timesheet, err := h.domain.TransferTimesheetToProject(c, id, req.ProjectID, h.authz.viewerID(principal))
+	timesheet, err := h.timesheets.TransferTimesheet(c, command.TransferTimesheetCommand{
+		ID: id, ProjectID: req.ProjectID, ActorID: h.authz.viewerID(principal), Owner: existing.Result.UserID,
+	})
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

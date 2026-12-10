@@ -297,6 +297,10 @@ func (s *ProjectApplicationService) UpdateProject(
 		return nil, err
 	}
 
+	if err := common.RequireUnchanged(cmd.Version, common.ProjectVersion(existingProject)); err != nil {
+		return nil, err
+	}
+
 	if cmd.Name != nil {
 		if err := s.requireAFreeName(ctx, existingProject.OwnerID, *cmd.Name, existingProject.ID); err != nil {
 			return nil, err
