@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -310,4 +311,50 @@ func said(description *string) string {
 	}
 
 	return *description
+}
+
+// namesUnreadable answers every read of one account with a failure that is not
+// "not found", as a database that stops answering would.
+type namesUnreadable struct {
+	repository.UserRepository
+
+	id uint
+}
+
+func (r *namesUnreadable) GetByID(ctx context.Context, id uint) (*model.User, error) {
+	if id == r.id {
+		return nil, errors.New("the database stopped answering")
+	}
+
+	return r.UserRepository.GetByID(ctx, id)
+}
+
+// A booking a manager makes for somebody, refused, has written nothing: the
+// name the answer carries for the manager is read before the entry is.
+//
+// It was read after the write, so a read that failed answered an entry that
+// stood as refused - and a stopwatch stopped that way kept running over the
+// entry it had just booked, to book it again at the next stop.
+func TestABookingRefusedForTheManagersNameHasWrittenNothing(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	manager, err := f.users.CreateUser(ctx, command.CreateUserCommand{
+		Name: "Mona", Email: "mona@example.com", Role: model.RoleManager,
+	})
+	if err != nil {
+		t.Fatalf("create the manager: %v", err)
+	}
+
+	unreadable := &namesUnreadable{UserRepository: f.userRepo, id: manager.Result.ID}
+	entries := service.NewTimesheetApplicationService(f.timesheetRepo, unreadable, f.projectRepo, maxDailyHours)
+
+	_, err = entries.CreateTimesheet(ctx, command.CreateTimesheetCommand{
+		UserID: f.userID, ProjectID: f.projectID, Date: day(9), DurationHours: 2,
+		RecordedBy: manager.Result.ID,
+	})
+
+	if written := entriesOf(t, f); err != nil && written != 0 {
+		t.Errorf("a booking answered %v left %d entry/entries written", err, written)
+	}
 }

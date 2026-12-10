@@ -104,13 +104,20 @@ func (s *TimesheetApplicationService) CreateTimesheet(
 		}
 	}
 
+	recordedBy := otherThan(cmd.RecordedBy, cmd.UserID)
+
+	names, err := s.namesOf(ctx, idsOf(recordedBy)...)
+	if err != nil {
+		return nil, err
+	}
+
 	createdTimesheet, err := s.timesheetRepository.Save(ctx, &model.Timesheet{
 		UserID:        cmd.UserID,
 		ProjectID:     normalizeProjectID(cmd.ProjectID),
 		Date:          cmd.Date,
 		DurationHours: cmd.DurationHours,
 		Description:   cmd.Description,
-		RecordedBy:    otherThan(cmd.RecordedBy, cmd.UserID),
+		RecordedBy:    recordedBy,
 	})
 	if err != nil {
 		return nil, err
@@ -122,7 +129,9 @@ func (s *TimesheetApplicationService) CreateTimesheet(
 
 	result := common.NewTimesheetResultFromModel(createdTimesheet)[0]
 
-	return &command.CreateTimesheetCommandResult{Result: result}, s.nameWhoActed(ctx, result)
+	nameFrom(names, result)
+
+	return &command.CreateTimesheetCommandResult{Result: result}, nil
 }
 
 // refuseTwin answers a booking whose day already holds the same project, hours and
@@ -310,6 +319,11 @@ func (s *TimesheetApplicationService) UpdateTimesheet(
 
 	existingTimesheet.UpdatedBy = otherThan(cmd.UpdatedBy, existingTimesheet.UserID)
 
+	names, err := s.namesOf(ctx, idsOf(existingTimesheet.RecordedBy, existingTimesheet.UpdatedBy)...)
+	if err != nil {
+		return nil, err
+	}
+
 	updatedTimesheet, err := s.timesheetRepository.Update(ctx, existingTimesheet)
 	if err != nil {
 		return nil, err
@@ -317,7 +331,9 @@ func (s *TimesheetApplicationService) UpdateTimesheet(
 
 	result := common.NewTimesheetResultFromModel(updatedTimesheet)[0]
 
-	return &command.UpdateTimesheetCommandResult{Result: result}, s.nameWhoActed(ctx, result)
+	nameFrom(names, result)
+
+	return &command.UpdateTimesheetCommandResult{Result: result}, nil
 }
 
 // TransferTimesheet moves an entry to another project, behind the same gate as
@@ -698,14 +714,35 @@ func (s *TimesheetApplicationService) nameWhoActed(ctx context.Context, results 
 	}
 
 	for _, result := range results {
-		for _, actor := range []*common.ActedBy{result.RecordedBy, result.UpdatedBy} {
-			if actor != nil {
-				actor.Name = names[actor.ID]
-			}
-		}
+		nameFrom(names, result)
 	}
 
 	return nil
+}
+
+// nameFrom puts names already read on an answer, which leaves it nothing that
+// can fail. The two writes read theirs before the entry is written: read after
+// it, a read that failed answered an entry that stood as refused, and a
+// stopwatch stopped that way kept running over what it had just booked.
+func nameFrom(names map[uint]string, result *common.TimesheetResult) {
+	for _, actor := range []*common.ActedBy{result.RecordedBy, result.UpdatedBy} {
+		if actor != nil {
+			actor.Name = names[actor.ID]
+		}
+	}
+}
+
+// idsOf is the accounts among ids, leaving out the ones that name nobody.
+func idsOf(ids ...*uint) []uint {
+	out := make([]uint, 0, len(ids))
+
+	for _, id := range ids {
+		if id != nil {
+			out = append(out, *id)
+		}
+	}
+
+	return out
 }
 
 // namesOf reads the names of accounts, each once; an account that is gone has
