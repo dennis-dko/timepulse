@@ -21,6 +21,14 @@ import (
 type TimerService struct {
 	timers     repository.TimerRepository
 	timesheets *TimesheetApplicationService
+
+	// clocks keeps each account's clock to one operation at a time. Every
+	// operation reads the clock and then changes it - a stop books what it read
+	// and then clears it - so two at once each decided on a clock the other was
+	// about to change: two stops of one clock, on a telephone and in a browser,
+	// booked it twice, and a start during a stop was cleared by the stop's own
+	// clearing.
+	clocks accountGates
 }
 
 // NewTimerService is given the timesheet service rather than its repository, so
@@ -48,6 +56,13 @@ func (s *TimerService) Start(
 	projectID *uint,
 	description *string,
 ) (*model.RunningTimer, error) {
+	leave, err := s.clocks.enter(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	if err := s.requireStartable(ctx, userID, projectID, description); err != nil {
 		return nil, err
 	}
@@ -126,6 +141,13 @@ func readClock() time.Time {
 
 // Discard throws the clock away without recording anything.
 func (s *TimerService) Discard(ctx context.Context, userID uint) error {
+	leave, err := s.clocks.enter(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	defer leave()
+
 	return s.timers.Clear(ctx, userID)
 }
 
@@ -145,6 +167,13 @@ func (s *TimerService) AdjustStart(
 	userID uint,
 	startedAt time.Time,
 ) (*model.RunningTimer, error) {
+	leave, err := s.clocks.enter(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	timer, err := s.running(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -195,6 +224,13 @@ func (s *TimerService) Switch(
 	projectID *uint,
 	description *string,
 ) (*SwitchResult, error) {
+	leave, err := s.clocks.enter(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	timer, err := s.running(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -234,6 +270,13 @@ func (s *TimerService) Stop(
 	zone *time.Location,
 	endedAt *time.Time,
 ) (*command.CreateTimesheetCommandResult, error) {
+	leave, err := s.clocks.enter(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	timer, err := s.running(ctx, userID)
 	if err != nil {
 		return nil, err

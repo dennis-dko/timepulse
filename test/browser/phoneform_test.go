@@ -10,7 +10,7 @@ import (
 )
 
 // Every form fits a telephone: nothing in it scrolls sideways or reaches past
-// the window, and a button folds its words only once it has its whole row.
+// the window, and a button's words stand on one line.
 //
 // The maintainer found the booking form's correction scrolling sideways in the
 // Android app on 2026-12-09: its three buttons stood in a row that did not
@@ -18,6 +18,12 @@ import (
 // 282-pixel row and "cancel editing" ran 23 pixels past a 360-pixel screen.
 // TestNothingIsWiderThanTheScreen could not see it, because a window scrolls
 // inside itself and leaves the page as wide as the screen.
+//
+// One line, and not merely the whole row before a label folds: four German
+// labels longer than a telephone's row still folded once the row wrapped, and
+// the maintainer chose on 2026-12-10 (D20) to word them shorter rather than let
+// them stand on two lines. A label added later that cannot stand on one line
+// at 320 pixels is the next one to word shorter.
 //
 // Every form is measured where it stands on its screen, and again in the window
 // a correction opens in, with its way to give up shown, because that is the
@@ -27,11 +33,36 @@ func TestEveryFormFitsATelephone(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
+	p.signInScreenFits(t)
+
 	p.readyAdmin()
 	p.everyFormFits(t, "the administrator")
 
 	p.becomeWorker()
 	p.everyFormFits(t, "an ordinary account")
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signInScreenFits(t)
+}
+
+// signInScreenFits measures the sign-in screen where it stands, in the language
+// it is in, at the two narrowest telephones. Its form never opens in a window,
+// so windowsOfEveryForm leaves it out: there it stood in a narrower card than it
+// ever does, and folded a label the real screen does not.
+func (p *page) signInScreenFits(t *testing.T) {
+	t.Helper()
+
+	var language string
+
+	p.run("read the language", chromedp.Evaluate(`document.documentElement.lang`, &language))
+
+	for _, width := range []int64{360, 320} {
+		p.run("a telephone", chromedp.EmulateViewport(width, 760, chromedp.EmulateMobile, chromedp.EmulateTouch))
+		p.reportWhatDoesNotFit(t, "nobody signed in", language, width,
+			`fitsOnAPhone('the sign-in screen', document.querySelector('#login-screen'))`)
+	}
+
+	p.run("back to a desktop", chromedp.EmulateViewport(1280, 900))
 }
 
 // everyFormFits measures every screen, every tab on it and every form in a
@@ -92,13 +123,14 @@ func (p *page) everyFormFits(t *testing.T, who string) {
 	p.run("back to a desktop", chromedp.EmulateViewport(1280, 900))
 }
 
-// windowsOfEveryForm puts every form in the window a correction opens in, its
-// hidden way to give up shown, and hands back what fitsOnAPhone measured there.
+// windowsOfEveryForm puts every form but the sign-in form in the window a
+// correction opens in, its hidden way to give up shown, and hands back what
+// fitsOnAPhone measured there.
 const windowsOfEveryForm = `(() => {
 	const found = [];
 
 	for (const form of document.querySelectorAll('form[id]')) {
-		if (form.closest('.form-overlay')) continue;
+		if (form.closest('.form-overlay, #login-screen')) continue;
 
 		const cancels = [...form.querySelectorAll('button[hidden][id$="-cancel"]')];
 		cancels.forEach((button) => { button.hidden = false; });
@@ -119,7 +151,7 @@ const windowsOfEveryForm = `(() => {
 
 // fitsOnAPhone is the measure, defined in the page: what under root scrolls
 // sideways, reaches past either edge of the window, or is a button whose words
-// are folded although its row has room for them.
+// are folded onto more than one line.
 //
 // Three things scroll sideways on purpose and are left out with what they
 // hold: a table in its box, the year's tiles and a chart, each of which says so
@@ -175,10 +207,9 @@ const fitsOnAPhone = `window.fitsOnAPhone = (where, root) => {
 				Math.round(box.right > width ? box.right - width : -box.left) + 'px past the window');
 		}
 
-		if (node.tagName === 'BUTTON' && words(node) && !holdsBlocks(node) && lines(node) > 1 &&
-			box.width < room(node.parentElement) - 1) {
+		if (node.tagName === 'BUTTON' && words(node) && !holdsBlocks(node) && lines(node) > 1) {
 			found.push(where + ': "' + words(node) + '" is folded onto ' + lines(node) + ' lines in ' +
-				Math.round(box.width) + 'px while its row has ' + Math.round(room(node.parentElement)) + 'px');
+				Math.round(box.width) + 'px of a ' + Math.round(room(node.parentElement)) + 'px row');
 		}
 	}
 
