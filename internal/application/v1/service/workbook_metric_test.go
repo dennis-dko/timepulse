@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
-	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/memory"
 )
 
 // histogramSpy keeps every value recorded in a histogram, by name.
@@ -38,8 +37,8 @@ func TestImportedHoursCountAmongTheHoursBooked(t *testing.T) {
 	spy := &histogramSpy{values: map[string][]float64{}}
 
 	entries := service.NewTimesheetApplicationService(f.timesheetRepo, f.userRepo,
-		memory.NewProjectRepository(), 24).WithMetrics(spy)
-	workbook := service.NewWorkbookService(f.timesheetRepo, f.userRepo, memory.NewProjectRepository(), entries)
+		f.projectRepo, 24).WithMetrics(spy)
+	workbook := service.NewWorkbookService(f.timesheetRepo, f.userRepo, f.projectRepo, entries)
 
 	day := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 

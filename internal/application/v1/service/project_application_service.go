@@ -38,12 +38,17 @@ type ProjectApplicationService struct {
 	// cannot be removed. See DeleteProject.
 	timers repository.TimerRepository
 
-	// owners lets one creation or change of an owner's projects through at a
-	// time, from the projects as they stand to the write. Two creations of one
-	// name at once each found it free without the other and both were written,
-	// and a change read before another had landed wrote back what that one had
-	// just changed.
-	owners accountGates
+	// clocks and bookings are the owner's gates - the stopwatch's and the time
+	// entries', once WithGatesOf has handed them over - which a creation, a change
+	// and a deletion of a project hold from the projects as they stand to the
+	// write. Two creations of one name at once each found it free without the
+	// other; a change read before another had landed wrote back what that one had
+	// changed; and a project deleted or completed while somebody booked onto it
+	// or started a clock on it was checked for entries and clocks as they stood
+	// before, leaving an entry on a project that was gone, a clock that could
+	// never be stopped, or hours on a project that had closed. Always the clock
+	// first, as a stop holds it around its booking.
+	clocks, bookings *accountGates
 }
 
 // NewProjectApplicationService needs the time entries and the running clocks
@@ -57,10 +62,48 @@ func NewProjectApplicationService(
 		projectRepository:   projectRepo,
 		timesheetRepository: timesheetRepo,
 		timers:              timers,
+		clocks:              &accountGates{},
+		bookings:            &accountGates{},
 	}
 }
 
 var _ ProjectService = (*ProjectApplicationService)(nil)
+
+// WithGatesOf has the projects share the stopwatch's gates and the time
+// entries' behind it, so nothing the projects do can land between a booking's
+// or a clock's look at a project and its write. Main hands them over; without
+// it the projects keep gates of their own, which still keep their own changes
+// apart.
+func (s *ProjectApplicationService) WithGatesOf(timers *TimerService) *ProjectApplicationService {
+	s.clocks = &timers.clocks
+
+	if timers.timesheets != nil {
+		s.bookings = &timers.timesheets.bookings
+	}
+
+	return s
+}
+
+// enterOwner holds the owner's clock gate and then their booking gate, the
+// order a stop takes them in.
+func (s *ProjectApplicationService) enterOwner(ctx context.Context, owner uint) (leave func(), err error) {
+	leaveClock, err := s.clocks.enter(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+
+	leaveBookings, err := s.bookings.enter(ctx, owner)
+	if err != nil {
+		leaveClock()
+
+		return nil, err
+	}
+
+	return func() {
+		leaveBookings()
+		leaveClock()
+	}, nil
+}
 
 // ErrArchivingNeedsTheRight is a project put into the archive or taken out of it
 // by a caller without projects:archive. The transport answers it as that missing
@@ -110,7 +153,7 @@ func (s *ProjectApplicationService) CreateProject(
 		return nil, err
 	}
 
-	leave, err := s.owners.enter(ctx, ownerKey(cmd.OwnerID))
+	leave, err := s.bookings.enter(ctx, ownerKey(cmd.OwnerID))
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +325,7 @@ func (s *ProjectApplicationService) UpdateProject(
 		return nil, err
 	}
 
-	leave, err := s.owners.enter(ctx, ownerKey(existingProject.OwnerID))
+	leave, err := s.enterOwner(ctx, ownerKey(existingProject.OwnerID))
 	if err != nil {
 		return nil, err
 	}
@@ -536,6 +579,13 @@ func (s *ProjectApplicationService) DeleteProject(ctx context.Context, cmd comma
 	if err := domainservice.RequireVisible(project, cmd.ActorID); err != nil {
 		return err
 	}
+
+	leave, err := s.enterOwner(ctx, ownerKey(project.OwnerID))
+	if err != nil {
+		return err
+	}
+
+	defer leave()
 
 	// Counted rather than loaded: the refusal needs the number and nothing else.
 	entries, err := s.timesheetRepository.CountByFilter(ctx, repository.TimesheetFilter{ProjectID: cmd.ID})

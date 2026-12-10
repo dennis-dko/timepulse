@@ -80,16 +80,19 @@ func (s *TimesheetApplicationService) CreateTimesheet(
 		return nil, err
 	}
 
-	if err := s.requireUserAndProject(ctx, cmd.UserID, cmd.ProjectID); err != nil {
-		return nil, err
-	}
-
 	leave, err := s.bookings.enter(ctx, cmd.UserID)
 	if err != nil {
 		return nil, err
 	}
 
 	defer leave()
+
+	// Inside the gate, which a project's completion and deletion hold as well
+	// (ProjectApplicationService.WithGatesOf): asked before it, the project could
+	// close or go between the question and the entry.
+	if err := s.requireUserAndProject(ctx, cmd.UserID, cmd.ProjectID); err != nil {
+		return nil, err
+	}
 
 	if err := s.checkDailyBudget(ctx, cmd.UserID, cmd.Date, cmd.DurationHours, 0); err != nil {
 		return nil, err

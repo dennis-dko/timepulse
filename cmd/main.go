@@ -756,6 +756,7 @@ func main() {
 	// Through the timesheet service rather than the repository, so a timer
 	// booking meets exactly the rules a typed one meets.
 	timers := appservice.NewTimerService(timerRepo, timesheets)
+	projects.WithGatesOf(timers)
 	statistics := appservice.NewStatisticsService(timesheetRepo, projectRepo)
 
 	// The timesheet service is passed in rather than reimplemented: the import has
