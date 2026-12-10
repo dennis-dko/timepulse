@@ -40,6 +40,11 @@ func (s *UserDomainService) AssignRoleToUser(
 		return nil, err
 	}
 
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roleRepository.Hold()
+	defer release()
+
 	role, err := s.roleRepository.GetByName(ctx, roleName)
 	if err != nil {
 		return nil, err

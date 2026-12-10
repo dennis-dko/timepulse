@@ -198,7 +198,7 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 			WithCode("defaultRoleUndeletable", role.Name)
 	}
 
-	inUse, err := s.roles.CountUsers(ctx, id)
+	inUse, err := s.roles.DeleteUnassigned(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,7 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 			WithCode("roleStillAssigned", role.Name, inUse)
 	}
 
-	return s.roles.Delete(ctx, id)
+	return nil
 }
 
 // validateRole checks the name and rejects permissions the application does

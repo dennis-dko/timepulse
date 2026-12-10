@@ -106,6 +106,11 @@ func (s *UserApplicationService) CreateUser(
 	// required to fix, and every overtime balance computed from it would be
 	// wrong in a direction nobody would think to question.
 
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roleRepository.Hold()
+	defer release()
+
 	role, err := s.resolveRole(ctx, cmd.Role)
 	if err != nil {
 		return nil, err
@@ -238,6 +243,11 @@ func (s *UserApplicationService) UpdateUser(
 	}
 
 	if cmd.Role != nil {
+		// Held from finding the role to writing the account, so the role cannot be
+		// deleted in between.
+		release := s.roleRepository.Hold()
+		defer release()
+
 		role, roleErr := s.resolveRole(ctx, *cmd.Role)
 		if roleErr != nil {
 			return nil, roleErr

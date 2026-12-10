@@ -74,6 +74,11 @@ func (s *SessionService) provisionExternal(ctx context.Context, directoryUser *E
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roles.Hold()
+	defer release()
+
 	role, err := roleForArrival(ctx, s.roles, directoryUser.Role, s.defaultRole)
 	if err != nil {
 		return nil, err

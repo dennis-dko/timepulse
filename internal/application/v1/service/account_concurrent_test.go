@@ -101,3 +101,81 @@ func TestARoleAndAPasswordChangedAtOnceKeepBoth(t *testing.T) {
 		t.Error("the replaced password still opens the account")
 	}
 }
+
+// heldRoleMove holds an account's move to a role between finding the role and
+// writing the account, until the role's deletion has finished or a moment has
+// passed - the gap in which a deletion left the account pointing at a role that
+// was gone.
+type heldRoleMove struct {
+	repository.UserRepository
+
+	found, deleted chan struct{}
+}
+
+func (r *heldRoleMove) SetRole(ctx context.Context, user *model.User) error {
+	close(r.found)
+
+	select {
+	case <-r.deleted:
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	return r.UserRepository.SetRole(ctx, user)
+}
+
+// A role deleted while an account is moved to it leaves no account pointing at
+// a role that is gone: the deletion is refused, because by the time it counts
+// the role's accounts the account holds it.
+//
+// The deletion counted the role's accounts and then deleted it, with nothing
+// keeping a move out of the gap between finding the role and writing the
+// account, so the account was counted as nobody and kept a role that no longer
+// existed. PostgreSQL refuses that delete for the key; SQLite and MySQL let it
+// through, and the account had no rights at all.
+func TestARoleDeletedWhileAnAccountIsMovedToItLeavesNoAccountWithoutOne(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	auditor, err := f.roles.CreateRole(ctx, "auditor", "", []string{model.PermTimesheetReadOwn})
+	if err != nil {
+		t.Fatalf("create a role: %v", err)
+	}
+
+	found, deleted := make(chan struct{}), make(chan struct{})
+	move := domainservice.NewUserDomainService(
+		&heldRoleMove{UserRepository: f.userRepo, found: found, deleted: deleted}, f.roleRepo)
+
+	var turn atomic.Int32
+
+	answers := atOnce(func() error {
+		if turn.Add(1) == 1 {
+			_, err := move.AssignRoleToUser(ctx, f.userID, "auditor")
+
+			return err
+		}
+
+		select {
+		case <-found:
+		case <-time.After(time.Second):
+		}
+
+		defer close(deleted)
+
+		return f.roles.DeleteRole(ctx, auditor.ID)
+	})
+
+	for _, err := range answers {
+		if err != nil && !hasCode(err, "roleStillAssigned") {
+			t.Errorf("a deletion or a move failed for another reason: %v", err)
+		}
+	}
+
+	user, err := f.userRepo.GetByID(ctx, f.userID)
+	if err != nil {
+		t.Fatalf("read the account: %v", err)
+	}
+
+	if _, err := f.roleRepo.GetByID(ctx, user.RoleID); err != nil {
+		t.Errorf("the account points at role %d, which is gone: %v", user.RoleID, err)
+	}
+}

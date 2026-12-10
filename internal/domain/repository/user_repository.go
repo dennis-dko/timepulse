@@ -39,7 +39,9 @@ type UserRepository interface {
 	// SetIdentity writes the account's name and address.
 	SetIdentity(ctx context.Context, user *model.User) error
 
-	// SetRole writes the account's role.
+	// SetRole writes the account's role. Whoever calls it holds RoleRepository.Hold
+	// from finding the role to this write, so the role cannot be deleted in
+	// between; TestEveryWriteOfAnAccountsRoleHoldsTheRoles says so of every caller.
 	SetRole(ctx context.Context, user *model.User) error
 
 	// SetPassword writes the password's hash and whether it must be replaced at the

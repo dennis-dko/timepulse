@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
@@ -13,6 +14,9 @@ import (
 type RoleRepository struct {
 	store *store[model.Role]
 	users *UserRepository
+
+	// handingOut is what Hold and DeleteUnassigned share, as in SQL.
+	handingOut sync.RWMutex
 }
 
 // NewRoleRepository creates an in-memory role repository seeded with the
@@ -62,27 +66,32 @@ func (r *RoleRepository) Update(_ context.Context, role *model.Role) (*model.Rol
 	return r.store.update(role.ID, role)
 }
 
-func (r *RoleRepository) Delete(_ context.Context, id uint) error {
-	return r.store.delete(id)
+func (r *RoleRepository) Hold() (release func()) {
+	r.handingOut.RLock()
+
+	return sync.OnceFunc(r.handingOut.RUnlock)
 }
 
-func (r *RoleRepository) CountUsers(ctx context.Context, roleID uint) (int, error) {
-	if r.users == nil {
-		return 0, nil
-	}
+func (r *RoleRepository) DeleteUnassigned(ctx context.Context, id uint) (assigned int, err error) {
+	r.handingOut.Lock()
+	defer r.handingOut.Unlock()
 
-	all, err := r.users.GetAll(ctx)
-	if err != nil {
-		return 0, err
-	}
+	if r.users != nil {
+		all, err := r.users.GetAll(ctx)
+		if err != nil {
+			return 0, err
+		}
 
-	var count int
-
-	for _, user := range all {
-		if user.RoleID == roleID {
-			count++
+		for _, user := range all {
+			if user.RoleID == id {
+				assigned++
+			}
 		}
 	}
 
-	return count, nil
+	if assigned > 0 {
+		return assigned, nil
+	}
+
+	return 0, r.store.delete(id)
 }

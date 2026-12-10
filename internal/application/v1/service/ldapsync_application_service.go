@@ -588,8 +588,13 @@ func (s *LDAPSyncService) createMissing(
 ) error {
 	// Resolved once per role the answer names rather than once per entry: every
 	// entry of one answer carries the same default role, read from the settings
-	// the client held when it listed them.
+	// the client held when it listed them. So the roles are held for the whole
+	// loop rather than per account: a role found for the first arrival is handed
+	// to the last, and must not be deleted in between.
 	arrivals := map[string]*model.Role{}
+
+	release := s.roles.Hold()
+	defer release()
 
 	for _, directoryUser := range directoryUsers {
 		email := normalizeEmail(directoryUser.Email)
