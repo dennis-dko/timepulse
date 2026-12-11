@@ -85,3 +85,37 @@ func TestSigningOutOnAPhoneLeavesNothingOfTheApplicationOnScreen(t *testing.T) {
 			len(uncovered), uncovered[0])
 	}
 }
+
+// The way out on a telephone is pressed where a press reaches it, however long
+// something lies over it after More opens.
+//
+// A press aimed at it while something lay over it - the sheet still settling,
+// the dock coming back - reached that instead: the sheet stayed open, nothing
+// was sent, and a case waited out its patience for a sign-in screen that was
+// never asked for. Seen twice in CI on 2026-12-11, once at the end of the walk
+// over every form and once here. A cover laid over the sheet for a moment
+// stands in for whatever it was.
+func TestSigningOutOnAPhoneWaitsForTheWayOutToBeReachable(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	p.run("a telephone", chromedp.EmulateViewport(390, 760))
+
+	p.run("cover the sheet for a moment once More opens", chromedp.Evaluate(`(() => {
+		const bar = document.querySelector('.topbar');
+		const cover = document.createElement('div');
+		Object.assign(cover.style, { position: 'fixed', inset: '0', zIndex: '2147483647' });
+		new MutationObserver((changes, watch) => {
+			if (!bar.classList.contains('nav-open')) return;
+			watch.disconnect();
+			document.body.append(cover);
+			setTimeout(() => cover.remove(), 800);
+		}).observe(bar, { attributes: true, attributeFilter: ['class'] });
+		return true;
+	})()`, nil))
+
+	p.run("sign out", pressSignOut())
+	p.waitShown("#login-screen")
+}

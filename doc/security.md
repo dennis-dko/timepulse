@@ -56,7 +56,9 @@ Implemented, and verified against a running instance:
   reverted the first — recording the guided tour as seen erased a two-factor secret
   issued a moment earlier. The settings a person changes in passing now write their
   own column, and the two two-factor columns are written together as the one fact
-  they are.
+  they are. Since 2026-12-10 nothing writes the whole row at all: a password
+  changed while an administrator moved the account to another role still put the
+  old role back, so every writer of an account now writes only its own columns.
 
   The consequence to be aware of: turning two-factor on does **not** force a
   second factor on somebody who has a passkey, because their passkey is a way in

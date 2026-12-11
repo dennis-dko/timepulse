@@ -158,9 +158,17 @@ func TestAnUpdateFromAnEarlierReadLeavesTheAccountOutOfUse(t *testing.T) {
 
 	earlier.Name = "Somebody Renamed"
 
-	after, err := f.users.Update(ctx, earlier)
+	if err := f.users.SetIdentity(ctx, earlier); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+
+	if err := f.users.SetRole(ctx, earlier); err != nil {
+		t.Fatalf("move to a role: %v", err)
+	}
+
+	after, err := f.users.GetByID(ctx, user.ID)
 	if err != nil {
-		t.Fatalf("update: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 
 	if after.AccessAt(time.Now()) != model.AccessDeactivated {

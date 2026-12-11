@@ -565,6 +565,13 @@ func (s *WorkbookService) writeWithinTheDailyLimit(ctx context.Context, entries 
 
 	defer leave()
 
+	// And whether each project still takes the hours, which the plan asked a
+	// request ago: a project completed or deleted since holds the same gates
+	// while it closes, so asked here the answer stands until the write.
+	if err := s.requireProjectsStillOpen(ctx, entries); err != nil {
+		return err
+	}
+
 	for at, total := range hours {
 		if err := s.entries.checkDailyBudget(ctx, at.userID, at.day, total, 0); err != nil {
 			return err
@@ -574,6 +581,34 @@ func (s *WorkbookService) writeWithinTheDailyLimit(ctx context.Context, entries 
 	// One transaction, so a connection lost half way through leaves the database
 	// as it was rather than describing a file nobody has.
 	return s.timesheets.SaveMany(ctx, entries)
+}
+
+// requireProjectsStillOpen asks of every account and project an import writes
+// onto, once each, what a booking asks: that the project is there, the
+// account's to book on, and still active.
+func (s *WorkbookService) requireProjectsStillOpen(ctx context.Context, entries []*model.Timesheet) error {
+	type pair struct{ userID, projectID uint }
+
+	asked := map[pair]bool{}
+
+	for _, entry := range entries {
+		if !entry.HasProject() {
+			continue
+		}
+
+		at := pair{entry.UserID, *entry.ProjectID}
+		if asked[at] {
+			continue
+		}
+
+		asked[at] = true
+
+		if err := s.entries.requireUserAndProject(ctx, at.userID, at.projectID); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // descriptionOrNil keeps an empty description out of the column, so a row with

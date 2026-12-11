@@ -89,11 +89,11 @@ func TestSystemRoleCannotBeDeletedOrWeakened(t *testing.T) {
 
 	// Stripping permissions from the system role would lock the installation
 	// out of its own administration.
-	_, err := f.roles.UpdateRole(context.Background(), admin.ID, nil, nil, []string{model.PermUserRead})
+	_, err := f.roles.UpdateRole(context.Background(), admin.ID, nil, nil, []string{model.PermUserRead}, "")
 	requireKind(t, err, apperror.KindConflict)
 
 	renamed := "superuser"
-	_, err = f.roles.UpdateRole(context.Background(), admin.ID, &renamed, nil, nil)
+	_, err = f.roles.UpdateRole(context.Background(), admin.ID, &renamed, nil, nil, "")
 	requireKind(t, err, apperror.KindConflict)
 }
 
@@ -140,7 +140,7 @@ func TestARolesDescriptionIsHeldToTheLengthOfADescription(t *testing.T) {
 		t.Fatalf("a description of exactly the length allowed is refused: %v", err)
 	}
 
-	_, err = f.roles.UpdateRole(ctx, role.ID, nil, &long, nil)
+	_, err = f.roles.UpdateRole(ctx, role.ID, nil, &long, nil, "")
 	requireKind(t, err, apperror.KindInvalid)
 }
 

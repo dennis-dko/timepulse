@@ -74,6 +74,11 @@ func (s *SessionService) provisionExternal(ctx context.Context, directoryUser *E
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roles.Hold()
+	defer release()
+
 	role, err := roleForArrival(ctx, s.roles, directoryUser.Role, s.defaultRole)
 	if err != nil {
 		return nil, err
@@ -196,7 +201,11 @@ func (s *SessionService) reconcileExternal(
 		return existing, nil
 	}
 
-	return s.users.Update(ctx, existing)
+	if err := s.users.SetDirectoryEntry(ctx, existing); err != nil {
+		return nil, err
+	}
+
+	return s.users.GetByID(ctx, existing.ID)
 }
 
 // reachesOthers reports whether the account holds a right beyond its own work;

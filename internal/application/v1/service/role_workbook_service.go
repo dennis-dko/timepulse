@@ -226,7 +226,7 @@ func (s *RoleWorkbookService) ApplyRoles(ctx context.Context, plan *RolePlan) (i
 				planned.row.Name, planned.row.Description, planned.row.Granted)
 		} else {
 			description := planned.row.Description
-			_, err = s.admin.UpdateRole(ctx, planned.id, nil, &description, planned.row.Granted)
+			_, err = s.admin.UpdateRole(ctx, planned.id, nil, &description, planned.row.Granted, "")
 		}
 
 		if err != nil {

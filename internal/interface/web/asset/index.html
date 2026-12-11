@@ -1021,6 +1021,7 @@
                the card, the card's says what it is for. -->
           <h2 id="timesheet-form-title" data-i18n="ts.book">Book time</h2>
           <input type="hidden" name="id">
+          <input type="hidden" name="version">
           <!-- Shown once somebody has kept a template. Choosing one fills the
                fields below and books nothing - that is still the button. Unnamed,
                so it is never part of what the form sends or of its draft. -->
@@ -1577,6 +1578,7 @@
       <form method="post" id="form-project" class="card form popup-form" data-perm="projects:write">
         <h2 id="project-form-title" data-i18n="project.create">Create project</h2>
         <input type="hidden" name="id">
+        <input type="hidden" name="version">
         <p class="muted" data-i18n="project.hint">Your projects are yours: only you see them and book on them - and a manager you are assigned to, where this installation has managers. Two people working on the same thing keep a project each.</p>
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
@@ -1651,6 +1653,7 @@
       <form method="post" id="form-user" class="card form popup-form" data-perm="users:write">
         <h2 id="user-form-title" data-i18n="user.create">Add user</h2>
         <input type="hidden" name="id">
+        <input type="hidden" name="version">
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
           <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" required></label>
@@ -1725,6 +1728,7 @@
       <form method="post" id="form-role" class="card form popup-form" data-perm="roles:write" data-popup="wide">
         <h2 id="role-form-title" data-i18n="role.create">Create role</h2>
         <input type="hidden" name="id">
+        <input type="hidden" name="version">
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="64" required></label>
           <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
@@ -2469,6 +2473,7 @@
           <button type="button" id="backup-now" data-i18n="backup.now">Back up now</button>
         </div>
         <form method="post" id="form-backup-plan" class="form row-apart">
+          <input type="hidden" name="version">
           <div class="grid">
             <label data-i18n="backup.schedule">Schedule<input type="text" name="schedule" maxlength="255" placeholder="0 3 * * *" autocomplete="off"></label>
             <label data-i18n="backup.keep">Backups kept<input type="number" name="keep" min="1" max="365" step="1" required></label>
@@ -2487,6 +2492,7 @@
       </div>
 
       <form method="post" id="form-maintenance" class="card form" data-tab="operation">
+        <input type="hidden" name="version">
         <h2 data-i18n="maint.title">Maintenance mode</h2>
         <p class="muted" data-i18n="maint.hint">Turns everyone else away with a notice while the installation stays running. Use it before restoring or moving the database: time recorded during that window is lost when the snapshot goes back, and whoever recorded it has no way to know.</p>
         <p class="muted minus" data-i18n="maint.who">While it is on, only people who may administer this installation can work: this built-in account and anyone holding the administrator role. Everyone else is turned away — that is the point.</p>
@@ -2499,6 +2505,7 @@
       </form>
 
       <form method="post" id="form-branding" class="card form" data-tab="appearance">
+        <input type="hidden" name="brandingVersion">
         <h2 data-i18n="admin.branding">Appearance</h2>
         <p class="muted" data-i18n="admin.brandingHint">Title, banner, logo and footer of this installation.</p>
         <div class="grid">
@@ -2604,6 +2611,7 @@
       </form>
 
       <form method="post" id="form-operational" class="card form" data-tab="operation">
+        <input type="hidden" name="version">
         <h2 data-i18n="ops.title">Operation and limits</h2>
         <p class="muted" data-i18n="ops.hint">Each field holds the value in force: the configuration file's, unless it was changed here. A value set back to the file's, or emptied, follows the file again. Changes take effect within a few seconds, without a restart - except the session lifetime, which applies from the next sign-in.</p>
         <div class="grid">
@@ -2666,6 +2674,7 @@
       </form>
 
       <form method="post" id="form-datasource" class="card form" data-tab="data">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.database">Database connection</h2>
         <p class="muted" id="datasource-active"></p>
         <p class="muted" data-i18n="admin.databaseHint">The connection is saved and used the next time the application starts. Switching it while running would not be safe.</p>
@@ -2710,6 +2719,7 @@
       </form>
 
       <form method="post" id="form-ldap" class="card form" data-tab="directory">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.ldap">LDAP connection</h2>
         <p class="muted" data-i18n="admin.ldapHint">When enabled, passwords are checked against the directory. Unknown users are created locally on their first successful sign-in.</p>
         <div class="perm-grid switch-row">
@@ -2811,6 +2821,7 @@
       <!-- The provider people may sign in through instead of with a password.
            Read at every sign-in, so a change here holds from the next one. -->
       <form method="post" id="form-openid" class="card form" data-tab="signin">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.openid">Sign-in provider (OpenID Connect)</h2>
         <p class="muted" data-i18n="admin.openidHint">People can sign in through your organisation’s provider – Keycloak, Authentik, Entra ID, Google – instead of with a password, once each of them has linked their account to it under My account. Nobody is signed in by an address alone, and no account is ever made for somebody the provider knows. Register this installation at the provider with the address below to send people back to.</p>
         <div class="perm-grid switch-row">
@@ -2873,6 +2884,7 @@
       </div>
 
       <form method="post" id="form-telemetry" class="card form" data-tab="logs">
+        <input type="hidden" name="version">
         <h2 data-i18n="tel.title">Logging, metrics and tracing</h2>
         <p class="muted" id="telemetry-active"></p>
         <p class="muted" data-i18n="tel.hint">The log level applies at once. The metrics port is bound and the trace exporter is built while the application starts, so those are saved here and applied the next time it starts; the restart card lists what is waiting. A field following the configuration file shows its value from there and keeps it; a value set back to the file's follows the file again.</p>

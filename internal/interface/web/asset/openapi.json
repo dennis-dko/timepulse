@@ -789,13 +789,13 @@
           "timesheets"
         ],
         "summary": "Update an entry",
-        "description": "Changes an entry of your own, or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy. Anybody else’s answers 404, exactly as an id nobody holds does, so the answer does not say which ids are real - on every method, not only here. Naming in `userId` an account you may not book for, which would hand the entry over, is refused. A project given here goes through the same checks as booking onto it: it must exist, be one you may see, and still accept hours. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. A `projectId` of 0 takes the entry off its project, and an empty `description` empties it.",
+        "description": "Changes an entry of your own, or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy. Anybody else’s answers 404, exactly as an id nobody holds does, so the answer does not say which ids are real - on every method, not only here. Naming in `userId` an account you may not book for, which would hand the entry over, is refused. A project given here goes through the same checks as booking onto it: it must exist, be one you may see, and still accept hours. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. A `projectId` of 0 takes the entry off its project, and an empty `description` empties it. Sent with the `version` the entry was read with, the change is made only if the entry still says that; otherwise nothing is written and the answer is 409 changedMeanwhile, so a form opened on an older version does not write over a newer one. Left out, the change is made whatever the entry says now.",
         "responses": {
           "200": {
             "description": "Updated"
           },
           "409": {
-            "description": "The day would go over its ceiling, or the project no longer accepts hours"
+            "description": "The day would go over its ceiling, or the project no longer accepts hours, or the entry changed since the `version` sent was read or became another account's since you were allowed to change it (changedMeanwhile)"
           }
         }
       },
@@ -833,7 +833,7 @@
             "description": "Moved"
           },
           "409": {
-            "description": "The entry is already on that project, or the project is closed for booking"
+            "description": "The entry is already on that project, or the project is closed for booking, or the entry became another account's since you were allowed to move it (changedMeanwhile)"
           }
         },
         "description": "Moves an entry of your own - or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy - onto another project of its owner's. Any other entry, and a project that is not its owner's, answers 404. Needs `timesheets:transfer`."
@@ -929,13 +929,13 @@
           "projects"
         ],
         "summary": "Update a project",
-        "description": "Changes a project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. An empty `endDate` takes the end date off, an empty `description` empties it, a `budgetHours` of 0 takes the budget off, an `hourlyRate` of 0 takes the rate off, and an empty `currency` is EUR again. A rate below 0 or above 100000 is refused (invalidFields hourlyRate), and a currency that is not three letters (invalidFields currency). A `status` that moves the project into the archive or out of it needs `projects:archive`, as the archive route does (missingPermission); one sent as it already is changes nothing.",
+        "description": "Changes a project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. An empty `endDate` takes the end date off, an empty `description` empties it, a `budgetHours` of 0 takes the budget off, an `hourlyRate` of 0 takes the rate off, and an empty `currency` is EUR again. A rate below 0 or above 100000 is refused (invalidFields hourlyRate), and a currency that is not three letters (invalidFields currency). A `status` that moves the project into the archive or out of it needs `projects:archive`, as the archive route does (missingPermission); one sent as it already is changes nothing. Sent with the `version` the project was read with, the change is made only if the project still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the project says now.",
         "responses": {
           "200": {
             "description": "Updated"
           },
           "409": {
-            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`)"
+            "description": "A new `name` the owner already gives another project, compared regardless of case and of spaces round it (`projectNameTaken`), or the project changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       },
@@ -1200,9 +1200,13 @@
           "users"
         ],
         "summary": "Update a user",
+        "description": "Sent with the `version` the account was read with, a change of its name or address is made only if neither has changed since; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the account says now.",
         "responses": {
           "200": {
             "description": "Updated"
+          },
+          "409": {
+            "description": "The address is another account's (emailTaken), or the name or address changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       },
@@ -1479,10 +1483,10 @@
             "description": "Updated"
           },
           "409": {
-            "description": "System roles cannot be renamed or weakened"
+            "description": "System roles cannot be renamed or weakened, or the role changed since the `version` sent was read (changedMeanwhile)"
           }
         },
-        "description": "A system role may be described differently and nothing else: not renamed, and its permissions not changed in either direction. That role belongs to the built-in administrator, which configures the installation and records no time — a right added here would hand it a working day from the screen that administers roles. Somebody who should both work here and administer is given the user-admin role instead."
+        "description": "A system role may be described differently and nothing else: not renamed, and its permissions not changed in either direction. That role belongs to the built-in administrator, which configures the installation and records no time — a right added here would hand it a working day from the screen that administers roles. Somebody who should both work here and administer is given the user-admin role instead. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now."
       },
       "delete": {
         "tags": [
@@ -1533,7 +1537,7 @@
         ],
         "summary": "What the installation adds to its name, its logo and footer",
         "security": [],
-        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called TimePulse; title is what follows it after a bar (TimePulse | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing.",
+        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called TimePulse; title is what follows it after a bar (TimePulse | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing. brandingVersion is the version the branding card sends back with a save (see PUT /settings/branding).",
         "responses": {
           "200": {
             "description": "Branding"
@@ -1547,12 +1551,16 @@
           "settings"
         ],
         "summary": "Save branding",
+        "description": "Sent with the `brandingVersion` GET /branding answered, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. Under its own name because that answer's `version` is the application's, so a client sending the answer back sends the right one.",
         "responses": {
           "200": {
             "description": "Saved"
           },
           "403": {
             "description": "Built-in administrator only"
+          },
+          "409": {
+            "description": "The card changed since the `brandingVersion` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1635,10 +1643,13 @@
           "settings"
         ],
         "summary": "Set the operational limits",
-        "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only.",
+        "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1711,13 +1722,13 @@
           "settings"
         ],
         "summary": "Save the database connection; applied on the next restart",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`) or tables that are not TimePulse's (`datasourceForeign`) are refused, because that start could not use them; an empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`) or tables that are not TimePulse's (`datasourceForeign`) are refused, because that start could not use them; an empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. It is asked about before the database is, so the questions below come only for a save that is not over somebody else's.",
         "responses": {
           "200": {
             "description": "Saved"
           },
           "409": {
-            "description": "The database does not answer (`datasourceUnreachable`, with what the driver said under \"detail\"), holds what the next start could not use (`datasourceNewerSchema`, `datasourceForeign`), or is empty and was not confirmed (`datasourceEmpty`, `datasourceFileMissing`); nothing was saved"
+            "description": "The database does not answer (`datasourceUnreachable`, with what the driver said under \"detail\"), holds what the next start could not use (`datasourceNewerSchema`, `datasourceForeign`), or is empty and was not confirmed (`datasourceEmpty`, `datasourceFileMissing`); nothing was saved, or the card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1740,10 +1751,13 @@
           "settings"
         ],
         "summary": "Set the logging, metrics and tracing settings; applied on the next restart",
-        "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only.",
+        "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1780,9 +1794,13 @@
           "settings"
         ],
         "summary": "Save the LDAP configuration; takes effect immediately",
+        "description": "An empty bindPassword keeps the stored one. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1805,10 +1823,13 @@
           "settings"
         ],
         "summary": "Configure the provider people sign in through",
-        "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in.",
+        "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "responses": {
           "200": {
             "description": "The stored provider, as GET answers"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -3213,7 +3234,7 @@
           "settings"
         ],
         "summary": "Turn maintenance mode on or off",
-        "description": "While it is on, everything but signing in and the settings themselves is refused, so an administrator cannot lock themselves out of turning it off again.",
+        "description": "While it is on, everything but signing in and the settings themselves is refused, so an administrator cannot lock themselves out of turning it off again. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3227,6 +3248,10 @@
                   "message": {
                     "type": "string",
                     "description": "Shown on the sign-in screen."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the card was read with, from GET /maintenance."
                   }
                 }
               }
@@ -3236,6 +3261,9 @@
         "responses": {
           "200": {
             "description": "The state as it now stands"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -3630,7 +3658,7 @@
           "settings"
         ],
         "summary": "Save when backups are made",
-        "description": "A five-field cron expression read in the installation’s timezone - empty makes no backup on its own - and how many backups are kept. A schedule the scheduler could not read is refused rather than stored. Answers with the whole card. Recorded in the administration log.",
+        "description": "A five-field cron expression read in the installation’s timezone - empty makes no backup on its own - and how many backups are kept. A schedule the scheduler could not read is refused rather than stored. Answers with the whole card. Recorded in the administration log. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3703,6 +3731,9 @@
           },
           "400": {
             "description": "A schedule that would never run, or a number outside 1 to 365"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }

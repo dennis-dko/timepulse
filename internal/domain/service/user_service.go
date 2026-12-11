@@ -40,6 +40,11 @@ func (s *UserDomainService) AssignRoleToUser(
 		return nil, err
 	}
 
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roleRepository.Hold()
+	defer release()
+
 	role, err := s.roleRepository.GetByName(ctx, roleName)
 	if err != nil {
 		return nil, err
@@ -56,12 +61,11 @@ func (s *UserDomainService) AssignRoleToUser(
 
 	user.RoleID = role.ID
 
-	updatedUser, err := s.userRepository.Update(ctx, user)
-	if err != nil {
+	if err := s.userRepository.SetRole(ctx, user); err != nil {
 		return nil, err
 	}
 
-	return updatedUser, nil
+	return s.userRepository.GetByID(ctx, userID)
 }
 
 // SetAccess decides whether an account may be used: in use, deactivated until

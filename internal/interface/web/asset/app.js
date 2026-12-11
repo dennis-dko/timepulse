@@ -7157,6 +7157,7 @@ function editUser(user) {
   if (!form) return;
 
   form.elements.id.value = String(user.id);
+  form.elements.version.value = user.version ?? '';
   form.elements.name.value = user.name;
   form.elements.email.value = user.email;
 
@@ -7178,6 +7179,7 @@ function resetUserForm() {
 
   form.reset();
   form.elements.id.value = '';
+  form.elements.version.value = '';
 
   showUserCreationFields(true);
 
@@ -7385,6 +7387,7 @@ function editRole(role) {
   const shipped = role.isSystem || role.isDefault;
 
   form.elements.id.value = String(role.id);
+  form.elements.version.value = role.version ?? '';
 
   // Shown in the reader's language, because this is a reading screen. The
   // identifier and the English description in the database are what a role is
@@ -7443,6 +7446,7 @@ function resetRoleForm() {
   const form = $('#form-role');
   form.reset();
   form.elements.id.value = '';
+  form.elements.version.value = '';
   form.elements.name.readOnly = false;
   form.elements.description.readOnly = false;
 
@@ -7595,6 +7599,7 @@ function editProject(project) {
   if (!form) return;
 
   form.elements.id.value = String(project.id);
+  form.elements.version.value = project.version ?? '';
   form.elements.name.value = project.name;
   form.elements.description.value = project.description ?? '';
 
@@ -7711,6 +7716,7 @@ function resetProjectForm() {
 
   form.reset();
   form.elements.id.value = '';
+  form.elements.version.value = '';
 
   // Emptied through setDateField for the same reason they were filled through it,
   // and only then today back into the start: reset empties it, and making a
@@ -7772,6 +7778,7 @@ function editTimesheet(entry, { backTo } = {}) {
   else delete form.dataset.backTo;
 
   form.elements.id.value = String(entry.id);
+  form.elements.version.value = entry.version ?? '';
   form.elements.projectId.value = entry.projectId ? String(entry.projectId) : '';
   setDateField(form.elements.date, entry.date);
   form.elements.durationHours.value = String(entry.durationHours);
@@ -7839,6 +7846,7 @@ function resetTimesheetForm() {
   if (!form) return;
 
   form.elements.id.value = '';
+  form.elements.version.value = '';
   form.elements.durationHours.value = '';
   form.elements.description.value = '';
 
@@ -8880,6 +8888,58 @@ async function bookUnlessATwin(body) {
 
     return api('/timesheets', { method: 'POST', body: JSON.stringify(body) });
   }
+}
+
+/**
+ * Saves a change of something a form was opened on, and asks before writing it
+ * over a newer version.
+ *
+ * The form keeps the version it was opened on in a hidden field, and the change
+ * carries it. A save made elsewhere in between used to be written over without a
+ * word; now the server refuses a change of a version that is no longer the
+ * record's (changedMeanwhile), and the reader decides. Saving theirs anyway sends
+ * the change again without a version; declining writes nothing and leaves what
+ * they typed in the form.
+ *
+ * Elsewhere rather than somebody else, in the question as here: each account
+ * keeps its own entries, so the save in between is most often the reader's own,
+ * on a telephone or in a second tab - the maintainer's wording of 2026-12-11.
+ *
+ * A hidden field rather than a mark on the form, because a draft keeps every
+ * named field: what somebody typed comes back after a reload with the version it
+ * was typed against, and is asked about rather than saved over what the reload
+ * fetched.
+ *
+ * field names the version in the form, the change and the answer alike: version,
+ * but for the branding, whose answer's version is the application's.
+ */
+async function putOpened(form, path, body, field = 'version') {
+  const send = (sent) => api(path, { method: 'PUT', body: JSON.stringify(sent) });
+
+  let answer;
+
+  try {
+    answer = await send(body);
+  } catch (err) {
+    if (err.refusal?.code !== 'changedMeanwhile') throw err;
+
+    const overwrite = await confirmDialog({
+      title: t('changed.title', 'Changed in the meantime'),
+      text: t('changed.text', 'This was saved somewhere else while you had it open - on another device or in another tab, perhaps. Save your version anyway?'),
+      detail: t('changed.detail', 'Cancel saves nothing and leaves what you typed in the form.'),
+      confirmLabel: t('changed.overwrite', 'Save mine'),
+    });
+
+    if (!overwrite) throw Object.assign(new Error('a newer version kept'), { declined: true });
+
+    const { [field]: _, ...unconditional } = body;
+
+    answer = await send(unconditional);
+  }
+
+  if (form?.elements[field] && answer?.[field]) form.elements[field].value = answer[field];
+
+  return answer;
 }
 
 /**
@@ -10417,6 +10477,7 @@ async function loadOpenIDSettings() {
   form.elements.issuer.value = config.issuer ?? '';
   form.elements.clientId.value = config.clientId ?? '';
   form.elements.label.value = config.label ?? '';
+  form.elements.version.value = config.version ?? '';
 }
 
 function openIDPayload() {
@@ -10428,6 +10489,7 @@ function openIDPayload() {
     clientId: form.elements.clientId.value.trim(),
     clientSecret: secretOf(form.elements.clientSecret),
     label: form.elements.label.value.trim(),
+    version: form.elements.version.value,
   };
 }
 
@@ -10456,7 +10518,7 @@ function wireOpenID() {
   $('#form-openid').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/openid', { method: 'PUT', body: JSON.stringify(openIDPayload()) }),
+      () => putOpened($('#form-openid'), '/settings/openid', openIDPayload()),
       t('admin.saved', 'Settings saved'),
       async () => { await loadAdmin(); await loadOpenIDOffer(); });
   });
@@ -11252,6 +11314,8 @@ async function loadAdmin() {
   // Skipped as one block. Filling half of it would leave the boxes showing one
   // thing and the draft holding another, which is worse than either.
   if (!beingEdited(form)) {
+    form.elements.brandingVersion.value = branding.brandingVersion ?? '';
+
     // The two that are the same in every language. A logo, an address and a link
     // do not translate - translating a link would be translating where it goes.
     for (const field of ['companyName', 'companyUrl']) {
@@ -11348,6 +11412,7 @@ async function loadAdmin() {
     for (const field of ['dialect', 'name', 'host', 'port', 'user', 'sslMode']) {
       dsForm.elements[field].value = source[field] ?? '';
     }
+    dsForm.elements.version.value = ds.version ?? '';
   }
 
   showRunningConnection(dsForm, ds);
@@ -11406,6 +11471,7 @@ async function loadAdmin() {
     // it through, which sets a <select> to a value none of its options carry and
     // leaves it showing nothing at all.
     ldapForm.elements.defaultRole.value = ldap.defaultRole || ORDINARY_ROLE;
+    ldapForm.elements.version.value = ldap.version ?? '';
   }
 
   keepSecret(ldapForm.elements.bindPassword, ldap.hasPassword, !beingEdited(ldapForm));
@@ -11940,8 +12006,7 @@ function wireAdmin() {
     // the one place the logo is drawn is redrawn by loadBranding like everything
     // else on the page.
     saveForm(e.target, async () => {
-      const saved = await api('/settings/branding',
-        { method: 'PUT', body: JSON.stringify(body) });
+      const saved = await putOpened(e.target, '/settings/branding', body, 'brandingVersion');
 
       // The copy the language chooser fills its boxes from, brought up to date
       // from what was just sent rather than from the load that follows: between
@@ -11992,7 +12057,7 @@ function wireAdmin() {
     const body = datasourcePayload(e.target);
 
     saveForm(e.target,
-      () => saveDatasourceAskingAboutEmpty(body),
+      () => saveDatasourceAskingAboutEmpty(e.target, body),
       null,
       // loadAdmin ends with loadRestart, so the card follows - and announceSave
       // reads what that just worked out, rather than promising a restart on
@@ -12014,7 +12079,7 @@ function wireAdmin() {
   $('#form-ldap').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/ldap', { method: 'PUT', body: JSON.stringify(ldapPayload()) }),
+      () => putOpened($('#form-ldap'), '/settings/ldap', ldapPayload()),
       t('admin.saved', 'Settings saved'),
       loadAdmin);
   });
@@ -12022,7 +12087,7 @@ function wireAdmin() {
   $('#form-sync-schedule').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/ldap', { method: 'PUT', body: JSON.stringify(ldapPayload()) }),
+      () => putOpened($('#form-ldap'), '/settings/ldap', ldapPayload()),
       null,
       // The restart card too: the schedule is the one directory setting that
       // waits, because a scheduler is built while the application starts - and
@@ -12048,12 +12113,9 @@ function wireAdmin() {
  * than only said. A missing file is named, because a mistyped name looks exactly
  * like one to be made. Declined, nothing is saved and nothing more is said.
  */
-async function saveDatasourceAskingAboutEmpty(body) {
-  const send = (extra) => api('/settings/datasource',
-    { method: 'PUT', body: JSON.stringify({ ...body, ...extra }) });
-
+async function saveDatasourceAskingAboutEmpty(form, body) {
   try {
-    return await send({});
+    return await putOpened(form, '/settings/datasource', body);
   } catch (err) {
     const code = err.refusal?.code;
     if (code !== 'datasourceEmpty' && code !== 'datasourceFileMissing') throw err;
@@ -12073,7 +12135,12 @@ async function saveDatasourceAskingAboutEmpty(body) {
 
     if (!yes) throw Object.assign(new Error('an empty database not saved'), { declined: true });
 
-    return send({ confirmEmpty: true });
+    // Without the version, which the first send was asked about already: sent
+    // again, a save the reader chose to make over somebody else's would be
+    // refused for it a second time.
+    const { version: _, ...asked } = body;
+
+    return putOpened(form, '/settings/datasource', { ...asked, confirmEmpty: true });
   }
 }
 
@@ -12334,6 +12401,10 @@ function ldapPayload() {
   const schedule = $('#form-sync-schedule');
   const typed = schedule ? schedule.elements.syncSchedule.value.trim() : '';
   body.syncSchedule = theFilesOwn(typed, schedule?.elements.syncSchedule.dataset.file) ? '' : typed;
+
+  // Both cards save the whole directory, so both send the version the
+  // connection's card was filled with; see putOpened.
+  body.version = form.elements.version.value;
 
   return body;
 }
@@ -16257,6 +16328,8 @@ function fillOperationalForm(data) {
   // replace whatever had been typed with the server's copy.
   if (beingEdited(form)) return;
 
+  form.elements.version.value = data.version ?? '';
+
   for (const field of OPERATIONAL_FIELDS) {
     const input = form.elements[field];
 
@@ -16315,8 +16388,8 @@ function wireOperational() {
   $('#form-operational').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/operational', {
-        method: 'PUT', body: JSON.stringify(operationalPayload()),
+      () => putOpened(e.target, '/settings/operational', {
+        ...operationalPayload(), version: e.target.elements.version.value,
       }),
       t('ops.saved', 'Limits saved'),
       loadOperational);
@@ -16766,6 +16839,7 @@ function drawBackups() {
   if (!beingEdited(form)) {
     form.elements.schedule.value = state.schedule ?? '';
     form.elements.keep.value = String(state.keep);
+    form.elements.version.value = state.version ?? '';
   }
 
   form.elements.keep.max = String(state.maxKeep);
@@ -16829,12 +16903,10 @@ function wireBackups() {
 
     const form = e.target;
 
-    saveForm(form, () => api('/settings/backups/plan', {
-      method: 'PUT',
-      body: JSON.stringify({
-        schedule: form.elements.schedule.value.trim(),
-        keep: Number(form.elements.keep.value),
-      }),
+    saveForm(form, () => putOpened(form, '/settings/backups/plan', {
+      schedule: form.elements.schedule.value.trim(),
+      keep: Number(form.elements.keep.value),
+      version: form.elements.version.value,
     }), t('admin.saved', 'Settings saved'), (state) => {
       backupState = state;
       redrawable('backups', drawBackups);
@@ -21001,7 +21073,10 @@ function fillTelemetryForm(data) {
   // which the comment over it calls the one thing here somebody wants to copy.
   // An administrator who types in this form and then restarts from the card below
   // came back to a description of the process that had gone.
-  if (!beingEdited(form)) fillTelemetryBoxes(form, configured, data.file ?? {});
+  if (!beingEdited(form)) {
+    fillTelemetryBoxes(form, configured, data.file ?? {});
+    form.elements.version.value = data.version ?? '';
+  }
 
   const active = data.active ?? {};
 
@@ -21131,8 +21206,8 @@ function wireTelemetry() {
   $('#form-telemetry').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/telemetry', {
-        method: 'PUT', body: JSON.stringify(telemetryPayload()),
+      () => putOpened(e.target, '/settings/telemetry', {
+        ...telemetryPayload(), version: e.target.elements.version.value,
       }),
       // Named afterwards rather than here: whether this needs a restart depends
       // on whether it changed anything the running process has not got.
@@ -22094,6 +22169,7 @@ async function loadMaintenance() {
     // an installation that is out of it.
     form.elements.enabled.defaultChecked = Boolean(state.enabled);
     form.elements.message.defaultValue = state.message ?? '';
+    form.elements.version.value = state.version ?? '';
   }
 
   return Boolean(state.enabled);
@@ -22141,9 +22217,8 @@ function wireMaintenance() {
     }
 
     saveForm(form,
-      () => api('/settings/maintenance', {
-        method: 'PUT',
-        body: JSON.stringify({ enabled, message: form.elements.message.value }),
+      () => putOpened(form, '/settings/maintenance', {
+        enabled, message: form.elements.message.value, version: form.elements.version.value,
       }),
       enabled
         ? t('maint.onSaved', 'The installation is now out of service.')
@@ -23972,10 +24047,10 @@ function wireForms() {
       const correction = {
         name: form.elements.name.value.trim(),
         email: form.elements.email.value.trim(),
+        version: form.elements.version.value,
       };
 
-      mutate(() => api(`/users/${id}`,
-        { method: 'PUT', body: JSON.stringify(correction) }),
+      mutate(() => putOpened(form, `/users/${id}`, correction),
       t('msg.userSaved', 'User saved'),
       async () => { resetUserForm(); await refreshAll(); });
 
@@ -24007,10 +24082,10 @@ function wireForms() {
     };
 
     const request = id
-      ? api(`/roles/${id}`, { method: 'PUT', body: JSON.stringify(body) })
-      : api('/roles', { method: 'POST', body: JSON.stringify(body) });
+      ? () => putOpened(form, `/roles/${id}`, { ...body, version: form.elements.version.value })
+      : () => api('/roles', { method: 'POST', body: JSON.stringify(body) });
 
-    mutate(() => request, id ? t('msg.roleSaved', 'Role saved') : t('msg.roleCreated', 'Role created'),
+    mutate(request, id ? t('msg.roleSaved', 'Role saved') : t('msg.roleCreated', 'Role created'),
       async () => { resetRoleForm(); await refreshAll(); });
   });
 
@@ -24060,8 +24135,7 @@ function wireForms() {
       changes.hourlyRate = rate === '' ? 0 : Number(rate);
       changes.billable = form.elements.billable.checked;
 
-      mutate(() => api(`/projects/${id}`,
-        { method: 'PUT', body: JSON.stringify(changes) }),
+      mutate(() => putOpened(form, `/projects/${id}`, changes),
       t('msg.projectSaved', 'Project saved'),
       async () => { resetProjectForm(); await refreshAll(); });
 
@@ -24113,16 +24187,13 @@ function wireForms() {
     // already says whose it is.
     if (!editing && viewingFor) body.userId = viewingFor.id;
 
-    const path = editing ? `/timesheets/${id}` : '/timesheets';
-    const method = editing ? 'PUT' : 'POST';
-
     // Whether the booking waits on this device rather than having been booked,
     // which decides what is said once it is put away.
     let kept = false;
 
     mutate(async () => {
       try {
-        if (editing) await api(path, { method, body: JSON.stringify(body) });
+        if (editing) await putOpened(form, `/timesheets/${id}`, body);
         else await bookUnlessATwin(body);
       } catch (err) {
         if (editing || !err.unreachable) throw err;

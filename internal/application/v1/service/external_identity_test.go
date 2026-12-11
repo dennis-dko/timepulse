@@ -32,7 +32,7 @@ func externalUserWithID(t *testing.T, f *fixture, email, externalID string) uint
 
 	user.ExternalID = externalID
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("store identifier for %s: %v", email, err)
 	}
 
@@ -630,7 +630,7 @@ func TestAnExternalAdministratorStillSignsIn(t *testing.T) {
 	user.IsExternal = true
 	user.ExternalID = "uuid-admin"
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("mark external: %v", err)
 	}
 

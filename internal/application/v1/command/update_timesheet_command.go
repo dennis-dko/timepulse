@@ -18,6 +18,16 @@ type UpdateTimesheetCommand struct {
 	// UpdatedBy is the manager making the change in the owner's name, zero for the
 	// owner.
 	UpdatedBy uint
+
+	// Owner is whose the entry was when the caller was allowed to change it, zero
+	// for a caller that asked nobody. An entry that has become somebody else's
+	// since is refused as changedMeanwhile: the right was asked of the account it
+	// belonged to then.
+	Owner uint
+
+	// Version is the entry's common.Version as the caller read it, empty to
+	// change it whatever it says now.
+	Version string
 }
 
 // UpdateTimesheetCommandResult command to get update result of existing timesheet

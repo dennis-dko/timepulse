@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/timepulse/internal/application/v1/common"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 )
 
@@ -78,6 +79,12 @@ type InstanceResponse struct {
 	// of the branding: it is in the footer of a page anyone can reach, and a
 	// version number is not what keeps an installation safe.
 	Version string `json:"version"`
+
+	// BrandingVersion is what the branding card sends back with a save, under
+	// the same name: see SettingsHandler.saving. A name of its own, because
+	// version is the build above, which the footer and the update card read -
+	// and a client sending this answer back would send that as the card's.
+	BrandingVersion string `json:"brandingVersion"`
 }
 
 // Branding handles GET /api/v1/branding.
@@ -93,6 +100,7 @@ func (h *SettingsHandler) Branding(c *gofr.Context) (any, error) {
 	return InstanceResponse{
 		BrandingResponse: newBrandingResponse(branding),
 		Version:          h.version,
+		BrandingVersion:  brandingVersion(branding),
 	}, nil
 }
 
@@ -102,12 +110,29 @@ func (h *SettingsHandler) SaveBranding(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	var req BrandingResponse
+	var req struct {
+		BrandingResponse
+
+		BrandingVersion string `json:"brandingVersion"`
+	}
+
 	if err := bind(c, &req); err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	err := h.settings.SaveBranding(c, model.Branding{
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.settings.Branding(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.BrandingVersion, brandingVersion(current)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	err = h.settings.SaveBranding(c, model.Branding{
 		Title:       req.Title,
 		TabTitle:    req.TabTitle,
 		Banner:      req.Banner,
@@ -159,6 +184,7 @@ func (h *SettingsHandler) SaveBranding(c *gofr.Context) (any, error) {
 	return InstanceResponse{
 		BrandingResponse: newBrandingResponse(branding),
 		Version:          h.version,
+		BrandingVersion:  brandingVersion(branding),
 	}, nil
 }
 
@@ -228,4 +254,9 @@ func cropsOf(b model.Branding) map[string]CropResponse {
 // what it is given rather than trusting it.
 func cropFrom(c CropResponse) model.Crop {
 	return model.Crop{X: c.X, Y: c.Y, W: c.W, H: c.H}
+}
+
+// brandingVersion is the branding card's version: everything the card shows.
+func brandingVersion(b model.Branding) string {
+	return common.Version(newBrandingResponse(b))
 }

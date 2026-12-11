@@ -47,6 +47,10 @@ type UpdateProjectCommand struct {
 	// MayArchive says the editor holds projects:archive, without which a status
 	// moves neither into the archive nor out of it.
 	MayArchive bool
+
+	// Version is the project's common.Version as the editor read it, empty to
+	// change it whatever it says now.
+	Version string
 }
 
 // UpdateProjectCommandResult command to get update result of existing project

@@ -122,17 +122,65 @@ func pressSignOut() chromedp.Action {
 		}
 
 		if where != "" {
-			if err := chromedp.Run(ctx,
-				chromedp.WaitVisible(where, chromedp.ByQuery),
-				chromedp.Click(where, chromedp.ByQuery)); err != nil {
+			if err := pressWhereItReaches(ctx, where); err != nil {
 				return err
 			}
 		}
 
-		return chromedp.Run(ctx,
-			chromedp.WaitVisible("#logout", chromedp.ByQuery),
-			chromedp.Click("#logout", chromedp.ByQuery))
+		return pressWhereItReaches(ctx, "#logout")
 	})
+}
+
+// pressWhereItReaches presses an element once it stands still and a press at its
+// middle would reach it rather than whatever lies over it.
+//
+// Visible is not enough. A press aimed at the way out while something lay over
+// it - More's sheet still settling, the dock coming back - reached that instead,
+// and the sheet stayed open with nothing sent: twice in CI on 2026-12-11, each a
+// case waiting out its patience for a sign-in screen nobody had asked for. The
+// element is brought into view at once, so no smooth scroll moves it after its
+// middle has been read, and held to two frames in the same place.
+func pressWhereItReaches(ctx context.Context, selector string) error {
+	var blocked string
+
+	if err := chromedp.Run(ctx,
+		chromedp.WaitVisible(selector, chromedp.ByQuery),
+		chromedp.Evaluate(fmt.Sprintf(`(async () => {
+			const element = document.querySelector(%q);
+			const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			const middle = () => {
+				const box = element.getBoundingClientRect();
+				return [box.x + box.width / 2, box.y + box.height / 2];
+			};
+
+			element.scrollIntoView({ block: 'center', behavior: 'instant' });
+
+			let last = '';
+
+			for (let i = 0; i < 150; i++) {
+				const [x, y] = middle();
+				const hit = document.elementFromPoint(x, y);
+				const at = x + ',' + y;
+
+				if (at === last && hit && element.contains(hit)) return '';
+
+				last = at;
+				await frames();
+			}
+
+			const hit = document.elementFromPoint(...middle());
+
+			return hit ? hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') : 'nothing';
+		})()`, selector), &blocked, awaitPromise)); err != nil {
+		return err
+	}
+
+	if blocked != "" {
+		return fmt.Errorf("%s never stood still where a press would reach it; a press at its middle reaches %s",
+			selector, blocked)
+	}
+
+	return chromedp.Run(ctx, chromedp.Click(selector, chromedp.ByQuery))
 }
 
 // drag takes hold of the middle of an element, moves the pointer and lets go.

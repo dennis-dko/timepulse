@@ -33,6 +33,10 @@ type TimesheetResponse struct {
 	// belongs to can read what was done in their name, and by whom.
 	RecordedBy *ActedByResponse `json:"recordedBy,omitempty"`
 	UpdatedBy  *ActedByResponse `json:"updatedBy,omitempty"`
+
+	// Version is what a correction sends back to be refused, as changedMeanwhile,
+	// if the entry has changed since it was read.
+	Version string `json:"version"`
 }
 
 // CreateTimesheetRequest is the payload for booking time. CheckDuplicate asks to
@@ -53,6 +57,11 @@ type UpdateTimesheetRequest struct {
 	Date          *Date    `json:"date"`
 	DurationHours *float64 `json:"durationHours"`
 	Description   *string  `json:"description"`
+
+	// Version, as the entry was read, makes the change conditional; see
+	// TimesheetResponse.Version. Left out, the change is made whatever the entry
+	// says now.
+	Version string `json:"version"`
 }
 
 // ReportEntry is one row of a per-project time report.
@@ -87,6 +96,7 @@ func newTimesheetResponse(r *common.TimesheetResult) TimesheetResponse {
 		UpdatedAt:     momentOrNil(r.UpdatedAt),
 		RecordedBy:    actedByResponse(r.RecordedBy),
 		UpdatedBy:     actedByResponse(r.UpdatedBy),
+		Version:       r.Version,
 	}
 }
 

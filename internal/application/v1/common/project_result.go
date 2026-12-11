@@ -29,6 +29,9 @@ type ProjectResult struct {
 	Billable   bool
 	HourlyRate *float64
 	Currency   string
+
+	// Version is what a change of the project sends back; see Version.
+	Version string
 }
 
 // UnitsOf is money kept in hundredths of its currency - a rate, an amount - in
@@ -62,6 +65,7 @@ func NewProjectResultFromModel(projectModels ...*model.Project) []*ProjectResult
 			Billable:   projectModel.Billable,
 			HourlyRate: UnitsOf(projectModel.HourlyRate),
 			Currency:   projectModel.Currency,
+			Version:    ProjectVersion(projectModel),
 		}
 		if projectModel.Description != nil {
 			projectData.Description = projectModel.Description

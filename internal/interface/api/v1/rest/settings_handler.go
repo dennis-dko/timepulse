@@ -2,6 +2,7 @@ package rest
 
 import (
 	"context"
+	"sync"
 
 	"gofr.dev/pkg/gofr"
 
@@ -78,6 +79,14 @@ type SettingsHandler struct {
 	// openidCheck reads a sign-in provider's discovery document; see
 	// WithOpenIDCheck. Nil where nothing can, which the test answers as a fault.
 	openidCheck func(ctx context.Context, issuer string) error
+
+	// saving lets one save of a card through at a time, from the card as it stands
+	// to the write, so two saves sent with the version it was read with cannot
+	// both pass the check before either has written. A card's version is the
+	// common.Version of its values as its GET answers them - what the form was
+	// filled from - so a secret the GET never shows is in it only as whether
+	// there is one.
+	saving sync.Mutex
 }
 
 // WithFileTelemetry attaches what the configuration file says about telemetry.

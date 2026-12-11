@@ -38,7 +38,7 @@ func TestEveryOperationalFieldSaysWhatEmptyMeans(t *testing.T) {
 
 	p.run("read every placeholder", chromedp.Evaluate(`JSON.stringify(
 		Object.fromEntries([...document.querySelectorAll('#form-operational input')]
-			.filter((input) => input.name)
+			.filter((input) => input.name && input.type !== 'hidden')
 			.map((input) => [input.name, input.placeholder])))`, &out))
 
 	var shown map[string]string
