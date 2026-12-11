@@ -46,7 +46,7 @@ func RequireUnchanged(sent, current string) error {
 // ChangedMeanwhile is the refusal of a change made to a record as it was read,
 // when the record says something else by now.
 func ChangedMeanwhile() error {
-	return apperror.Conflictf("this was changed by somebody else after it was read").
+	return apperror.Conflictf("this was saved somewhere else after it was read").
 		WithCode("changedMeanwhile")
 }
 

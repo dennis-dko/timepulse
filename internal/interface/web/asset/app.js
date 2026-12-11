@@ -8895,11 +8895,15 @@ async function bookUnlessATwin(body) {
  * over a newer version.
  *
  * The form keeps the version it was opened on in a hidden field, and the change
- * carries it. Somebody else saving in between used to be written over without a
- * word to either of them; now the server refuses a change of a version that is
- * no longer the record's (changedMeanwhile), and the reader decides. Saving
- * theirs anyway sends the change again without a version; declining writes
- * nothing and leaves what they typed in the form.
+ * carries it. A save made elsewhere in between used to be written over without a
+ * word; now the server refuses a change of a version that is no longer the
+ * record's (changedMeanwhile), and the reader decides. Saving theirs anyway sends
+ * the change again without a version; declining writes nothing and leaves what
+ * they typed in the form.
+ *
+ * Elsewhere rather than somebody else, in the question as here: each account
+ * keeps its own entries, so the save in between is most often the reader's own,
+ * on a telephone or in a second tab - the maintainer's wording of 2026-12-11.
  *
  * A hidden field rather than a mark on the form, because a draft keeps every
  * named field: what somebody typed comes back after a reload with the version it
@@ -8921,7 +8925,7 @@ async function putOpened(form, path, body, field = 'version') {
 
     const overwrite = await confirmDialog({
       title: t('changed.title', 'Changed in the meantime'),
-      text: t('changed.text', 'Somebody else saved a change to this while you had it open. Save your version over theirs?'),
+      text: t('changed.text', 'This was saved somewhere else while you had it open - on another device or in another tab, perhaps. Save your version anyway?'),
       detail: t('changed.detail', 'Cancel saves nothing and leaves what you typed in the form.'),
       confirmLabel: t('changed.overwrite', 'Save mine'),
     });
