@@ -414,7 +414,7 @@ func startOnce(t *testing.T, withDatabase bool, env ...string) (*App, error) {
 	cmd := exec.Command(*path)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(),
-		"APP_ENV=", // only .env, so a stray .local.env cannot change the outcome
+		"APP_ENV=", // not this shell's, which would lay another file over .env
 		fmt.Sprintf("HTTP_PORT=%d", port),
 		fmt.Sprintf("METRICS_PORT=%d", metricsPort),
 		"LOG_LEVEL=WARN",
@@ -726,6 +726,8 @@ func FreePort(t *testing.T) int {
 	return 0
 }
 
+// copyConfigs copies the settings as they are shipped. .local.env is somebody's own,
+// and GoFr reads it wherever APP_ENV is empty, as it is in startOnce.
 func copyConfigs(t *testing.T, from, to string) {
 	t.Helper()
 
@@ -739,7 +741,7 @@ func copyConfigs(t *testing.T, from, to string) {
 	}
 
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() || entry.Name() == ".local.env" {
 			continue
 		}
 
