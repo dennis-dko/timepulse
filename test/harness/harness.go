@@ -38,8 +38,8 @@ const (
 	// DSNEnv points the whole suite at a database server instead of SQLite.
 	// The scheme picks the dialect:
 	//
-	//	postgres://timepulse:secret@localhost:25432/timepulse?sslmode=disable
-	//	mysql://root:secret@localhost:23306/timepulse
+	//	postgres://timepulse:secret@127.0.0.1:25432/timepulse?sslmode=disable
+	//	mysql://root:secret@127.0.0.1:23306/timepulse
 	//
 	// The account has to be allowed to CREATE DATABASE, because each test gets
 	// its own. On PostgreSQL the owner already can; on MySQL an ordinary user
@@ -414,7 +414,7 @@ func startOnce(t *testing.T, withDatabase bool, env ...string) (*App, error) {
 	cmd := exec.Command(*path)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(),
-		"APP_ENV=", // only .env, so a stray .local.env cannot change the outcome
+		"APP_ENV=", // not this shell's, which would lay another file over .env
 		fmt.Sprintf("HTTP_PORT=%d", port),
 		fmt.Sprintf("METRICS_PORT=%d", metricsPort),
 		"LOG_LEVEL=WARN",
@@ -726,6 +726,8 @@ func FreePort(t *testing.T) int {
 	return 0
 }
 
+// copyConfigs copies the settings as they are shipped. .local.env is somebody's own,
+// and GoFr reads it wherever APP_ENV is empty, as it is in startOnce.
 func copyConfigs(t *testing.T, from, to string) {
 	t.Helper()
 
@@ -739,7 +741,7 @@ func copyConfigs(t *testing.T, from, to string) {
 	}
 
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() || entry.Name() == ".local.env" {
 			continue
 		}
 

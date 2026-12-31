@@ -98,9 +98,9 @@ tasks:
       - task: dev:binary
         vars:
           WATCH: '{{.WATCH}}'
-          MESSAGE: 'PostgreSQL on localhost:25432'
+          MESSAGE: 'PostgreSQL on 127.0.0.1:25432'
           DB_DIALECT: postgres
-          DB_HOST: localhost
+          DB_HOST: 127.0.0.1
           DB_PORT: '25432'
           DB_USER: timepulse
           DB_PASSWORD: timepulse-test-password
@@ -282,7 +282,7 @@ tasks:
       # Empty for SQLite: the harness then gives each instance its own file.
       # root on MySQL: each test creates its own database, which an ordinary
       # MySQL user is not allowed to do. A throwaway server either way.
-      TIMEPULSE_TEST_DSN: '{{if eq .DB "postgres"}}postgres://timepulse:timepulse-test-password@localhost:25432/timepulse?sslmode=disable{{else if eq .DB "mysql"}}mysql://root:timepulse-test-root@localhost:23306/timepulse{{end}}'
+      TIMEPULSE_TEST_DSN: '{{if eq .DB "postgres"}}postgres://timepulse:timepulse-test-password@127.0.0.1:25432/timepulse?sslmode=disable{{else if eq .DB "mysql"}}mysql://root:timepulse-test-root@127.0.0.1:23306/timepulse{{end}}'
     # Starting the server it needs, rather than failing with "connection
     # refused" and leaving the reader to work out which container was missing.
     cmds:
@@ -314,7 +314,7 @@ tasks:
       at one by hand. `task env:down` stops it.
     env:
       GOTMPDIR: '{{.ROOT_DIR}}/{{.TMP_DIR}}'
-      TIMEPULSE_TEST_LDAP: 'localhost:5389'
+      TIMEPULSE_TEST_LDAP: '127.0.0.1:5389'
     cmds:
       - task: env:up
         vars: { PROFILE: ldap }
@@ -338,7 +338,7 @@ tasks:
       `task env:down` stops it.
     env:
       GOTMPDIR: '{{.ROOT_DIR}}/{{.TMP_DIR}}'
-      TIMEPULSE_TEST_JAEGER: 'localhost:24317'
+      TIMEPULSE_TEST_JAEGER: '127.0.0.1:24317'
     cmds:
       - task: env:up
         vars: { PROFILE: traces }

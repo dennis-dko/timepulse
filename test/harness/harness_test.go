@@ -6,6 +6,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -60,6 +63,34 @@ func TestOtherStartupTroubleIsNotMistakenForIt(t *testing.T) {
 
 	if errors.Is(app.startupFailure(), errPortTaken) {
 		t.Error("a database that cannot be opened is being retried as a busy port")
+	}
+}
+
+// What somebody has set for themselves stays out of an instance, because a suite
+// that is red over a file nobody else has is one nobody else can explain.
+func TestAnInstanceReadsNobodysOwnSettings(t *testing.T) {
+	from, to := t.TempDir(), filepath.Join(t.TempDir(), "configs")
+
+	for _, name := range []string{".env", ".local.env", ".prod.env"} {
+		if err := os.WriteFile(filepath.Join(from, name), []byte("UI_ENABLED=false\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	copyConfigs(t, from, to)
+
+	entries, err := os.ReadDir(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+
+	if want := []string{".env", ".prod.env"}; !slices.Equal(names, want) {
+		t.Errorf("an instance is given %v rather than %v", names, want)
 	}
 }
 

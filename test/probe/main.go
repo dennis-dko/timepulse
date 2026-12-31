@@ -75,7 +75,7 @@ func parseFlags() options {
 	flag.StringVar(&opts.dbDriver, "db", "postgres", "database driver: postgres, mysql or sqlite")
 	flag.StringVar(&opts.dsn, "dsn", "", "database connection string; empty skips the database check")
 
-	flag.StringVar(&opts.ldapURL, "ldap", "", "directory URL, e.g. ldap://localhost:5389; empty skips the check")
+	flag.StringVar(&opts.ldapURL, "ldap", "", "directory URL, e.g. ldap://127.0.0.1:5389; empty skips the check")
 	flag.StringVar(&opts.baseDN, "base-dn", "dc=example,dc=com", "search base")
 	flag.StringVar(&opts.bindDN, "bind-dn", "cn=admin,dc=example,dc=com", "service account; empty binds anonymously")
 	flag.StringVar(&opts.bindPassword, "bind-password", "timepulse-test-password", "service account password")

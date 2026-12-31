@@ -7,9 +7,10 @@ import (
 	"testing"
 )
 
-// publishedPort reads a port published on the host, in the two ways the files
-// below write one: quoted in the compose file, bare under a job's services.
-var publishedPort = regexp.MustCompile(`(?m)^\s*-\s*"?(\d+):\d+"?\s*$`)
+// publishedPort reads the address a port is published on, where one is named,
+// and the port on the host, in the two ways the files below write them: quoted
+// in the compose file, bare under a job's services.
+var publishedPort = regexp.MustCompile(`(?m)^\s*-\s*"?(?:([\d.]+):)?(\d+):\d+"?\s*$`)
 
 // The test containers publish no port on the host that the system hands out to
 // connections of its own, so nothing else on the machine can be holding one
@@ -38,15 +39,40 @@ func TestTheTestContainersPublishNoPortTheSystemHandsOut(t *testing.T) {
 		}
 
 		for _, port := range found {
-			number, err := strconv.Atoi(port[1])
+			number, err := strconv.Atoi(port[2])
 			if err != nil {
-				t.Fatalf("%s publishes %q, which is not a number: %v", file, port[1], err)
+				t.Fatalf("%s publishes %q, which is not a number: %v", file, port[2], err)
 			}
 
 			if number >= firstHandedOut {
 				t.Errorf("%s publishes %d on the host, where the system hands out ports of its own from %d up",
 					file, number, firstHandedOut)
 			}
+		}
+	}
+}
+
+// The test containers answer the machine they run on and nobody else.
+//
+// Their passwords are printed in this repository. And on Windows, WSL's relay
+// takes a port that is published on every address for itself on 127.0.0.1 and
+// ::1, in front of Docker, and has stopped passing its connections on in the
+// middle of a run: it took them and answered nothing, then refused them, while
+// the server itself was well. A port published on 127.0.0.1 is Docker's there,
+// and the relay leaves it alone.
+func TestTheTestContainersAnswerThisMachineAlone(t *testing.T) {
+	t.Parallel()
+
+	const file = "test/docker-compose.yml"
+
+	found := publishedPort.FindAllStringSubmatch(read(t, filepath.Join("..", filepath.FromSlash(file))), -1)
+	if len(found) == 0 {
+		t.Fatalf("%s publishes no port this can read", file)
+	}
+
+	for _, port := range found {
+		if port[1] != "127.0.0.1" {
+			t.Errorf("%s publishes %s on every address of the machine; want 127.0.0.1:%[2]s", file, port[2])
 		}
 	}
 }

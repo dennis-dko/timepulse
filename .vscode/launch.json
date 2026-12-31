@@ -61,7 +61,7 @@
         "APP_ENV": "dev",
         "DB_DIALECT": "postgres",
         "DB_NAME": "timepulse",
-        "DB_HOST": "localhost",
+        "DB_HOST": "127.0.0.1",
         "DB_PORT": "25432",
         "DB_USER": "timepulse",
         "DB_PASSWORD": "timepulse-test-password",
@@ -163,7 +163,7 @@
       //
       // For PostgreSQL or MySQL, start the container with
       // `task env:up PROFILE=postgres` and set TIMEPULSE_TEST_DSN below to
-      // postgres://timepulse:timepulse-test-password@localhost:25432/timepulse?sslmode=disable
+      // postgres://timepulse:timepulse-test-password@127.0.0.1:25432/timepulse?sslmode=disable
       "name": "Test (integration): one case, on SQLite",
       "type": "go",
       "request": "launch",
@@ -268,7 +268,7 @@
       "preLaunchTask": "dev: make the workspace's GOTMPDIR",
       "env": {
         "GOTMPDIR": "${workspaceFolder}/.gotmp",
-        "TIMEPULSE_TEST_LDAP": "localhost:5389"
+        "TIMEPULSE_TEST_LDAP": "127.0.0.1:5389"
       }
     },
 
